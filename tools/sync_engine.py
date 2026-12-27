@@ -19,6 +19,7 @@ from typing import Any
 
 from geoleaf_studio.output.engine import CORE, MAPLIBRE, PLUGINS, Package
 from geoleaf_studio.output.preview_site import plugins_of_page
+from geoleaf_studio.profile.json_text import as_object
 from tools.sync_contract import CONTRACT, git
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,9 +41,15 @@ def rank(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
-def pinned(name: str, wanted: str) -> Package:
-    """The package at the wanted version, or the latest that npm has before it."""
-    listed = json.loads(run("npm", "view", name, "versions", "--json"))
+def pinned(name: str, wanted: str) -> Package | None:
+    """The package at the wanted version, or the latest that npm has before it; `None` for one that
+    npm does not have at all."""
+    answer = subprocess.run(
+        ["npm", "view", name, "versions", "--json"], capture_output=True, check=False
+    )
+    listed = json.loads(answer.stdout)
+    if isinstance(listed, dict) and as_object(listed.get("error")).get("code") == "E404":
+        return None
     known = [v for v in listed if re.fullmatch(r"[\d.]+", v) and rank(v) <= rank(wanted)]
     version = max(known, key=rank)
     if version != wanted:
@@ -72,15 +79,21 @@ def main() -> None:
     }
     for name in plugins_of_page():
         wanted[f"{PLUGINS}{name}"] = held(f"packages/plugins/{name}/package.json")["version"]
-    lines = []
+    lines, absent = [], []
     for name, version in wanted.items():
         found = pinned(name, str(version))
+        if found is None:
+            print(f"{name} n'est pas sur npm : l'aperçu s'en passe et le dit.")
+            absent.append(name.removeprefix(PLUGINS))
+            continue
         lines.append(
             f'    Package(\n        "{found.name}",\n        "{found.version}",\n'
             f"        {found.size},\n"
             f'        "{found.digest}",  # pragma: allowlist secret\n    ),\n'
         )
-    LOCK.write_text(HEAD + "".join(lines) + ")\n", encoding="utf-8", newline="\n")
+    names = "".join(f'"{name}", ' for name in absent).rstrip()
+    tail = f')\n\nABSENT: tuple[str, ...] = ({names})\n"""The plugins npm does not have yet."""\n'
+    LOCK.write_text(HEAD + "".join(lines) + tail, encoding="utf-8", newline="\n")
     print(f"Moteur figé : {len(lines)} paquets.")
 
 

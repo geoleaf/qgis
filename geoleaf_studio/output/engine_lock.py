@@ -125,3 +125,6 @@ PACKAGES = (
         "+UZh9EU5x/tVJFljHGOq8iuSbN1BCBWP7+d437OLEjYoB2HJWDLf8WtGILIZoolBLBiPgpyvsplb5TG2corsmQ==",  # pragma: allowlist secret
     ),
 )
+
+ABSENT: tuple[str, ...] = ("timeline",)
+"""The plugins npm does not have yet."""

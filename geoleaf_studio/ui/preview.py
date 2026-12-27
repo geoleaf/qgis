@@ -25,10 +25,11 @@ from ..output.engine import (
     EngineWriteError,
     Package,
 )
-from ..output.engine_lock import PACKAGES
+from ..output.engine_lock import ABSENT, PACKAGES
 from ..output.preview_server import Heard, PreviewServer
 from ..output.preview_site import Shown, Site
 from ..profile.icons import sprite_of
+from ..profile.readme import plugins_of
 from ..profile.spec import LayerLink
 from ..reader.data import CancelledError, DataJob
 from ..reader.layers import LayerMissingError, data_file
@@ -89,6 +90,7 @@ class Preview(QObject):  # type: ignore[misc]
         self.browse: Callable[[str], Any] = lambda url: QDesktopServices.openUrl(QUrl(url))
         self.state, self.share = self.CLOSED, 0
         self.problems: list[str] = []
+        self.lacks: list[str] = []
         self._studio = studio
         self._task: ExportTask | None = None
         self._server: PreviewServer | None = None
@@ -214,6 +216,7 @@ class Preview(QObject):  # type: ignore[misc]
             before = site.shown.folder.parent
         site.shown = Shown(result.path, profile.id, self._studio.label(), going.turn)
         self.problems = []
+        self.lacks = [name for name in plugins_of(profile) if name in ABSENT]
         self._tell(self.OPEN)
         if before is not None:
             shutil.rmtree(before, ignore_errors=True)
@@ -282,6 +285,9 @@ class PreviewText(QObject):  # type: ignore[misc]
             Preview.DRAWN: self.tr("Preview: the map is drawn; it follows your changes."),
         }
         lines = [str(texts[preview.state]).format(share=preview.share)]
+        if preview.state in (Preview.OPEN, Preview.DRAWN) and preview.lacks:
+            text = self.tr("Not in the preview, as it is not published yet: {names}")
+            lines.append(str(text).format(names=", ".join(preview.lacks)))
         if preview.problems:
             text = self.tr("The page reports {count} problem(s):")
             lines.append(str(text).format(count=len(preview.problems)))

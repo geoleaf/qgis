@@ -1043,6 +1043,10 @@
         <translation>Aperçu : la carte est dessinée ; elle suit vos réglages.</translation>
     </message>
     <message>
+        <source>Not in the preview, as it is not published yet: {names}</source>
+        <translation>Absent de l&apos;aperçu, car pas encore publié : {names}</translation>
+    </message>
+    <message>
         <source>The page reports {count} problem(s):</source>
         <translation>La page signale {count} problème(s) :</translation>
     </message>
