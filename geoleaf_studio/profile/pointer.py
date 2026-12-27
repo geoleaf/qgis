@@ -12,7 +12,8 @@ from typing import Any
 
 from .json_text import UNSAFE_KEYS, Json
 
-_INDEX = re.compile(r"0|[1-9][0-9]*")
+_MAX_KEYS = 100
+_INDEX = re.compile(r"0|[1-9][0-9]{0,8}")
 
 
 class PointerError(ValueError):
@@ -31,8 +32,8 @@ def parse_pointer(pointer: str) -> list[str]:
     if pointer == "":
         return []
     keys = [k.replace("~1", "/").replace("~0", "~") for k in pointer[1:].split("/")]
-    if not pointer.startswith("/") or UNSAFE_KEYS.intersection(keys):
-        raise PointerError(pointer)
+    if not pointer.startswith("/") or len(keys) > _MAX_KEYS or UNSAFE_KEYS.intersection(keys):
+        raise PointerError(pointer[:200])
     return keys
 
 
@@ -73,12 +74,12 @@ def set_at(root: Json, keys: Sequence[str], value: Any) -> Json:
     return written if isinstance(written, dict) else root
 
 
-def remove_at(root: Json, keys: Sequence[str]) -> Json:
+def remove_at(root: Any, keys: Sequence[str]) -> Any:
     """A copy without the value, nor any container the removal leaves empty."""
     if not keys or get_at(root, keys) is MISSING:
         return root
     left = _drop(root, keys)
-    return left if isinstance(left, dict) else {}
+    return type(root)() if left is MISSING else left
 
 
 def _write(node: Any, keys: Sequence[str], value: Any) -> Any:

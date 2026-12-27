@@ -14,6 +14,8 @@ import unicodedata
 from collections.abc import Iterable
 from enum import Enum
 
+from .json_text import UNSAFE_KEYS
+
 PROFILE_FILE = "profile.json"
 README_FILE = "README.md"
 CORE_DIR = "config/core"
@@ -63,7 +65,7 @@ def identifier(name: str, taken: Iterable[str] = ()) -> str:
     """A GeoLeaf identifier from any name, distinct from those already taken."""
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     base = re.sub(r"[^a-z0-9]+", "_", plain).strip("_")[: _ID_LENGTH - 4].rstrip("_") or "couche"
-    base = f"{base}_1" if _is_device(base) else base
+    base = f"{base}_1" if _is_device(base) or base in UNSAFE_KEYS else base
     used, candidate, rank = set(taken), base, 2
     while candidate in used:
         candidate, rank = f"{base}_{rank}", rank + 1

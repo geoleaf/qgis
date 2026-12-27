@@ -16,6 +16,7 @@ from .checks import (
     check_extents,
     check_layer,
     check_layers,
+    check_names,
     check_start_view,
     check_weight,
 )
@@ -122,6 +123,7 @@ def validate(
         (
             *check_schemas(files),
             *check_modules(files, descriptor),
+            *check_names(files),
             *check_layers(files),
             *(i for layer in layers for i in check_layer(layer, files, assets)),
             *check_clusters(layers, files),

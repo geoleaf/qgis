@@ -10,13 +10,15 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from .commands import Command
-from .draft import DataAsset, Draft, DraftError, DraftFile
-from .json_text import Json, JsonError, as_list, as_object, parse_object, stringify
-from .paths import file_kind, is_safe_path
+from .draft import DataAsset, Draft, DraftError, DraftFile, alike
+from .json_text import Json, JsonError, parse_object, stringify
+from .paths import PROFILE_FILE, Kind, file_kind, is_safe_path
 from .pointer import PointerError, key_path
 
 HISTORY = 100
 SNAPSHOT_VERSION = 1
+Entry = DraftFile | DataAsset
+_OWN_DEPTH = 10  # what a snapshot nests a document in
 
 
 class SnapshotError(ValueError):
@@ -70,9 +72,9 @@ class Session:
 
     def modified(self) -> set[str]:
         """The paths added, removed or changed since the draft was opened."""
-        before = {**self.origin.files, **self.origin.assets}
-        after = {**self.draft.files, **self.draft.assets}
-        return {p for p in {*before, *after} if before.get(p) != after.get(p)}
+        before: dict[str, Entry] = {**self.origin.files, **self.origin.assets}
+        after: dict[str, Entry] = {**self.draft.files, **self.draft.assets}
+        return {p for p in {*before, *after} if not alike(before.get(p), after.get(p))}
 
 
 def to_snapshot(draft: Draft) -> str:
@@ -86,7 +88,7 @@ def to_snapshot(draft: Draft) -> str:
                     "path": f.path,
                     "base": f.base,
                     "overrides": [[k, v] for k, v in f.overrides.items()],
-                    "removed": sorted(f.removed),
+                    "removed": list(f.removed),
                 }
                 for f in draft.files.values()
             ],
@@ -98,40 +100,56 @@ def to_snapshot(draft: Draft) -> str:
     )
 
 
+def _held[T](raw: Any, kind: type[T]) -> T:
+    """The value when it is of the kind the snapshot writes there; `True` is no number."""
+    if not isinstance(raw, kind) or (isinstance(raw, bool) and kind is not bool):
+        raise SnapshotError(f"{kind.__name__} expected")
+    return raw
+
+
 def _file(raw: Json) -> DraftFile:
-    overrides = {str(key): value for key, value in as_list(raw.get("overrides"))}
-    removed = frozenset(map(str, as_list(raw.get("removed"))))
+    pairs = [_held(p, list) for p in _held(raw.get("overrides"), list)]
+    overrides = {_held(key, str): value for key, value in pairs}
+    removed = tuple(_held(p, str) for p in _held(raw.get("removed"), list))
     for pointer in (*overrides, *removed):
         key_path(pointer)
-    return DraftFile(_path(raw), as_object(raw.get("base")), overrides, removed)
+    if len(overrides) != len(pairs) or len(set(removed)) != len(removed):
+        raise SnapshotError("a key twice")
+    path = _path(raw, {Kind.JSON})
+    return DraftFile(path, _held(raw.get("base"), dict), overrides, removed)
 
 
 def _asset(raw: Json) -> DataAsset:
-    size: Any = raw.get("size")
-    summary = raw.get("summary")
+    size, summary = _held(raw.get("size"), int), raw.get("summary")
+    if size < 0:
+        raise SnapshotError("size")
     return DataAsset(
-        _path(raw),
-        size if isinstance(size, int) else 0,
-        str(raw.get("digest", "")),
-        summary if isinstance(summary, dict) else None,
+        _path(raw, {Kind.DATA, Kind.COMPANION}),
+        size,
+        _held(raw.get("digest"), str),
+        None if summary is None else _held(summary, dict),
     )
 
 
-def _path(raw: Json) -> str:
+def _path(raw: Json, kinds: set[Kind]) -> str:
     path = raw.get("path")
-    if not isinstance(path, str) or not is_safe_path(path) or file_kind(path) is None:
-        raise SnapshotError(str(path))
+    if not isinstance(path, str) or not is_safe_path(path) or file_kind(path) not in kinds:
+        raise SnapshotError(str(path)[:200])
     return path
 
 
 def from_snapshot(text: str) -> Draft:
     """The draft from its text. A project file comes from anywhere: any doubt refuses it whole."""
     try:
-        raw = parse_object(text)
-        if raw.get("version") != SNAPSHOT_VERSION:
-            raise SnapshotError(str(raw.get("version")))
-        files = [_file(as_object(f)) for f in as_list(raw.get("files"))]
-        assets = [_asset(as_object(a)) for a in as_list(raw.get("assets"))]
-        return Draft(str(raw.get("id")), {f.path: f for f in files}, {a.path: a for a in assets})
+        raw = parse_object(text, _OWN_DEPTH)
+        if _held(raw.get("version"), int) != SNAPSHOT_VERSION:
+            raise SnapshotError(str(raw["version"]))
+        files = [_file(_held(f, dict)) for f in _held(raw.get("files"), list)]
+        assets = [_asset(_held(a, dict)) for a in _held(raw.get("assets"), list)]
+        paths = [f.path for f in files] + [a.path for a in assets]
+        if len(set(paths)) != len(paths) or PROFILE_FILE not in paths:
+            raise SnapshotError("a file twice, or no profile")
+        by_path = {f.path: f for f in files}
+        return Draft(_held(raw.get("id"), str), by_path, {a.path: a for a in assets})
     except (JsonError, PointerError, DraftError, TypeError, ValueError) as error:
         raise SnapshotError(str(error)) from error

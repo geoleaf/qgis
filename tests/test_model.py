@@ -4,16 +4,21 @@
 import pytest
 
 from geoleaf_studio.profile import commands as cmd
+from geoleaf_studio.profile.checks import check_addresses, check_names
 from geoleaf_studio.profile.compile import ProfileInvalidError, compile_profile, write_out
 from geoleaf_studio.profile.descriptor import load_descriptor, read_descriptor
 from geoleaf_studio.profile.draft import (
     DataAsset,
     Draft,
     DraftError,
+    DraftFile,
     content,
     empty_draft,
     key_state,
+    materialize,
+    without_key,
 )
+from geoleaf_studio.profile.inspect_data import field_names, summarize
 from geoleaf_studio.profile.json_text import JsonError, parse, stringify
 from geoleaf_studio.profile.paths import Kind, file_kind, identifier, is_safe_path
 from geoleaf_studio.profile.pointer import MISSING, PointerError, get_at, remove_at, set_at
@@ -202,3 +207,107 @@ def test_an_unusable_identifier_is_refused() -> None:
     for wrong in ("../x", "Nul", ""):
         with pytest.raises(DraftError):
             cmd.add_module(wrong)
+
+
+def test_a_password_is_refused_and_never_shown() -> None:
+    word = "Secret" + "123"
+    for scheme in ("http", "https"):
+        found = check_addresses({"p": {"u": f"{scheme}://bob:{word}@srv.org/wfs?key=abc"}})
+        assert [i.key for i in found] == ["credentials"] and found[0].severity.value == "error"
+        assert word not in found[0].detail and "bob" not in found[0].detail
+        assert "abc" not in found[0].detail
+
+
+def test_an_odd_address_neither_crashes_nor_hides_its_key() -> None:
+    for odd in ("https://ex\u2100mple.org/x", "https://[x@host/a"):
+        assert check_url(odd).refusal and not carries_key(odd)
+        check_addresses({"p": {"u": odd}})
+    for host in ("/tiles.org/x", "[2001:db8::1]/x", "tiles.org\\x", "a%2eb.org/x"):
+        assert carries_key(f"https://{host}?apikey=abc"), host
+
+
+def test_removed_entries_go_in_the_order_they_were_removed() -> None:
+    file = DraftFile(UI, {"l": ["a", "b", "c"]})
+    assert materialize(without_key(without_key(file, "/l/0"), "/l/1")) == {"l": ["b"]}
+
+
+def test_a_name_of_javascript_never_loses_a_layer() -> None:
+    assert (identifier("Prototype"), identifier("Constructor")) == ("prototype_1", "constructor_1")
+    paths = ("layers/prototype/prototype_config.json", "layers/v/styles/constructor.json")
+    assert [i.detail for i in check_names({p: {} for p in paths})] == ["prototype", "constructor"]
+
+
+def test_a_damaged_snapshot_is_refused_whole() -> None:
+    good = parse(to_snapshot(with_layer()))
+    first, asset = good["files"][0], good["assets"][0]
+    for change in (
+        {"files": [{**first, "overrides": {"/a": 1}}]},
+        {"files": [{**first, "removed": "/a"}]},
+        {"files": [{**first, "base": []}]},
+        {"files": [{**first, "overrides": [["/a" * 1500, 1]]}]},
+        {"files": [first, first]},
+        {"files": None},
+        {"assets": [{**asset, "size": -5}]},
+        {"assets": [{**asset, "path": "profile.json"}]},
+        {"id": 5},
+        {"version": True},
+    ):
+        with pytest.raises(SnapshotError):
+            from_snapshot(stringify({**good, **change}))
+
+
+def test_a_forged_summary_or_index_raises_nothing() -> None:
+    for fields in ([1], [{"x": 1}], [{"name": []}]):
+        assert field_names({"count": 1, "fields": fields}) == set()
+    assert get_at([1], ["9" * 5000]) is MISSING
+
+
+def test_a_deep_document_survives_its_own_snapshot() -> None:
+    deep = parse('{"a":' * 199 + "1" + "}" * 199)
+    draft = empty_draft("carte")
+    draft = Draft("carte", {**draft.files, UI: DraftFile(UI, deep)})
+    assert from_snapshot(to_snapshot(draft)) == draft
+
+
+def test_a_value_set_whole_replaces_what_was_set_inside_and_can_lose_a_key() -> None:
+    theme = {"id": "t", "label": "A", "layers": []}
+    path = "config/core/themes.json"
+    draft = cmd.put_themes([theme], "t").apply(empty_draft("carte"))
+    renamed = cmd.set_value(path, "/themes/0/label", "B").apply(draft)
+    again = cmd.put_themes([theme], "t").apply(renamed)
+    assert content(again, path)["themes"][0]["label"] == "A"
+    bare = cmd.switch_off(path, "/themes/0/label").apply(renamed)
+    assert content(bare, path)["themes"] == [{"id": "t", "layers": []}]
+
+
+def test_a_dead_default_style_is_repaired_and_an_unknown_key_outlives_qgis() -> None:
+    path = "layers/v/v_config.json"
+    draft = with_layer("base", "autre")
+    held = draft.files[path]
+    draft = Draft(
+        "carte",
+        {**draft.files, path: DraftFile(path, {**held.base, "attributes": {"a": 1}})},
+        draft.assets,
+    )
+    draft = cmd.set_value(path, "/styles/default", "autre.json").apply(draft)
+    after = content(cmd.put_layer(layer("base")).apply(draft), path)
+    assert after["styles"]["default"] == "base.json" and after["attributes"] == {"a": 1}
+
+
+def test_reading_qgis_again_without_change_keeps_the_redo() -> None:
+    session = Session.start(with_layer("base")).execute(cmd.add_module("measure")).undo()
+    assert session.execute(cmd.put_layer(layer("base"))) is session and session.future
+
+
+def test_the_history_does_not_follow_the_object_of_the_caller() -> None:
+    mine = [1]
+    draft = cmd.set_value(UI, "/ui/b", mine).apply(empty_draft("carte"))
+    mine.append(2)
+    assert content(draft, UI)["ui"]["b"] == [1]
+    session = Session.start(draft).execute(cmd.set_value(UI, "/ui/b", [True]))
+    assert UI in session.modified()
+
+
+def test_a_summary_tells_true_from_one_and_stays_quick() -> None:
+    rows = [{"properties": {"a": v}} for v in (1, True, 1.0, "1", None, 1)]
+    assert summarize({"features": rows})["fields"] == [{"name": "a", "values": [1, True, "1"]}]

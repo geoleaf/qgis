@@ -12,7 +12,6 @@ from collections.abc import Iterator
 from typing import Any
 
 from .json_text import Json, as_list, as_object
-from .schema import same
 
 MAX_FIELDS = 200
 MAX_VALUES = 50
@@ -60,6 +59,7 @@ def summarize(collection: Json) -> Json:
     types: dict[str, int] = {}
     fields: dict[str, list[Any]] = {}
     omitted: set[str] = set()
+    seen: dict[str, set[tuple[bool, Any]]] = {}
     for feature in features:
         geometry = as_object(feature.get("geometry"))
         kind = geometry.get("type")
@@ -68,7 +68,7 @@ def summarize(collection: Json) -> Json:
         for x, y in _geometry_positions(geometry):
             west, east = min(west, x), max(east, x)
             south, north = min(south, y), max(north, y)
-        _tally(as_object(feature.get("properties")), fields, omitted)
+        _tally(as_object(feature.get("properties")), fields, seen, omitted)
     crs = _crs(collection)
     return {
         "count": len(as_list(collection.get("features"))),
@@ -80,14 +80,22 @@ def summarize(collection: Json) -> Json:
     }
 
 
-def _tally(properties: Json, fields: dict[str, list[Any]], omitted: set[str]) -> None:
+def _tally(
+    properties: Json,
+    fields: dict[str, list[Any]],
+    seen: dict[str, set[tuple[bool, Any]]],
+    omitted: set[str],
+) -> None:
     for name, value in properties.items():
         if name not in fields and len(fields) >= MAX_FIELDS:
             omitted.add(name)
             continue
         held = fields.setdefault(name, [])
-        fresh = value is not None and not isinstance(value, dict | list)
-        if fresh and len(held) < MAX_VALUES and not any(same(value, v) for v in held):
+        if len(held) >= MAX_VALUES or value is None or isinstance(value, dict | list):
+            continue
+        known, mark = seen.setdefault(name, set()), (isinstance(value, bool), value)
+        if mark not in known:  # as `same` tells values apart: `true` is not `1`
+            known.add(mark)
             held.append(value)
 
 
@@ -110,4 +118,5 @@ def field_names(summary: Json | None) -> set[str] | None:
     held = as_object(summary)
     if not held.get("count") or held.get("fieldsOmitted") or "fields" not in held:
         return None
-    return {f["name"] for f in as_list(held["fields"])}
+    names = (as_object(f).get("name") for f in as_list(held["fields"]))
+    return {n for n in names if isinstance(n, str)}

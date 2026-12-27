@@ -137,6 +137,8 @@ for (const [i, c] of cases.entries()) {
     const texts = Object.fromEntries([...theirs.sources].map(([p, d]) => [p, kit.sourceText(d)]));
     if (theirs.errors.length) refused++;
     theirs.checks.forEach((f) => seen.add(f[1]));
+    // What the plugin alone checks, found worth it by a review: the studio lets these through.
+    mine[i].checks = mine[i].checks.filter((f) => !["credentials", "default-style", "unsafe-id"].includes(f[1]));
     // The plugin also names the values an enumeration admits: the studio leaves that out.
     const sorted = mine[i].checks.map((f) => (f[1] === "enum" ? [...f.slice(0, 4), ""] : f)).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     const same = {

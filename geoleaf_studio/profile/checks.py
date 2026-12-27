@@ -13,7 +13,7 @@ from typing import Any
 from .draft import DataAsset
 from .findings import Issue, error, warning
 from .inspect_data import extent_of, field_names, is_off_globe, summarize
-from .json_text import Json, as_list, as_object, ordered
+from .json_text import UNSAFE_KEYS, Json, as_list, as_object, ordered
 from .paths import (
     LAYERS_DIR,
     LAYERS_FILE,
@@ -24,7 +24,7 @@ from .paths import (
     module_path,
 )
 from .source import flatgeobuf_path, is_address, plugins_required, source_families
-from .url_policy import carries_key, mask_url
+from .url_policy import carries_key, has_user_info, mask_url
 
 Files = Mapping[str, Json]
 Assets = Mapping[str, DataAsset]
@@ -48,7 +48,8 @@ def _strings(value: Any, keys: Keys = ()) -> Iterator[tuple[str, Keys]]:
 
 
 def check_addresses(files: Files) -> list[Issue]:
-    """An active scheme is an error; `http:` and an access key are warnings, shown masked."""
+    """An active scheme, a user or a password is an error; `http:` and an access key are warnings.
+    What is shown is masked."""
     out: list[Issue] = []
     for path, document in files.items():
         for raw, keys in _strings(document):
@@ -56,11 +57,23 @@ def check_addresses(files: Files) -> list[Issue]:
             text = re.sub(r"[\t\n\r]", "", raw).lstrip(_LEADING)
             if _ACTIVE.match(text):
                 out.append(error("scheme", path, keys))
+            elif has_user_info(text):
+                out.append(error("credentials", path, keys, mask_url(text.strip())))
             elif text[:7].lower() == "http://":
                 out.append(warning("http", path, keys, mask_url(text.strip())))
             elif _KEYED.match(text) and carries_key(text.strip()):
                 out.append(warning("key", path, keys, mask_url(text.strip())))
     return out
+
+
+def check_names(files: Files) -> list[Issue]:
+    """A file named after a JavaScript prototype is left out of the bundle: never in silence."""
+    names = ((path, path.rpartition("/")[2].removesuffix(".json")) for path in files)
+    return [
+        error("unsafe-id", path, (), name.removesuffix("_config"))
+        for path, name in names
+        if name.removesuffix("_config") in UNSAFE_KEYS
+    ]
 
 
 def _declared(layers_file: Json) -> Iterator[tuple[Any, Keys]]:
@@ -179,6 +192,11 @@ def _check_styles(layer: str, config: Json, files: Files, known: set[str] | None
             out.append(error("missing", path, ("styles", "available", i, "file"), target))
         elif known is not None:
             out += _check_style_fields(target, files[target], known)
+    first = styles.get("default")
+    if isinstance(first, str) and first:
+        target = _file_of(layer, styles.get("directory", "styles"), first)
+        if target is not None and target not in files:
+            out.append(warning("default-style", path, ("styles", "default"), target))
     return out
 
 

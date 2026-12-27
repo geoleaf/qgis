@@ -9,7 +9,8 @@ After `profile-kit` in GeoLeaf-JS (MIT, © 2026 Mattieu Pottier).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Set
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -50,7 +51,7 @@ class DraftFile:
     path: str
     base: Json
     overrides: Mapping[str, Any] = field(default_factory=dict)
-    removed: frozenset[str] = frozenset()
+    removed: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not is_safe_path(self.path):
@@ -144,22 +145,37 @@ def key_state(file: DraftFile, pointer: str) -> KeyState:
     return KeyState(value is not MISSING, value, False)
 
 
+def _without(pointers: tuple[str, ...], gone: Set[str]) -> tuple[str, ...]:
+    return tuple(p for p in pointers if p not in gone)
+
+
 def with_value(file: DraftFile, pointer: str, value: Any) -> DraftFile:
     """The file with a key set; itself when the key already held that value."""
     key_path(pointer)
-    if pointer in file.overrides and same(file.overrides[pointer], value):
-        return file
     kept = {k: v for k, v in file.overrides.items() if not k.startswith(f"{pointer}/")}
-    return replace(file, overrides={**kept, pointer: value}, removed=file.removed - {pointer})
+    if len(kept) == len(file.overrides) and same(kept.get(pointer, MISSING), value):
+        return file
+    value = deepcopy(value)  # the history must not change with the caller's object
+    return replace(
+        file, overrides={**kept, pointer: value}, removed=_without(file.removed, {pointer})
+    )
 
 
 def without_key(file: DraftFile, pointer: str) -> DraftFile:
     """The file with a key off, and every key under it; itself when it already was."""
-    key_path(pointer)
+    keys = key_path(pointer)
+    for depth in range(len(keys) - 1, 0, -1):
+        at = format_pointer(keys[:depth])
+        if at in file.overrides:  # a value set whole: the key goes from inside it
+            whole = file.overrides[at]
+            inner = remove_at(whole, keys[depth:]) if isinstance(whole, dict | list) else whole
+            bare = untouched(file, pointer)
+            return bare if inner is whole else with_value(bare, at, inner)
     under = {k for k in (*file.overrides, *file.removed) if k.startswith(f"{pointer}/")}
     gone = under | {pointer}
     overrides = {k: v for k, v in file.overrides.items() if k not in gone}
-    removed = (file.removed - under) | {pointer}
+    removed = _without(file.removed, under)
+    removed = removed if pointer in removed else (*removed, pointer)
     if len(overrides) == len(file.overrides) and removed == file.removed:
         return file
     return replace(file, overrides=overrides, removed=removed)
@@ -173,7 +189,15 @@ def untouched(file: DraftFile, pointer: str) -> DraftFile:
     if not gone:
         return file
     overrides = {k: v for k, v in file.overrides.items() if k not in gone}
-    return replace(file, overrides=overrides, removed=file.removed - gone)
+    return replace(file, overrides=overrides, removed=_without(file.removed, gone))
+
+
+def alike(a: DraftFile | DataAsset | None, b: DraftFile | DataAsset | None) -> bool:
+    """Whether two files are the same as JSON tells values apart: `true` is not `1`."""
+    if not isinstance(a, DraftFile) or not isinstance(b, DraftFile):
+        return a == b
+    settings = same(dict(a.overrides), dict(b.overrides)) and a.removed == b.removed
+    return a.path == b.path and settings and same(a.base, b.base)
 
 
 def with_files(draft: Draft, changed: Iterable[DraftFile], gone: Iterable[str] = ()) -> Draft:

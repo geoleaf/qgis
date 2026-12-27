@@ -14,7 +14,9 @@ from .draft import (
     Draft,
     DraftError,
     DraftFile,
+    alike,
     content,
+    key_state,
     untouched,
     with_assets,
     with_files,
@@ -35,6 +37,12 @@ from .paths import (
 )
 from .pointer import key_path
 from .spec import LayerSpec
+
+_FROM_QGIS = frozenset(
+    {"id", "label", "zIndex", "geometry", "data", "plugin", "styles"}  # a layer
+    | {"style", "styleRules", "labelScale", "scaleConfig"}  # a style
+)
+"""What QGIS answers for: absent from it, such a key goes. Any other key is the profile's own."""
 
 
 @dataclass(frozen=True)
@@ -136,9 +144,17 @@ def _layer_files(spec: LayerSpec) -> list[DraftFile]:
 
 
 def _merged(draft: Draft, fresh: DraftFile) -> DraftFile:
-    """The file QGIS gives, with what the user set on the one it replaces."""
+    """The file QGIS gives, with what the user set on the one it replaces, and the keys of an
+    opened profile that QGIS knows nothing of. The same file when nothing differs."""
     held = draft.files.get(fresh.path)
-    return replace(held, base=fresh.base) if held else fresh
+    if held is None:
+        return fresh
+    foreign = {k: v for k, v in held.base.items() if k not in _FROM_QGIS}
+    after = replace(held, base={**fresh.base, **foreign})
+    named = {e["file"] for e in as_object(fresh.base.get("styles")).get("available", [])}
+    if named and key_state(after, "/styles/default").value not in named:
+        after = untouched(untouched(after, "/styles/default"), "/styles")
+    return held if alike(held, after) else after
 
 
 def put_layer(spec: LayerSpec) -> Command:
@@ -153,7 +169,8 @@ def put_layer(spec: LayerSpec) -> Command:
         folder = f"{LAYERS_DIR}/{spec.id}/{STYLES_DIR}/"
         kept = {f.path for f in files}
         gone = [p for p in draft.files if p.startswith(folder) and p not in kept]
-        out = with_files(draft, files, gone)
+        same = not gone and all(draft.files.get(f.path) is f for f in files)
+        out = draft if same else with_files(draft, files, gone)
         if known:
             return _restyled(out, spec)
         entry = {"id": spec.id, "configFile": layer_config_path(spec.id)}

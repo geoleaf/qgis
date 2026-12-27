@@ -138,8 +138,9 @@ def _depth(value: Any, level: int = 0) -> None:
             _depth(child, level + 1)
 
 
-def parse(content: bytes | str) -> Any:
-    """Reads untrusted JSON; a byte-order mark is accepted, as some editors still write one."""
+def parse(content: bytes | str, deeper: int = 0) -> Any:
+    """Reads untrusted JSON; a byte-order mark is accepted, as some editors still write one.
+    `deeper` adds to the nesting allowed."""
     try:
         text = content.decode("utf-8") if isinstance(content, bytes) else content
         value = json.loads(
@@ -151,13 +152,13 @@ def parse(content: bytes | str) -> Any:
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
         raise JsonError(type(error).__name__) from error
-    _depth(value)
+    _depth(value, -deeper)
     return value
 
 
-def parse_object(content: bytes | str) -> Json:
+def parse_object(content: bytes | str, deeper: int = 0) -> Json:
     """Reads a profile document, which is always an object."""
-    value = parse(content)
+    value = parse(content, deeper)
     if not isinstance(value, dict):
         raise JsonError("not an object")
     return value

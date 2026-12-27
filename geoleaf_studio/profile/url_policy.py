@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import parse_qsl, unquote, urlsplit
+from unicodedata import normalize
+from urllib.parse import parse_qsl, unquote
 
 MASK = "•••"
 _KEY_NAMES = frozenset(
@@ -41,8 +42,9 @@ _SHAPES = tuple(
         r"\bAAP[KT][\w.-]{40,}",
     )
 )
-_USER_INFO = re.compile(r"^[a-z][a-z\d+.-]*://[^/?#]*@", re.IGNORECASE | re.ASCII)
+_USER_INFO = re.compile(r"^([a-z][a-z\d+.-]*://)[^/?#]*@", re.IGNORECASE | re.ASCII)
 _ABSOLUTE = re.compile(r"^(?:https?|wss?)://[^/?#\s]+", re.IGNORECASE)
+_SCHEMED = re.compile(r"^(?:https?|wss?):", re.IGNORECASE)
 _BAD_HOST = re.compile(r"[\s<>\\^|\[\]%]")
 _UNSAFE = re.compile(r"[\s\x00-\x1f\x7f]")
 
@@ -64,15 +66,25 @@ def _is_key_name(name: str) -> bool:
 
 def _is_absolute(url: str) -> bool:
     found = _ABSOLUTE.match(url)
-    return found is not None and not _BAD_HOST.search(found[0].split("@")[-1])
+    if found is None:
+        return False
+    host = found[0].partition("://")[2].rpartition("@")[2]
+    # A browser folds a host first: a letter that folds to `/` or `#` would move its end.
+    folded = normalize("NFKC", host)
+    return not _BAD_HOST.search(folded) and not re.search(r"[/?#@]", folded)
+
+
+def _parts(url: str) -> tuple[str, str, str]:
+    """Path (host included), query and fragment. Nothing is judged, so nothing can fail."""
+    head, _, fragment = url.partition("#")
+    path, _, query = head.partition("?")
+    return path, query, fragment
 
 
 def _params(url: str) -> list[tuple[str, str]]:
-    parts = urlsplit(url)
-    fragment = parts.fragment if "=" in parts.fragment else ""
-    return [
-        pair for text in (parts.query, fragment) for pair in parse_qsl(text, keep_blank_values=True)
-    ]
+    _, query, fragment = _parts(url)
+    fragment = fragment if "=" in fragment else ""
+    return [pair for text in (query, fragment) for pair in parse_qsl(text, keep_blank_values=True)]
 
 
 def _holds_shape(text: str) -> bool:
@@ -81,7 +93,7 @@ def _holds_shape(text: str) -> bool:
 
 def _key_names(url: str) -> tuple[str, ...]:
     names = [n for n, v in _params(url) if _is_key_name(n) or _holds_shape(v)]
-    segment = _KEY_SEGMENT.search(urlsplit(url).path)
+    segment = _KEY_SEGMENT.search(_parts(url)[0])
     if segment:
         names.append(segment[2])
     elif _FIRMS.search(url):
@@ -90,8 +102,9 @@ def _key_names(url: str) -> tuple[str, ...]:
 
 
 def carries_key(url: str) -> bool:
-    """Whether an absolute address carries an access key, by its name, its place or its shape."""
-    return _is_absolute(url) and bool(_key_names(url) or _holds_shape(url))
+    """Whether an address carries an access key, by its name, its place or its shape. Its host is
+    not judged: a key is a key in an address that leads nowhere."""
+    return bool(_SCHEMED.match(url)) and bool(_key_names(url) or _holds_shape(url))
 
 
 def has_user_info(url: str) -> bool:
@@ -126,8 +139,9 @@ def _mask_pairs(text: str) -> str:
 
 
 def mask_url(address: str) -> str:
-    """The address with each access key it carries masked, for any message that shows it."""
-    url = _FIRMS.sub(rf"\g<1>{MASK}", address)
+    """The address without its user, password or access keys, for any message that shows it."""
+    url = _USER_INFO.sub(rf"\g<1>{MASK}@", address)
+    url = _FIRMS.sub(rf"\g<1>{MASK}", url)
     for shape in _SHAPES:
         url = shape.sub(MASK, url)
     head, hash_mark, fragment = url.partition("#")
