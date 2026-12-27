@@ -23,7 +23,7 @@ PLUGIN = ROOT / NAME
 MAX_BYTES = 25 * 1024 * 1024
 REQUIRED = {"LICENSE", "metadata.txt", "__init__.py", "icon.png"}
 # What a plugin may hold here; anything else (binary, script, archive) is refused.
-SUFFIXES = {".py", ".txt", ".json", ".png", ".svg", ".ts", ".qm"}
+SUFFIXES = {".py", ".txt", ".json", ".png", ".svg", ".ts", ".qm", ".html", ".js"}
 BARE = {"LICENSE", "LICENSE-GEOLEAF-JS"}
 # Where the contract comes from: of use here only, and its commit hash reads as a secret to the
 # scanner of the official repository, which would block the version.

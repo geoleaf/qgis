@@ -979,6 +979,60 @@
     </message>
 </context>
 <context>
+    <name>Preview</name>
+    <message>
+        <source>Engine of the GeoLeaf preview</source>
+        <translation>Moteur de l&apos;aperçu GeoLeaf</translation>
+    </message>
+    <message>
+        <source>GeoLeaf preview</source>
+        <translation>Aperçu GeoLeaf</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewText</name>
+    <message>
+        <source>The preview needs GeoLeaf {version}. Download it from registry.npmjs.org ({size} MB)? It is asked once and kept on this computer.</source>
+        <translation>L&apos;aperçu a besoin de GeoLeaf {version}. Le télécharger depuis registry.npmjs.org ({size} Mo) ? La question n&apos;est posée qu&apos;une fois, et GeoLeaf reste sur ce poste.</translation>
+    </message>
+    <message>
+        <source>Preview: downloading GeoLeaf, {share} %</source>
+        <translation>Aperçu : téléchargement de GeoLeaf, {share} %</translation>
+    </message>
+    <message>
+        <source>Preview: writing the profile, {share} %</source>
+        <translation>Aperçu : écriture du profil, {share} %</translation>
+    </message>
+    <message>
+        <source>Preview open in your browser; it follows your changes.</source>
+        <translation>Aperçu ouvert dans votre navigateur ; il suit vos réglages.</translation>
+    </message>
+    <message>
+        <source>Preview: the map is drawn; it follows your changes.</source>
+        <translation>Aperçu : la carte est dessinée ; elle suit vos réglages.</translation>
+    </message>
+    <message>
+        <source>The page reports {count} problem(s):</source>
+        <translation>La page signale {count} problème(s) :</translation>
+    </message>
+    <message>
+        <source>GeoLeaf could not be downloaded: {reason}</source>
+        <translation>GeoLeaf n&apos;a pas pu être téléchargé : {reason}</translation>
+    </message>
+    <message>
+        <source>What was received for {name} is not what was expected: refused.</source>
+        <translation>Le fichier reçu pour {name} n&apos;est pas celui attendu : refusé.</translation>
+    </message>
+    <message>
+        <source>GeoLeaf could not be written on this computer.</source>
+        <translation>GeoLeaf n&apos;a pas pu être écrit sur ce poste.</translation>
+    </message>
+    <message>
+        <source>Preview cancelled.</source>
+        <translation>Aperçu annulé.</translation>
+    </message>
+</context>
+<context>
     <name>ProjectTab</name>
     <message>
         <source>Name</source>
@@ -1194,6 +1248,18 @@
     <message>
         <source>Start a new one</source>
         <translation>Commencer un nouveau profil</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Aperçu</translation>
+    </message>
+    <message>
+        <source>See the map in the browser, with the data as it is now</source>
+        <translation>Voir la carte dans le navigateur, avec les données telles qu&apos;elles sont</translation>
+    </message>
+    <message>
+        <source>Close the preview</source>
+        <translation>Fermer l&apos;aperçu</translation>
     </message>
     <message>
         <source>Folder of the profile</source>

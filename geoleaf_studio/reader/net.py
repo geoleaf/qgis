@@ -3,11 +3,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from qgis.core import QgsNetworkAccessManager
-from qgis.PyQt.QtCore import QEventLoop, QTimer, QUrl
+from qgis.core import QgsBlockingNetworkRequest, QgsFeedback, QgsNetworkAccessManager
+from qgis.PyQt.QtCore import QEventLoop, Qt, QTimer, QUrl
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
 PATIENCE = 8_000
@@ -15,6 +15,10 @@ PATIENCE = 8_000
 MAX_BODY = 8 << 20
 _ORIGIN = "https://example.org"  # any site but the service's own
 _GOOD = range(200, 300)
+
+
+class DownloadError(Exception):
+    """A file could not be downloaded; the text is the reason the network gave."""
 
 
 @dataclass(frozen=True)
@@ -81,3 +85,19 @@ def ask(addresses: Mapping[str, str], patience: int = PATIENCE) -> dict[str, Ans
             reply.abort()
         reply.deleteLater()
     return found
+
+
+def download(address: str, most: int, go_on: Callable[[int], bool]) -> bytes:
+    """Downloads a file of `most` bytes at the most. To call away from the main thread: it waits.
+    `go_on` gets the bytes received, and says whether to go on; cut short, the file is empty."""
+    request, feedback = QgsBlockingNetworkRequest(), QgsFeedback()
+    request.downloadProgress.connect(
+        lambda done, _whole: None if done <= most and go_on(done) else feedback.cancel(),
+        Qt.ConnectionType.DirectConnection,
+    )
+    failure = request.get(QNetworkRequest(QUrl(address)), True, feedback)
+    if feedback.isCanceled():
+        return b""
+    if failure != QgsBlockingNetworkRequest.ErrorCode.NoError:
+        raise DownloadError(request.errorMessage())
+    return bytes(request.reply().content())

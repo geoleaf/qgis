@@ -12,8 +12,10 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QAction, QKeySequence
 from qgis.PyQt.QtWidgets import (
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QMenu,
+    QMessageBox,
     QTabWidget,
     QToolBar,
     QToolButton,
@@ -21,6 +23,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from ..profile.compile import ProfileInvalidError
 from ..profile.findings import Issue
 from ..profile.paths import CORE_DIR, PLUGINS_DIR, PROFILE_FILE
 from ..profile.session import Step
@@ -28,6 +31,7 @@ from ..profile.validate import Validation
 from .export_tab import ExportTab
 from .layers_tab import LayersTab
 from .opening import OpeningText, Welcome, open_profile
+from .preview import Preview, PreviewText
 from .project_tab import ProjectTab
 from .settings_tabs import CoreTab, ModulesTab
 from .studio import Studio
@@ -53,6 +57,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         self.undo = self._action(bar, QKeySequence.StandardKey.Undo, self._undo)
         self.redo = self._action(bar, QKeySequence.StandardKey.Redo, self._redo)
         self._opener(bar)
+        preview = self._previewer(bar)
         self.notice = QLabel()
         self.notice.setTextFormat(Qt.TextFormat.PlainText)
         self.notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -64,7 +69,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         self.tabs.addTab(self.validation_tab, self.tr("Validation"))
         self.tabs.addTab(self.export_tab, self.tr("Export"))
         column = QVBoxLayout(body)
-        for widget in (bar, self.notice, self.tabs):
+        for widget in (bar, self.notice, preview, self.tabs):
             column.addWidget(widget)
         self.setWidget(body)
         self.studio.changed.connect(self._changed)
@@ -91,6 +96,55 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         menu.addAction(self.tr("Start a new one")).triggered.connect(self._start_afresh)
         button.setMenu(menu)
         bar.addWidget(button)
+
+    def _previewer(self, bar: QToolBar) -> QWidget:
+        """The button of the preview, and the line that says how it goes."""
+        self.preview, self.agrees = Preview(self.studio), self._ask
+        button = QToolButton()
+        button.setText(self.tr("Preview"))
+        button.setObjectName("PreviewButton")
+        button.setToolTip(self.tr("See the map in the browser, with the data as it is now"))
+        button.clicked.connect(self.show_preview)
+        bar.addWidget(button)
+        line, self.preview_note, stop = QWidget(), QLabel(), QToolButton()
+        self.preview_note.setTextFormat(Qt.TextFormat.PlainText)
+        self.preview_note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.preview_note.setWordWrap(True)
+        stop.setText(self.tr("Close the preview"))
+        stop.setObjectName("ClosePreview")
+        row = QHBoxLayout(line)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.preview_note, 1)
+        row.addWidget(stop, 0, Qt.AlignmentFlag.AlignTop)
+        line.setVisible(False)
+        stop.clicked.connect(self.preview.close)
+        self.preview.changed.connect(self._previewed)
+        self.preview.refused.connect(self._preview_refused)
+        return line
+
+    def show_preview(self, *_: Any) -> None:
+        """Opens the preview; the engine is downloaded the first time, if the user agrees."""
+        self._typed()
+        text = PreviewText(self)
+        if self.preview.engine.is_ready() or self.agrees(text.question(self.preview.engine)):
+            self._say("")
+            self.preview.show()
+
+    def _ask(self, question: str) -> bool:
+        buttons = QMessageBox.StandardButton
+        choice = QMessageBox.question(self, self.tr("Preview"), question, buttons.Yes | buttons.No)
+        return bool(choice == buttons.Yes)
+
+    def _previewed(self) -> None:
+        text = PreviewText(self).state(self.preview)
+        self.preview_note.setText(text)
+        self.preview_note.parentWidget().setVisible(bool(text))
+
+    def _preview_refused(self, error: Exception) -> None:
+        """The setting that blocks the preview is shown; the page keeps the last map."""
+        self._say(PreviewText(self).refusal(error) or self.export_tab.explain(error))
+        if isinstance(error, ProfileInvalidError):
+            self._checked(error.validation, True)
 
     def _pick_folder(self, *_: Any) -> None:
         chosen = QFileDialog.getExistingDirectory(self, self.tr("Folder of the profile"))
@@ -146,6 +200,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
 
     def release(self) -> None:
         """Stops listening to the project, and any export under way."""
+        self.preview.release()
         self.layers_tab.release()
         self.validation_tab.release()
         self.studio.release()
