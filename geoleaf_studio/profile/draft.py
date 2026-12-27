@@ -47,12 +47,16 @@ class DraftError(ValueError):
 
 @dataclass(frozen=True)
 class DraftFile:
-    """One JSON file: its content as read, the keys set, the keys switched off (pointers)."""
+    """One JSON file: its content as read, the keys set, the keys switched off (pointers).
+
+    `opened` says that the content comes from an opened profile: QGIS replaces nothing in it that
+    was not asked for."""
 
     path: str
     base: Json
     overrides: Mapping[str, Any] = field(default_factory=dict)
     removed: tuple[str, ...] = ()
+    opened: bool = False
 
     def __post_init__(self) -> None:
         if not is_safe_path(self.path):
@@ -71,12 +75,14 @@ class DataAsset:
 
 @dataclass(frozen=True)
 class Draft:
-    """The profile: its JSON files and its byte files by path, its ties to QGIS by layer."""
+    """The profile: its JSON files and its byte files by path, its ties to QGIS by layer, and
+    where the byte files QGIS does not give are read (`origin`, the profile that was opened)."""
 
     id: str
     files: Mapping[str, DraftFile]
     assets: Mapping[str, DataAsset] = field(default_factory=dict)
     links: Mapping[str, LayerLink] = field(default_factory=dict)
+    origin: str = ""
 
     def __post_init__(self) -> None:
         if not is_identifier(self.id):
@@ -199,7 +205,7 @@ def alike(a: DraftFile | DataAsset | None, b: DraftFile | DataAsset | None) -> b
     if not isinstance(a, DraftFile) or not isinstance(b, DraftFile):
         return a == b
     settings = same(dict(a.overrides), dict(b.overrides)) and a.removed == b.removed
-    return a.path == b.path and settings and same(a.base, b.base)
+    return a.path == b.path and a.opened == b.opened and settings and same(a.base, b.base)
 
 
 def with_files(draft: Draft, changed: Iterable[DraftFile], gone: Iterable[str] = ()) -> Draft:

@@ -12,7 +12,7 @@ import os
 import secrets
 import shutil
 import stat
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +21,7 @@ from typing import Any
 from ..profile.compile import Compiled
 from ..profile.json_text import Json, JsonError, parse_object, source_text
 from ..profile.paths import PROFILE_FILE, README_FILE, Kind, file_kind, is_safe_path
+from ..profile.schema import same
 
 _MAX_DOCUMENT = 16 << 20
 _README_HEAD = 4096
@@ -115,11 +116,29 @@ def write_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def write_documents(root: Path, profile: Compiled) -> None:
-    """Adds the documents and the bundle to a folder that already holds the data."""
+def write_documents(
+    root: Path, profile: Compiled, opened: Mapping[str, bytes] | None = None
+) -> bool:
+    """Adds the documents and the bundle to a folder that already holds the data. A document that
+    says what the `opened` one says keeps its very bytes. True when all of them did."""
+    texts, whole = opened or {}, True
     for name, document in profile.documents.items():
+        held = texts.get(name)
+        if held is not None and _says(held, document):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(held)
+            continue
         write_text(root / name, source_text(document))
+        whole = False
     write_text(root / profile.bundle_file, profile.bundle_text)
+    return whole and profile.bundle_file in texts
+
+
+def _says(content: bytes, document: Json) -> bool:
+    try:
+        return same(parse_object(content), document)
+    except JsonError:
+        return False
 
 
 def target_in(chosen: Path, profile_id: str) -> Path:
