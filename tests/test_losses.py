@@ -15,5 +15,6 @@ def test_every_loss_has_its_words() -> None:
     checked = re.findall(r"    checks = \{(.*?)\n    \}", readers, re.DOTALL)
     assert len(checked) == 2
     reported |= set(re.findall(r'^        "([a-z-]+)": ', "\n".join(checked), re.MULTILINE))
+    reported |= set(re.findall(r'"((?:field|value|theme|title)-[a-z]+)"', readers))
     words = (PLUGIN / "ui" / "losses.py").read_text("utf-8")
     assert reported == set(re.findall(r'^            "([a-z-]+)": self', words, re.MULTILINE))

@@ -82,7 +82,9 @@ class LayerLink:
 
 @dataclass(frozen=True)
 class LayerSpec:
-    """A layer as QGIS gives it. The first style is the default one; `config` completes it."""
+    """A layer as QGIS gives it. The first style is the default one; `config` completes it.
+
+    `section` is its group in the list of layers; `lost` is what no style is to blame for."""
 
     id: str
     label: str
@@ -91,3 +93,5 @@ class LayerSpec:
     config: Json
     rank: int = 1
     icons: IconSet | None = None
+    section: str = ""
+    lost: tuple[Loss, ...] = ()

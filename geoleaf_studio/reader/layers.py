@@ -28,6 +28,7 @@ from ..profile.json_text import Json
 from ..profile.paths import identifier, layer_data_dir
 from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, Loss, StyleLink, StyleSpec
 from .computed import Computed
+from .form import attributes_of, credits_of
 from .style import Reading, read_style
 
 WGS84 = "EPSG:4326"
@@ -99,15 +100,26 @@ def style_links(names: Iterable[str], held: Sequence[StyleLink] = ()) -> tuple[S
     return tuple(out)
 
 
+def styles_held(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> list[StyleLink]:
+    """The chosen styles that QGIS still has, or the current one in the place of the first."""
+    names = layer.styleManager().styles()
+    held = [link for link in links if link.name in names]
+    return held or [StyleLink(layer.styleManager().currentStyle(), links[0].id)]
+
+
+def styles_gone(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> list[Loss]:
+    """The chosen styles that QGIS no longer has."""
+    names = layer.styleManager().styles()
+    return [Loss("style-gone", link.name) for link in links if link.name not in names]
+
+
 def read_styles(
     layer: QgsVectorLayer, links: Sequence[StyleLink], icons: bool = True
 ) -> list[tuple[StyleLink, Reading]]:
     """The chosen styles; one that QGIS no longer has is left out, and the current one stands for
     them all when none is left. Icons go out for one style only: GeoLeaf ties them to the layer;
     `icons` is false for a profile that has a taxonomy of its own."""
-    names = layer.styleManager().styles()
-    held = [link for link in links if link.name in names]
-    held = held or [StyleLink(layer.styleManager().currentStyle(), links[0].id)]
+    held = styles_held(layer, links)
     alone = len(held) == 1
     out = [
         (link, read_style(stand_in(layer, link.name), link.id, icons and alone)) for link in held
@@ -127,10 +139,12 @@ def data_file(layer_id: str, link: LayerLink) -> str:
 
 @dataclass(frozen=True)
 class Place:
-    """Where a layer goes: its rank in the stack, and whether the profile can take its icons."""
+    """Where a layer goes: its rank in the stack, whether the profile can take its icons, and its
+    section in the list of layers."""
 
     rank: int = 1
     icons: bool = True
+    section: str = ""
 
 
 @dataclass(frozen=True)
@@ -150,13 +164,27 @@ def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, place: Place
         config: Json = {"plugin": "flatgeobuf", "data": {"url": path, **limit}}
     else:
         config = {"data": {"directory": "data", "file": path.rsplit("/", 1)[-1]}}
+    config["data"].update(credits_of(layer))
+    attributes, lost = attributes_of(layer, link.fields)
+    if attributes:
+        config["attributes"] = attributes
     read = read_styles(layer, link.styles, place.icons)
     icons = read[0][1].icons
     if icons:
         config["showIconsOnMap"] = True
     styles = tuple(StyleSpec(s.id, s.name, r.content, r.lost) for s, r in read)
     geometry = _GEOMETRY[layer.geometryType()]
-    spec = LayerSpec(layer_id, layer.name(), geometry, styles, config, place.rank, icons)
+    spec = LayerSpec(
+        layer_id,
+        layer.name(),
+        geometry,
+        styles,
+        config,
+        place.rank,
+        icons,
+        place.section,
+        (*styles_gone(layer, link.styles), *lost),
+    )
     return Described(spec, tuple(c for _, reading in read for c in reading.computed))
 
 
@@ -179,7 +207,10 @@ def extent_of(layers: Iterable[QgsMapLayer], project: QgsProject) -> Bounds | No
             whole = QgsRectangle(box)
         else:
             whole.combineExtentWith(box)
-    if whole.isNull():
-        return None
-    west, east = max(whole.xMinimum(), -180.0), min(whole.xMaximum(), 180.0)
-    return west, max(whole.yMinimum(), -85.0), east, min(whole.yMaximum(), 85.0)
+    return None if whole.isNull() else clamped(whole)
+
+
+def clamped(box: QgsRectangle) -> Bounds:
+    """An extent in degrees, kept to what a web map can show."""
+    west, east = max(box.xMinimum(), -180.0), min(box.xMaximum(), 180.0)
+    return west, max(box.yMinimum(), -85.0), east, min(box.yMaximum(), 85.0)

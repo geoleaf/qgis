@@ -1,21 +1,56 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The first draft of a profile, from what QGIS gives: its name, its extent, its layers."""
+"""What the project as a whole gives a profile: extent, sections, themes.
+
+It goes in the base of the files, under the settings of the user. A list the user has edited is
+theirs: it is no longer replaced, only kept in step with the layers.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
-from .commands import grouped, put_layer, put_themes
-from .draft import Draft, empty_draft, with_files
-from .json_text import Json, as_object
-from .paths import PROFILE_FILE, identifier
-from .spec import LayerSpec
+from .commands import Command, entries, grouped, put_layer, set_list
+from .draft import Draft, DraftFile, alike, empty_draft, with_files
+from .json_text import Json, as_list, as_object
+from .paths import LAYERS_FILE, PROFILE_FILE, THEMES_FILE, UI_FILE, identifier, module_path
+from .spec import LayerSpec, Loss
 
 Bounds = tuple[float, float, float, float]
 """West, south, east, north, in degrees."""
 
 MAIN_THEME = "projet"
+
+
+@dataclass(frozen=True)
+class Section:
+    """A group of the layer list."""
+
+    id: str
+    label: str
+    opened: bool = True
+
+
+@dataclass(frozen=True)
+class ThemeSpec:
+    """A theme: the layers it lists top first, whether each is seen, and on which style."""
+
+    id: str
+    label: str
+    layers: tuple[tuple[str, bool, str], ...]
+
+
+@dataclass(frozen=True)
+class ProjectSpec:
+    """A project as QGIS gives it, its layers left out. The first theme is the one it opens on."""
+
+    bounds: Bounds | None = None
+    description: str | None = None
+    language: str = ""
+    sections: tuple[Section, ...] = ()
+    themes: tuple[ThemeSpec, ...] = ()
+    lost: tuple[Loss, ...] = ()
 
 
 def bounds_json(bounds: Bounds) -> Json:
@@ -24,24 +59,104 @@ def bounds_json(bounds: Bounds) -> Json:
     return {"bounds": [[south, west], [north, east]]}
 
 
-def framed(draft: Draft, bounds: Bounds) -> Draft:
-    """The draft whose starting view, as QGIS gives it, is this extent."""
-    file = draft.files[PROFILE_FILE]
-    view = {**as_object(file.base.get("map")), **bounds_json(bounds)}
-    return with_files(draft, [replace(file, base={**file.base, "map": view})])
+_THEME_BAR = module_path("theme-selector")
 
 
-def main_theme(label: str, layers: Iterable[LayerSpec]) -> Json:
-    """The theme that shows every layer on its default style."""
-    shown = [{"id": la.id, "visible": True, "style": la.styles[0].id} for la in layers]
-    return {"id": MAIN_THEME, "label": label, "type": "primary", "layers": shown}
+def _given(draft: Draft, path: str, values: Mapping[str, Any]) -> Draft:
+    """Sets what QGIS gives for keys of a file, under what the user set; `None` when it no longer
+    gives a key."""
+    file = draft.files.get(path) or DraftFile(path, {})
+    base = {**file.base, **values}
+    after = replace(file, base={k: v for k, v in base.items() if v is not None})
+    return draft if alike(draft.files.get(path), after) else with_files(draft, [after])
+
+
+def _theme(theme: ThemeSpec) -> Json:
+    layers = [{"id": i, "visible": seen, "style": style} for i, seen, style in theme.layers]
+    return {"id": theme.id, "label": theme.label, "type": "primary", "layers": layers}
+
+
+def _with_theme_bar(draft: Draft, several: bool) -> Draft:
+    """The bar that offers the themes, shown when there comes to be a choice. In between, the user
+    may have taken it away: it does not come back."""
+    held = draft.files.get(THEMES_FILE)
+    before = held is not None and len(as_list(held.base.get("themes"))) > 1
+    if several == before or not (several or _THEME_BAR in draft.files):
+        return draft
+    return _given(draft, _THEME_BAR, {"enabled": several})
+
+
+def _with_themes(draft: Draft, themes: tuple[ThemeSpec, ...]) -> Draft:
+    """The themes; those the user edited only gain, on the first, the layers they do not know."""
+    if not themes:
+        return draft
+    after = _given(
+        _with_theme_bar(draft, len(themes) > 1),
+        THEMES_FILE,
+        {
+            "defaultTheme": themes[0].id,
+            "config": {"primaryThemes": {"enabled": len(themes) > 1}},
+            "themes": [_theme(theme) for theme in themes],
+        },
+    )
+    if "/themes" not in after.files[THEMES_FILE].overrides:
+        return after
+    held = entries(after, THEMES_FILE, "themes")
+    known = {as_object(e).get("id") for t in held for e in as_list(t.get("layers"))}
+    fresh = [e for e in _theme(themes[0])["layers"] if e["id"] not in known]
+    if not held or not fresh:
+        return after
+    first = {**held[0], "layers": [*fresh, *as_list(held[0].get("layers"))]}
+    return set_list(after, THEMES_FILE, "themes", [first, *held[1:]])
+
+
+def put_project(spec: ProjectSpec) -> Command:
+    """Takes the project again from QGIS: the user's settings are kept."""
+
+    def apply(draft: Draft) -> Draft:
+        root = draft.files[PROFILE_FILE].base
+        given: Json = {}
+        if spec.description is not None:
+            given["description"] = spec.description or None
+        if spec.bounds:
+            given["map"] = {**as_object(root.get("map")), **bounds_json(spec.bounds)}
+        out = _given(draft, PROFILE_FILE, given)
+        ui = as_object(out.files[UI_FILE].base if UI_FILE in out.files else {})
+        look: Json = {}
+        if spec.language:
+            look["ui"] = {**as_object(ui.get("ui")), "language": spec.language}
+        if spec.sections:
+            manager = as_object(ui.get("layerManagerConfig"))
+            look["layerManagerConfig"] = {**manager, "sections": _sections(spec.sections)}
+        return _with_themes(_given(out, UI_FILE, look), spec.themes)
+
+    return Command("project", apply)
+
+
+def _sections(sections: tuple[Section, ...]) -> list[Json]:
+    return [
+        {"id": s.id, "label": s.label, "order": rank, "collapsedByDefault": not s.opened}
+        for rank, s in enumerate(sections, 1)
+    ]
+
+
+def order_layers(ids: list[str]) -> Command:
+    """Lists the layers in this order; those of the profile that QGIS does not have come last."""
+
+    def apply(draft: Draft) -> Draft:
+        held = entries(draft, LAYERS_FILE, "layers")
+        place = {layer: rank for rank, layer in enumerate(ids)}
+        after = sorted(held, key=lambda e: place.get(str(e.get("id")), len(place)))
+        return set_list(draft, LAYERS_FILE, "layers", after) if after != held else draft
+
+    return Command("order", apply)
 
 
 def first_draft(label: str, bounds: Bounds, layers: list[LayerSpec]) -> Draft:
-    """The draft of a new profile; layers go top first."""
+    """The draft of a new profile; layers go top first, all seen."""
     draft = empty_draft(identifier(label), bounds_json(bounds))
     root = draft.files[PROFILE_FILE]
-    named = type(root)(root.path, {**root.base, "label": label})
-    commands = [put_layer(la) for la in layers]
-    theme = put_themes([main_theme(label, layers)], MAIN_THEME)
-    return grouped("new", [*commands, theme]).apply(with_files(draft, [named]))
+    named = replace(root, base={**root.base, "label": label})
+    shown = tuple((la.id, True, la.styles[0].id) for la in layers)
+    project = put_project(ProjectSpec(themes=(ThemeSpec(MAIN_THEME, label, shown),)))
+    return grouped("new", [*map(put_layer, layers), project]).apply(with_files(draft, [named]))

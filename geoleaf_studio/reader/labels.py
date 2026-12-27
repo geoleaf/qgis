@@ -142,9 +142,9 @@ def _compare(
 
 def _attribute(settings: QgsPalLayerSettings, fields: QgsFields) -> str:
     """The attribute that already holds the text of the labels, if there is one."""
-    kind = plain_field(settings.fieldName, fields) if settings.isExpression else None
-    if not settings.isExpression and fields.indexOf(settings.fieldName) >= 0:
-        kind = fields.at(fields.indexOf(settings.fieldName))
+    kind = plain_field(settings.fieldName, fields)
+    if not settings.isExpression and fields.indexOf(settings.fieldName) < 0:
+        kind = None
     reworked = (
         settings.useSubstitutions
         or settings.formatNumbers

@@ -7,38 +7,63 @@ from pathlib import Path
 from typing import Any
 
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import (
+    QComboBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from ..output.folder import FolderMissingError, TargetExistsError
+from ..output.folder import (
+    FolderMissingError,
+    Held,
+    TargetAsideError,
+    TargetBusyError,
+    TargetError,
+    TargetExistsError,
+    TargetForeignError,
+    TargetSourceError,
+    left_in,
+    look_at,
+    look_at_file,
+    target_in,
+)
 from ..profile.compile import ProfileInvalidError
+from ..profile.readme import plugins_of
 from ..profile.spec import LayerSpec
 from ..reader.data import CancelledError, DataWriteError
 from ..reader.layers import LayerMissingError
-from ..reader.task import Exported
+from ..reader.task import Destination, Exported
 from .losses import LossText
 from .studio import NothingTickedError, Studio
 
+_NAMED = 5
 FGB_CEILING = 50 * 1024 * 1024
 """What the plugin of GeoLeaf reads at most of a FlatGeobuf file."""
 
 
 class ExportTab(QWidget):  # type: ignore[misc]
-    """Exports in the background: QGIS stays usable, and the export can be cancelled."""
+    """Exports in the background: QGIS stays usable, and the export can be cancelled. `checked`
+    carries what validation found, and whether it blocked the export."""
+
+    checked = pyqtSignal(object, bool)
 
     def __init__(self, studio: Studio) -> None:
         super().__init__()
         self._studio = studio
+        self.agrees = self._ask
         self.folder = QgsFileWidget()
         self.folder.setStorageMode(QgsFileWidget.StorageMode.GetDirectory)
+        self.form = QComboBox()
+        self.form.setObjectName("OutputForm")
+        self.form.addItem(self.tr("Folder"), False)
+        self.form.addItem(self.tr("Zip archive"), True)
         self.button = QPushButton(self.tr("Export the profile"))
         self.button.setObjectName("ExportButton")
         self.stop = QPushButton(self.tr("Cancel"))
@@ -50,7 +75,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
         self.report.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.report.setAlignment(Qt.AlignmentFlag.AlignTop)
         form, line, column = QFormLayout(), QHBoxLayout(), QVBoxLayout(self)
-        form.addRow(self.tr("Folder"), self.folder)
+        form.addRow(self.tr("Write in"), self.folder)
+        form.addRow(self.tr("As"), self.form)
         line.addWidget(self.button)
         line.addWidget(self.stop)
         column.addLayout(form)
@@ -74,23 +100,73 @@ class ExportTab(QWidget):  # type: ignore[misc]
             return
         title = self.tr("GeoLeaf profile “{name}”").format(name=self._studio.label())
         try:
-            task = self._studio.export(Path(self.folder.filePath()), title, self._done)
-        except (NothingTickedError, LayerMissingError) as error:
+            to = self._destination(Path(self.folder.filePath()))
+            if to is None:
+                self.report.setText(self._explain(CancelledError()))
+                return
+            task = self._studio.export(to, title, self._done)
+        except (NothingTickedError, LayerMissingError, TargetError) as error:
             self.report.setText(self._explain(error))
             return
         self.report.setText(self.tr("Export under way…"))
         self._running(True)
         task.progressChanged.connect(self._advance)
 
+    def _destination(self, chosen: Path) -> Destination | None:
+        """Where the profile goes; `None` when the user keeps what is there."""
+        if not chosen.is_dir():
+            raise FolderMissingError(chosen)
+        name, zipped = self._studio.draft.id, bool(self.form.currentData())
+        path = chosen / f"{name}.zip" if zipped else target_in(chosen, name)
+        held = look_at_file(path) if zipped else look_at(path)
+        if held is not None and not zipped and self._studio.sources_in(path):
+            raise TargetSourceError(path)
+        if held is not None and not self.agrees(self._question(held, zipped)):
+            return None
+        return Destination(path, zipped, held)
+
+    def _question(self, held: Held, zipped: bool) -> str:
+        if zipped:
+            return str(self.tr("Replace the archive {path}?")).format(path=held.path)
+        text = self.tr("Replace the profile “{name}” in {path}? Its {count} file(s) go.")
+        lines = [str(text).format(name=held.label, path=held.path, count=held.files)]
+        if held.foreign:
+            kept = str(self.tr("Kept, as they are not of a profile: {files}"))
+            shown = ", ".join(held.foreign[:_NAMED]) + (" …" if len(held.foreign) > _NAMED else "")
+            lines.append(kept.format(files=shown))
+        return "\n\n".join(lines)
+
+    def _ask(self, question: str) -> bool:
+        buttons = QMessageBox.StandardButton
+        box = QMessageBox(QMessageBox.Icon.Question, self.tr("Replace"), question, parent=self)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setStandardButtons(buttons.Yes | buttons.No)
+        box.setDefaultButton(buttons.No)
+        return bool(box.exec() == buttons.Yes)
+
     def _advance(self, share: float) -> None:
         self.progress.setValue(round(share))
 
     def _done(self, result: Exported | None, error: Exception | None) -> None:
         self._running(False)
+        if isinstance(error, ProfileInvalidError):
+            self.checked.emit(error.validation, True)
         if result is None:
             self.report.setText(self._explain(error or CancelledError()))
             return
+        found = result.profile.validation
+        self.checked.emit(found, False)
         lines = [self.tr("Profile written: {folder}").format(folder=result.path)]
+        if found.warnings:
+            text = self.tr("{count} warning(s), listed in the Validation tab")
+            lines.append(text.format(count=len(found.warnings)))
+        for folder in left_in(result.path.parent):
+            text = self.tr("Left by an export, to look at then delete: {folder}")
+            lines.append(text.format(folder=folder))
+        plugins = plugins_of(result.profile)
+        if plugins:
+            text = self.tr("GeoLeaf plugins the site needs: {names}")
+            lines.append(text.format(names=", ".join(plugins)))
         for asset in result.profile.assets.values():
             dropped = (asset.summary or {}).get("dropped")
             if dropped:
@@ -105,10 +181,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
 
     def _explain(self, error: Exception) -> str:
         if isinstance(error, ProfileInvalidError):
-            first = error.validation.errors[0]
-            return str(self.tr("GeoLeaf would refuse this profile, at {where}: {reason}")).format(
-                where=f"{first.path}{first.pointer}", reason=f"{first.key} {first.detail}".rstrip()
-            )
+            text = self.tr("Nothing was written: {count} error(s), listed in the Validation tab.")
+            return str(text).format(count=len(error.validation.errors))
         if isinstance(error, DataWriteError):
             return str(self.tr("The data of “{layer}” could not be written: {reason}")).format(
                 layer=error.layer, reason=error.reason
@@ -118,7 +192,15 @@ class ExportTab(QWidget):  # type: ignore[misc]
             CancelledError: self.tr("Export cancelled: nothing was written."),
             LayerMissingError: self.tr("The layer “{0}” is no longer readable in the project."),
             FolderMissingError: self.tr("Folder not found: {0}"),
-            TargetExistsError: self.tr("The folder already exists: {0}"),
+            TargetForeignError: self.tr("{0} is not a GeoLeaf profile: it was left alone."),
+            TargetExistsError: self.tr("{0} has changed in the meantime: it was left alone."),
+            TargetSourceError: self.tr(
+                "A layer of the project reads its data in {0}: export elsewhere."
+            ),
+            TargetAsideError: self.tr(
+                "The former profile could not be put back: it is whole in {0}."
+            ),
+            TargetBusyError: self.tr("{0} is in use or cannot be written: it was left alone."),
         }
         text = known.get(type(error), self.tr("The export failed: {0}"))
         return str(text).format(error)
@@ -126,7 +208,10 @@ class ExportTab(QWidget):  # type: ignore[misc]
     def _losses(self, layers: list[LayerSpec], result: Exported) -> list[str]:
         """What was left behind, by layer and by style."""
         lines, texts = [], LossText(self)
+        lines += [f"• {text}" for text in texts.of(self._studio.lost)]
         for layer in layers:
+            own = texts.of(layer.lost)
+            lines += [f"{layer.label}:", *(f"  • {text}" for text in own)] if own else []
             for style in layer.styles:
                 found = texts.of([*style.lost, *result.lost.get((layer.id, style.id), ())])
                 if found:

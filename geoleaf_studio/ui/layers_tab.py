@@ -96,15 +96,23 @@ class LayersTab(QWidget):  # type: ignore[misc]
     def _schedule(self, *_: Any) -> None:
         self._later.start()
 
+    def _renamed(self, before: str, after: str) -> None:
+        manager = self.sender()
+        for source, layer in self._watched.items():
+            if layer.styleManager() == manager:
+                self._studio.rename_style(source, before, after)
+
     def _watch(self, layers: dict[str, Any]) -> None:
         """Listens to the styles of these layers only; one gone took its signals with it."""
         for source in self._watched.keys() - layers.keys():
             if self._studio.project.mapLayer(source) is not None:
                 for signal in self._style_signals(self._watched[source]):
                     signal.disconnect(self._schedule)
+                self._watched[source].styleManager().styleRenamed.disconnect(self._renamed)
         for source in layers.keys() - self._watched.keys():
             for signal in self._style_signals(layers[source]):
                 signal.connect(self._schedule)
+            layers[source].styleManager().styleRenamed.connect(self._renamed)
         self._watched = layers
 
     @staticmethod
@@ -229,6 +237,19 @@ class LayersTab(QWidget):  # type: ignore[misc]
         self.panel.show_layer(source, row.text(0) if kind == STYLE else "")
         ticked = kind == STYLE and row.checkState(0) == _STATES.Checked
         self.default.setEnabled(ticked and not row.text(1))
+
+    def select(self, source: str, style: str = "") -> None:
+        """Shows the row of a layer, or of one of its styles."""
+        for row in rows(self.tree.invisibleRootItem()):
+            kind, held = row.data(0, KIND), row.data(0, SOURCE)
+            if (
+                held == source
+                and kind == (STYLE if style else LAYER)
+                and style in ("", row.text(0))
+            ):
+                self.tree.setCurrentItem(row)
+                self.tree.scrollToItem(row)
+                return
 
     def _make_default(self, *_: Any) -> None:
         row = self.tree.currentItem()
