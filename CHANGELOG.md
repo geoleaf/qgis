@@ -4,7 +4,7 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
-## [0.9.3] - 2026-12-27
+## [0.9.4] - 2026-12-27
 
 ### Changed
 

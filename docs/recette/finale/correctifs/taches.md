@@ -37,3 +37,8 @@ Un écart = une tâche = un test qui échoue avant et passe après. Ordre : P1, 
 - [x] **C14 (P3)** Adresses légitimes bloquées : seul un nom de secret entier bloque, un nom qui finit ainsi (`old_pass`) est signalé. `pass=` seul bloque toujours, c'est voulu.
 - [x] **C15 (P3)** `a.b=/home/…` est vu de nouveau ; un chemin après `#` dans une adresse ne bloque plus.
 - Sans suite (préférence) : après « Enregistrer sous », un profil jamais nommé suit le nouveau nom.
+
+## Quatrième tour : constats de la troisième passe (0.9.3), repris dans la 0.9.4
+
+- [x] **C16 (P3)** « Enregistrer sous » après un export rattachait les profils au nouveau projet : seul un projet encore sans nom les adopte.
+- [x] **C17 (P3)** Un README gardé était dit remplacé, puis sa note partait sans avis à l'export suivant : l'annonce est juste, et la note reste signalée.

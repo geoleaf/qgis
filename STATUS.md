@@ -5,7 +5,7 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Un profil GeoLeaf vérifié sort de QGIS, se rouvre, se met à jour, se voit avant l'export et part sur un serveur sans casser la carte."
-next_action: "Rejouer la contre-recette sur le paquet 0.9.3"
+next_action: "Rejouer la contre-recette sur le paquet 0.9.4"
 waiting_on: ai
 gate: "Recette finale et contre-recette sans anomalie ouverte, puis validation de Mattieu"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
@@ -33,7 +33,7 @@ links:
 - Sprint 8 clos : aperçu servi sur 127.0.0.1, mêmes octets que l'export et même carte au pixel ; il suit les réglages et rend les erreurs de la page.
 - Sprint 9 clos : envoi par SFTP, données d'abord et `profile.json` en dernier. Coupé à chaque commande, il laisse une carte entière ; clé de serveur changée refusée ; essayé sur un serveur réel. Relecture indépendante : vingt-trois constats, corrigés.
 - Sprint 11 commencé : guide en deux langues, version 0.9.0 installée dans un profil QGIS neuf, contrat passé à GeoLeaf-JS 3.34.0.
-- Recette finale jouée : sept scénarios tenus, treize écarts relevés dont deux P1, corrigés chacun avec son test ; la contre-recette en a trouvé dix de plus puis cinq, repris dans la 0.9.3.
+- Recette finale jouée : sept scénarios tenus, treize écarts relevés dont deux P1, corrigés chacun avec son test ; la contre-recette en a trouvé dix de plus, puis cinq, puis deux, tous corrigés (0.9.4).
 
 ## Ensuite
 
