@@ -54,6 +54,7 @@ et guide PyQGIS (plugins, tasks, authentication). À relire avant chaque publica
 
 - 25 Mo au plus ; `LICENSE`, `metadata.txt`, `__init__.py` ; ni binaire, ni script, ni fichier caché.
 - Un constat critique de Bandit, de detect-secrets ou de Flake8 (syntaxe, nom inconnu) **bloque** la version.
+  Une empreinte (commit, SHA) passe pour un secret : elle ne va pas dans le paquet.
 - `repository`, `tracker` et `email` remplis ; `homepage` mène au README ; description et `about` en anglais,
   sans HTML ; version jamais réutilisée ; changelog à chaque version.
 - `qgisMinimumVersion=4.0` ; `supportsQt6` n'existe plus.

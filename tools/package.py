@@ -25,12 +25,15 @@ REQUIRED = {"LICENSE", "metadata.txt", "__init__.py", "icon.png"}
 # What a plugin may hold here; anything else (binary, script, archive) is refused.
 SUFFIXES = {".py", ".txt", ".json", ".png", ".svg", ".ts", ".qm"}
 BARE = {"LICENSE", "LICENSE-GEOLEAF-JS"}
+# Where the contract comes from: of use here only, and its commit hash reads as a secret to the
+# scanner of the official repository, which would block the version.
+KEPT_HOME = {"contract/contract.json"}
 
 Content = dict[str, bytes]
 
 
-def run(*command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+def run(*command: str, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
 
 
 def changelog(version: str) -> tuple[str, bool]:
@@ -46,6 +49,8 @@ def content(notes: str) -> Content:
     """The files of the package, by path inside the plugin folder."""
     tracked = run("git", "ls-files", NAME).stdout.splitlines()
     out = {str(Path(n).relative_to(NAME)): (ROOT / n).read_bytes() for n in tracked}
+    for name in KEPT_HOME:
+        del out[name]
     for source in PLUGIN.glob("i18n/*.ts"):
         compiled = source.with_suffix(".qm")
         out[str(compiled.relative_to(PLUGIN))] = compiled.read_bytes()
@@ -81,7 +86,8 @@ def scanned(files: Content) -> list[str]:
         flake = run("ruff", "check", "--isolated", "--select", "E9,F82", folder)
         if flake.returncode:
             out.append(f"syntaxe ou nom inconnu :\n{flake.stdout}{flake.stderr}")
-        secrets = run("detect-secrets", "scan", "--all-files", folder)
+        # It skips, without a word, any file outside its working directory.
+        secrets = run("detect-secrets", "scan", "--all-files", ".", cwd=Path(folder))
         if secrets.returncode:
             return [*out, f"detect-secrets n'a pas tourné :\n{secrets.stderr}"]
         for name, found in json.loads(secrets.stdout)["results"].items():
