@@ -5,7 +5,7 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Plugin 0.9.6 terminé et recette validée : un profil GeoLeaf complet sort de QGIS. Roadmap close ; publication officielle différée."
-next_action: "Se servir du plugin 0.9.6 sur un vrai projet, puis décider de la publication officielle"
+next_action: "Se servir du plugin 0.9.6 sur un vrai projet"
 waiting_on: me
 gate: "Publication : e-mail du plugin, compte OSGeo et dépôt public, à réunir par Mattieu"
 roadmap: null
