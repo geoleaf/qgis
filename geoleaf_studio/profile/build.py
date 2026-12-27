@@ -55,7 +55,7 @@ class ProjectSpec:
 
 def bounds_json(bounds: Bounds) -> Json:
     """An extent as `profile.json` writes it: south-west corner, north-east corner."""
-    west, south, east, north = bounds
+    west, south, east, north = (round(side, 6) for side in bounds)  # a tenth of a metre
     return {"bounds": [[south, west], [north, east]]}
 
 
