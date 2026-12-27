@@ -33,7 +33,7 @@ from ..output.folder import (
     look_at_file,
     target_in,
 )
-from ..output.publish import There, look
+from ..output.publish import LateError, Terms, There, look
 from ..output.servers import Servers
 from ..output.sftp import ServerError
 from ..output.source import OpenRefusedError, OriginChangedError
@@ -72,7 +72,7 @@ class ExportTab(QWidget):  # type: ignore[misc]
         self.form.addItem(self.tr("Folder"), FOLDER)
         self.form.addItem(self.tr("Zip archive"), ZIP)
         self.form.addItem(self.tr("Server (SFTP)"), SERVER)
-        self.servers = ServerPicker(Servers(settings_folder()))
+        self.servers = ServerPicker(Servers(settings_folder() / "servers"))
         self.calls = Calls(lambda question: ask(self, self.tr("Key of the server"), question))
         self.button = QPushButton(self.tr("Export the profile"))
         self.button.setObjectName("ExportButton")
@@ -154,11 +154,15 @@ class ExportTab(QWidget):  # type: ignore[misc]
                 return
             last = self.servers.servers.last(address)
             asked = ServerText().question(there, address, last) if there.digest else ""
-            self._start(None if asked and not self.agrees(asked) else Shipping(client, there))
+            if asked and not self.agrees(asked):
+                self._start(None)
+                return
+            terms = Terms(there, self.servers.servers.begin(address))
+            self._start(Shipping(client, terms))
 
         self.report.setText(self.tr("Asking the server…"))
         self.button.setEnabled(False)
-        self.calls.call(client, lambda: look(client, profile), looked)
+        self.calls.call(client, lambda go_on: look(client, profile, go_on), looked)
 
     def _start(self, to: Destination | Shipping | None) -> None:
         """Writes the profile there; `None` when the user keeps what is there."""
@@ -210,15 +214,13 @@ class ExportTab(QWidget):  # type: ignore[misc]
 
     def _done(self, result: Exported | None, error: Exception | None) -> None:
         self._running(False)
-        if isinstance(error, ProfileInvalidError):
-            self.checked.emit(error.validation, True)
         if result is None:
-            self.report.setText(self.explain(error or CancelledError()))
+            self._failed(error or CancelledError())
             return
         found = result.profile.validation
         self.checked.emit(found, False)
         if result.sent is not None:
-            self.servers.servers.note(result.sent)
+            self.servers.servers.note(result.sent.address, result.sent.digest)
             lines = ServerText().sent(result.sent)
         else:
             lines = [self.tr("Profile written: {folder}").format(folder=result.path)]
@@ -243,6 +245,13 @@ class ExportTab(QWidget):  # type: ignore[misc]
                 )
                 lines.append(text.format(file=asset.path))
         self.report.setText("\n".join([*lines, *self._losses(self._studio.specs, result)]))
+
+    def _failed(self, error: Exception) -> None:
+        if isinstance(error, ProfileInvalidError):
+            self.checked.emit(error.validation, True)
+        if isinstance(error, LateError):
+            self.servers.servers.note(error.address, error.digest)
+        self.report.setText(self.explain(error))
 
     def explain(self, error: Exception) -> str:
         """Why nothing was written, in words."""

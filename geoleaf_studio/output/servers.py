@@ -3,15 +3,20 @@
 
 from __future__ import annotations
 
+import re
+import secrets
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import asdict, fields
 from pathlib import Path
 
 from ..profile.json_text import Json, JsonError, parse_object, source_text
-from .publish import Sent
+from .publish import Mark
 from .sftp import Client, Server
 
 _SENT_KEPT = 200
+_MARKS_KEPT = 20
+_MARK = re.compile(r"[0-9a-f]{8}")
 
 
 class Servers:
@@ -44,17 +49,34 @@ class Servers:
 
     def last(self, address: str) -> str:
         """The digest of the `profile.json` last sent to a place; empty for none."""
-        sent = self._read().get("sent")
-        return str(sent.get(address, "")) if isinstance(sent, dict) else ""
+        return str(_table(self._read().get("sent")).get(address, ""))
 
-    def note(self, sent: Sent) -> None:
-        """Remembers what was just sent, to tell later a change made by someone else."""
+    def begin(self, address: str) -> Mark:
+        """A mark for what a sending writes aside, kept until one ends: the next clears what a cut
+        left. Two people sending at once never write the same file."""
         held = self._read()
-        former = held.get("sent")
-        kept = dict(former) if isinstance(former, dict) else {}
-        kept.pop(sent.address, None)
-        kept[sent.address] = sent.digest
-        self._write({**held, "sent": dict(list(kept.items())[-_SENT_KEPT:])})
+        left = _table(held.get("begun"))
+        former = [str(m) for m in left.get(address) or [] if _MARK.fullmatch(str(m))]
+        mark = Mark(secrets.token_hex(4), tuple(former))
+        left[address] = [*former, mark.own][-_MARKS_KEPT:]
+        with suppress(OSError):
+            self._write({**held, "begun": left})
+        return mark
+
+    def note(self, address: str, digest: str) -> None:
+        """Remembers what was just sent, to tell later a change made by someone else. The map is
+        in service by then: a disk that refuses is no reason to say otherwise."""
+        held = self._read()
+        kept, left = _table(held.get("sent")), _table(held.get("begun"))
+        kept.pop(address, None)
+        kept[address] = digest
+        left.pop(address, None)
+        with suppress(OSError):
+            self._write({**held, "sent": dict(list(kept.items())[-_SENT_KEPT:]), "begun": left})
+
+
+def _table(raw: object) -> Json:
+    return dict(raw) if isinstance(raw, dict) else {}
 
 
 def _server(raw: object) -> Server | None:

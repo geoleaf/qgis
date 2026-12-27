@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 import re
+import shlex
 import shutil
 from pathlib import Path
 
@@ -13,12 +14,24 @@ import pytest
 
 from geoleaf_studio.output import publish, sftp
 from geoleaf_studio.output.folder import write_documents
-from geoleaf_studio.output.publish import MovedError, NotProfileError, There, look, send
+from geoleaf_studio.output.memory import Memory, Seen
+from geoleaf_studio.output.publish import (
+    LateError,
+    Mark,
+    MovedError,
+    NotProfileError,
+    Terms,
+    There,
+    look,
+    send,
+)
+from geoleaf_studio.output.servers import Servers
 from geoleaf_studio.output.sftp import (
     AddressError,
     CommandError,
     HostKey,
     KeyChangedError,
+    KeyRevokedError,
     KeyUnknownError,
     RefusedError,
     Server,
@@ -69,8 +82,11 @@ def client(tmp_path: Path) -> FakeClient:
     return FakeClient(tmp_path / "serveur")
 
 
+MARK = Mark("a" * 8, ("a" * 8,))
+
+
 def go(client: FakeClient, folder: Path) -> publish.Sent:
-    return send(client, folder, look(client, folder.name), lambda _share: True)
+    return send(client, folder, Terms(look(client, folder.name), MARK), lambda _share: True)
 
 
 def test_the_data_takes_the_name_of_its_content(tmp_path: Path) -> None:
@@ -109,7 +125,7 @@ def test_a_cut_at_any_command_leaves_a_whole_map_and_can_be_resumed(
             file.write_bytes(content)
         client.count, client.cut = 0, cut
         if cut < commands:
-            with pytest.raises(UnreachableError):
+            with pytest.raises((UnreachableError, LateError)):
                 go(client, new)
         else:
             go(client, new)
@@ -131,7 +147,7 @@ def test_a_first_sending_shows_nothing_before_its_end(client: FakeClient, tmp_pa
     for cut in range(commands):
         shutil.rmtree(place, ignore_errors=True)
         client.count, client.cut = 0, cut
-        with pytest.raises(UnreachableError):
+        with pytest.raises((UnreachableError, LateError)):
             go(client, folder)
         if (place / "profile.json").exists():
             assert served(place)[0] == "Un"
@@ -172,7 +188,7 @@ def test_a_profile_changed_meanwhile_is_left_alone(client: FakeClient, tmp_path:
     assert agreed == There()
     go(client, staged(tmp_path, "Autre", b"autre"))
     with pytest.raises(MovedError):
-        send(client, folder, agreed, lambda _share: True)
+        send(client, folder, Terms(agreed, MARK), lambda _share: True)
     assert served(client.root / "srv/profiles/carte_ete")[0] == "Autre"
     assert look(client, "carte_ete").label == "Autre"
 
@@ -199,7 +215,7 @@ def test_a_former_profile_without_a_bundle_is_switched_first(
     agreed = look(client, "carte_ete")
     assert not agreed.bundled
     folder, client.count = staged(tmp_path, "Un", b"un"), 0
-    send(client, folder, agreed, lambda _share: True)
+    send(client, folder, Terms(agreed, MARK), lambda _share: True)
     commands = client.count
     for cut in range(commands):
         shutil.rmtree(place)
@@ -207,8 +223,8 @@ def test_a_former_profile_without_a_bundle_is_switched_first(
         (place / "profile.json").write_text('{"id": "carte_ete"}', encoding="utf-8")
         (place / "config/core/layers.json").write_text("former", encoding="utf-8")
         client.count, client.cut = 0, cut
-        with pytest.raises(UnreachableError):
-            send(client, folder, agreed, lambda _share: True)
+        with pytest.raises((UnreachableError, LateError)):
+            send(client, folder, Terms(agreed, MARK), lambda _share: True)
         if "bundleFile" not in json.loads((place / "profile.json").read_text(encoding="utf-8")):
             assert (place / "config/core/layers.json").read_text(encoding="utf-8") == "former"
 
@@ -230,6 +246,9 @@ def test_a_former_profile_without_a_bundle_is_switched_first(
         ("jump", "-oProxyCommand=calc"),
         ("jump", "u@h:port"),
         ("jump", "u@h;calc"),
+        ("jump", "2001:db8::1"),
+        ("jump", "exemple"),
+        ("key", "/a/${HOME}/k"),
         ("key", 'c"d'),
     ],
 )
@@ -243,6 +262,7 @@ def test_nothing_typed_becomes_an_option_or_a_pattern(field: str, value: object)
 def test_an_address_as_people_write_them_is_taken() -> None:
     for host in ("srv-dev", "carte.exemple.fr", "192.0.2.7", "2001:db8::1", "a"):
         Server("x", host, "~/profiles", "jean.dupont", 2222, "moi@rebond:22").check()
+    Server("x", "h", "/a", key=r"C:\Users\Zoé\.ssh\id_ed25519").check()
     assert Server("x", "h", "~/cartes/").place("p") == "cartes/p"
     assert str(Server("x", "h", "/a", jump="u@[2001:db8::1]:22").through()) == "u@2001:db8::1:22"
 
@@ -253,11 +273,14 @@ def test_what_ssh_says_is_understood() -> None:
         "@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nHost key verification failed.": (
             KeyChangedError
         ),
+        "@ WARNING: REVOKED HOST KEY DETECTED! @\nHost key verification failed.": KeyRevokedError,
         "u@h: Permission denied (publickey).\nConnection closed": RefusedError,
         "ssh: Could not resolve hostname h: Name or service not known\nConnection closed": (
             UnreachableError
         ),
         "ssh: connect to host h port 22: Connection refused\nConnection closed": UnreachableError,
+        "Connection to h closed by remote host.": UnreachableError,
+        "client_loop: send disconnect: Broken pipe": UnreachableError,
         'dest open "/x": Permission denied': CommandError,
         "": UnreachableError,
     }
@@ -273,3 +296,146 @@ def test_the_fingerprint_is_the_one_ssh_shows() -> None:
     digest = base64.b64encode(hashlib.sha256(b"essai").digest()).decode().rstrip("=")
     shown = HostKey(SERVER.hop, f"[exemple]:22 ssh-ed25519 {blob}").fingerprint
     assert shown == f"ssh-ed25519 SHA256:{digest}"
+
+
+def test_a_layer_named_data_is_no_data() -> None:
+    names = ["layers/data/data_config.json", "layers/data/styles/a.json", "layers/data/data/a.json"]
+    data, documents, _bundle = publish._sorted(names)
+    assert data == names[2:] and documents == names[:2]
+
+
+def renamed(documents: dict[str, dict[str, object]], *paths: str) -> dict[str, dict[str, object]]:
+    made = profile()
+    assets = {p: DataAsset(p, 1, "ab" * 32) for p in paths}
+    whole = {**made.documents, **documents}
+    out = published(made.__class__(**{**vars(made), "documents": whole, "assets": assets}))
+    return {n: dict(out.profile.documents[n]) for n in documents}
+
+
+def test_every_way_to_name_a_data_file_follows_it() -> None:
+    new = "v-abababab.geojson"
+    layers = {"layerTemplates": [{"instances": [{"id": "v", "dataFile": "v.geojson"}]}]}
+    for given, wanted in (
+        ({"file": "v.geojson"}, {"file": new}),
+        ({"directory": "", "file": "data/v.geojson"}, {"directory": "", "file": f"data/{new}"}),
+        (
+            {"url": f"../profiles/carte_ete/{DATA}?v=2"},
+            {"url": f"../profiles/carte_ete/{DATA[:-9]}{new}?v=2"},
+        ),
+        ({"realtime": {"fallbackUrl": DATA}}, {"realtime": {"fallbackUrl": f"{DATA[:-9]}{new}"}}),
+    ):
+        config = {"id": "v", "data": given}
+        assert renamed({"layers/v/v_config.json": config}, DATA)["layers/v/v_config.json"] == {
+            "id": "v",
+            "data": wanted,
+        }
+    out = renamed({"config/core/layers.json": layers}, DATA)["config/core/layers.json"]
+    assert out == {"layerTemplates": [{"instances": [{"id": "v", "dataFile": new}]}]}
+
+
+def test_what_only_looks_like_a_data_file_stays() -> None:
+    config = {
+        "id": "v",
+        "label": "v.geojson",
+        "data": {"file": "v.geojson", "itemsPath": "v.geojson"},
+        "link": {"url": f"https://autre.exemple/{DATA}"},
+        "more": {"url": f"https://autre.exemple/profiles/carte_ete/{DATA}"},
+        "styles": {"available": [{"file": "v.geojson"}]},
+    }
+    out = renamed({"layers/v/v_config.json": dict(config)}, DATA)["layers/v/v_config.json"]
+    config["data"] = {"file": "v-abababab.geojson", "itemsPath": "v.geojson"}
+    assert out["data"]["file"] == "v-abababab.geojson"
+    assert {k: v for k, v in out.items() if k != "data"} == {
+        k: v for k, v in config.items() if k != "data"
+    }
+
+
+def test_data_that_nothing_names_waits_for_the_new_map(client: FakeClient, tmp_path: Path) -> None:
+    first, second = staged(tmp_path, "Un", b"un"), staged(tmp_path, "Deux", b"deux")
+    for folder, content in ((first, b"1"), (second, b"2")):
+        (folder / "layers/v/data/seul.csv").write_bytes(content)
+    go(client, first)
+    place, seen = client.root / "srv/profiles/carte_ete", set()
+    alone = place / "layers/v/data/seul.csv"
+    client.after = lambda _c: seen.add((served(place)[0], alone.read_bytes()))
+    go(client, second)
+    assert seen == {("Un", b"1"), ("Deux", b"1"), ("Deux", b"2")}
+
+
+def test_two_sendings_at_once_never_share_a_file(client: FakeClient, tmp_path: Path) -> None:
+    one, two = staged(tmp_path, "Un", b"un"), staged(tmp_path, "Deux", b"deux")
+    agreed, put = look(client, "carte_ete"), []
+    client.after = lambda c: put.append(c.split()[2]) if c.startswith("put") else None
+    send(client, one, Terms(agreed, Mark("1" * 8)), lambda _share: True)
+    first, put[:] = list(put), []
+    send(client, two, Terms(look(client, "carte_ete"), Mark("2" * 8)), lambda _share: True)
+    assert put and not {*first} & {*put}
+
+
+def test_a_failure_after_the_switch_says_the_new_map_is_in_service(
+    client: FakeClient, tmp_path: Path
+) -> None:
+    go(client, staged(tmp_path, "Un", b"un"))
+    place = client.root / "srv/profiles/carte_ete"
+    (place / "profile.json.gz").write_bytes(b"former")
+    turned = []
+
+    def after(command: str) -> None:
+        if command.startswith("rename") and command.endswith('/profile.json"'):
+            turned.append(client.count)
+            client.cut = client.count
+
+    client.after = after
+    folder = staged(tmp_path, "Deux", b"deux")
+    with pytest.raises(LateError) as caught:
+        go(client, folder)
+    assert turned and served(place)[0] == "Deux"
+    assert caught.value.digest == hashlib.sha256((folder / "profile.json").read_bytes()).hexdigest()
+
+
+def test_folders_a_strict_server_closes_are_opened(client: FakeClient, tmp_path: Path) -> None:
+    client.umask = 0o077
+    go(client, staged(tmp_path, "Un", b"un"))
+    place = client.root / "srv/profiles/carte_ete"
+    folders = [place, *(p for p in place.rglob("*") if p.is_dir())]
+    assert len(folders) > 4 and {p.stat().st_mode & 0o777 for p in folders} == {0o755}
+    rows = ["drwxrws---    3 1000     1000         4096 Dec 27 10:00 /srv/profiles/a/."]
+    assert sftp.mode_of(rows) == 0o2770
+    assert sftp.mode_of(["drwx******    ? 0 0 4096 Dec 27 10:00 ."]) is None
+
+
+def test_a_layer_gone_is_told(client: FakeClient, tmp_path: Path) -> None:
+    go(client, staged(tmp_path, "Un", b"un"))
+    (client.root / "srv/profiles/carte_ete/layers/ancienne/data").mkdir(parents=True)
+    assert "layers/ancienne/" in go(client, staged(tmp_path, "Deux", b"deux")).unread
+
+
+def test_names_spelled_otherwise_by_the_client_are_known() -> None:
+    row = "-rw-r--r--    1 0 0 12 Dec 27  2026 /srv/\\303\\251t\\303\\251/profile.json.gz"
+    assert sftp.listed([row]) == {"profile.json.gz": 12}
+
+
+def test_a_word_of_the_way_through_never_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = "/home/o'brien/d'$(touch pwned)/50%/k"
+    monkeypatch.setattr(sftp.sys, "platform", "linux")
+    assert shlex.split(sftp._shell(key)) == [key.replace("%", "%%")]
+    assert sftp._shell("[%h]:%p") == "'[%h]:%p'"
+
+
+def test_the_servers_outlive_the_memory_of_the_profiles(tmp_path: Path) -> None:
+    servers, memory = Servers(tmp_path), Memory(tmp_path)
+    servers.save([SERVER])
+    servers.note("sftp://a", "x")
+    for rank in range(30):
+        memory.put(Seen(f"/p{rank}", "p", "", {}, {}, {}))
+    assert servers.all() == [SERVER] and servers.last("sftp://a") == "x"
+
+
+def test_a_sending_cut_short_leaves_its_mark_to_the_next(tmp_path: Path) -> None:
+    servers = Servers(tmp_path)
+    first = servers.begin("sftp://a")
+    second = servers.begin("sftp://a")
+    assert first.left == () and second.left == (first.own,) and first.own != second.own
+    assert servers.begin("sftp://b").left == ()
+    servers.note("sftp://a", "x")
+    assert servers.begin("sftp://a").left == ()

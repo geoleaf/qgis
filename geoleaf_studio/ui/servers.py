@@ -33,6 +33,8 @@ from .server_words import ServerText
 
 _MAX_PORT = 65535
 _WAYS = 3
+Work = Callable[[Callable[[], bool]], Any]
+"""Asks a server; what it is given says whether to go on."""
 
 
 class Calls(QObject):  # type: ignore[misc]
@@ -50,7 +52,7 @@ class Calls(QObject):  # type: ignore[misc]
     def call(
         self,
         client: Client,
-        work: Callable[[], Any],
+        work: Work,
         done: Callable[[Any, Exception | None], None],
         left: int = _WAYS,
     ) -> None:
@@ -65,21 +67,27 @@ class Calls(QObject):  # type: ignore[misc]
 
         self._run(work, finished)
 
-    def _meet(self, client: Client, work: Any, done: Any, left: int) -> None:
+    def _meet(self, client: Client, work: Work, done: Any, left: int) -> None:
         def finished(key: Any, error: Exception | None) -> None:
             self._task = None
             if error is not None or key is None:
                 done(None, error or KeyUnknownError())
-            elif self.asks(ServerText().key(key)):
-                client.trust(key)
-                self.call(client, work, done, left - 1)
-            else:
+                return
+            if not self.asks(ServerText().key(key)):
                 done(None, KeyUnknownError())
+                return
+            try:
+                client.trust(key)
+            except OSError as refused:
+                done(None, refused)
+                return
+            self.call(client, work, done, left - 1)
 
         self._run(client.unknown, finished)
 
-    def _run(self, work: Callable[[], Any], done: Any) -> None:
-        self._task = ExportTask(self.tr("GeoLeaf server"), lambda _report: work(), done)
+    def _run(self, work: Work, done: Any) -> None:
+        title = self.tr("GeoLeaf server")
+        self._task = ExportTask(title, lambda report: work(lambda: report(0)), done)
         QgsApplication.taskManager().addTask(self._task)
 
     def release(self) -> None:
@@ -275,10 +283,13 @@ class ServersDialog(QDialog):  # type: ignore[misc]
             self.said.setText(ServerText().refused(error))
             return
         self.said.setText(self.tr("Asking the server…"))
-        self.try_it.setEnabled(False)
+        own = (self.names, self.add, self.remove, self.try_it)
+        for widget in own:
+            widget.setEnabled(False)
 
         def done(_result: Any, error: Exception | None) -> None:
-            self.try_it.setEnabled(True)
+            for widget in own:
+                widget.setEnabled(True)
             if error is None:
                 self.said.setText(self.tr("The server answers, and its folder can be written."))
             elif isinstance(error, ServerError):
@@ -286,7 +297,7 @@ class ServersDialog(QDialog):  # type: ignore[misc]
             else:
                 self.said.setText(str(error))
 
-        self.calls.call(client, lambda: test(client), done)
+        self.calls.call(client, lambda go_on: test(client, go_on), done)
 
     def accept(self) -> None:
         """Saves the servers, once each of them can be used."""
@@ -297,7 +308,11 @@ class ServersDialog(QDialog):  # type: ignore[misc]
                 self.names.setCurrentRow(row)
                 self.said.setText(ServerText().refused(error))
                 return
-        self._servers.save(self._held)
+        try:
+            self._servers.save(self._held)
+        except OSError as refused:
+            self.said.setText(str(refused))
+            return
         super().accept()
 
     def done(self, result: int) -> None:

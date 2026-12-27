@@ -11,7 +11,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from qgis.core import QgsProject
+from qgis.core import (
+    QgsCategorizedSymbolRenderer,
+    QgsMarkerSymbol,
+    QgsPathResolver,
+    QgsProject,
+    QgsRendererCategory,
+    QgsSvgMarkerSymbolLayer,
+    QgsSymbolLayerUtils,
+)
 from qgis.PyQt.QtCore import QCoreApplication
 
 from geoleaf_studio.output.memory import Memory
@@ -26,6 +34,7 @@ from geoleaf_studio.ui.servers import ServerPicker, ServersDialog
 from tests.fake_server import SERVER, FakeClient
 from tests_qgis.support import cities, wait
 
+HOSPITAL = "health/health_hospital.svg"
 UNDER_WAY = ("…",)
 
 
@@ -94,7 +103,7 @@ def test_a_server_never_seen_has_its_key_accepted_first() -> None:
                 raise KeyUnknownError("inconnue")
             return run(*args, **more)
 
-        client.run, client.unknown, client.trust = closed, lambda: key, trusted.append
+        client.run, client.unknown, client.trust = closed, lambda _go_on: key, trusted.append
         tab.calls.asks = lambda question: bool(asked.append(question))
         assert _send(tab) == ServerText().refused(KeyUnknownError())
         assert key.fingerprint in asked[0] and not trusted and not place.exists()
@@ -133,6 +142,43 @@ def test_cancelling_stops_the_sending() -> None:
         assert not (place / PROFILE_FILE).exists()
 
 
+def _iconed(dock: StudioDock, *names: str) -> None:
+    """Gives the layer a symbol that goes out as an icon."""
+    categories = []
+    for rank, icon in enumerate(names, 1):
+        found = QgsSymbolLayerUtils.svgSymbolNameToPath(icon, QgsPathResolver())
+        symbol = QgsMarkerSymbol([QgsSvgMarkerSymbolLayer(found, 6)])
+        categories.append(QgsRendererCategory(rank, symbol, str(rank)))
+    layer = dock.studio.layers()[0]
+    manager = layer.styleManager()
+    for name in manager.styles():
+        if name != manager.currentStyle():
+            manager.removeStyle(name)
+    layer.setRenderer(QgsCategorizedSymbolRenderer("rang", categories))
+
+
+def test_the_icons_of_a_copy_are_found_again() -> None:
+    for known in (True, False):
+        with _window() as (dock, _client, place):
+            _iconed(dock, HOSPITAL)
+            _send(dock.export_tab)
+            assert len(list((place / "icons").glob("qgis-*.svg"))) == 1
+            copy = place.parents[3] / "copie" / "carte"
+            shutil.copytree(place, copy)
+            if not known:
+                dock.studio.memory = Memory(place.parents[3] / "ailleurs")
+            dock.open_profile(copy)
+            wait(lambda: not dock.studio.is_busy())
+            if known:
+                _iconed(dock, HOSPITAL, "sport/sport_soccer.svg")
+            _send_again(dock, place)
+            taxonomy = json.loads((place / "config/plugins/taxonomy.json").read_text("utf-8"))
+            address = taxonomy["icons"]["spriteUrl"].partition("carte/")[2]
+            assert (place / address).is_file(), (known, address)
+            symbols = (place / address).read_text("utf-8").count("<symbol")
+            assert symbols == (2 if known else 1), (known, symbols)
+
+
 def test_a_copy_of_what_was_sent_comes_back_without_a_change() -> None:
     """The data has another name on the server: the map must not lose it on the way back."""
     for known in (True, False):
@@ -160,6 +206,8 @@ def _send_again(dock: StudioDock, place: Path) -> None:
     for old in _bundles(place):
         old.unlink()
     for old in (place / "layers/villes_a_voir/data").iterdir():
+        old.unlink()
+    for old in (place / "icons").glob("*"):
         old.unlink()
     assert "sftp://" in _send(dock.export_tab), dock.export_tab.report.text()
 

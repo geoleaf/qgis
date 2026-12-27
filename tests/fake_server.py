@@ -3,6 +3,7 @@
 
 import re
 import shutil
+import stat
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -16,7 +17,8 @@ class FakeClient(Client):
 
     def __init__(self, root: Path) -> None:
         self.server, self.root = SERVER, root
-        self.cut, self.count = 10**9, 0
+        self.cut, self.count, self.umask = 10**9, 0, 0o022
+        self.after = lambda _command: None
 
     def run(
         self,
@@ -27,15 +29,16 @@ class FakeClient(Client):
         out = []
         for rank, command in enumerate(commands, 1):
             if self.count >= self.cut:
-                raise UnreachableError("Connection closed")
+                raise UnreachableError("Connection closed", rank)
             self.count += 1
             if not go_on(rank):
-                raise CutError
+                raise CutError(begun=rank)
             words = re.findall(r'"([^"]*)"|(\S+)', command)
             said, failed = self._do([a or b for a, b in words], folder)
+            self.after(command)
             out.append(said)
             if failed and not command.startswith("-"):
-                raise CommandError(command)
+                raise CommandError(command, rank)
         return out
 
     def _do(self, words: list[str], folder: Path) -> tuple[list[str], bool]:
@@ -44,7 +47,9 @@ class FakeClient(Client):
         try:
             if verb == "ls":
                 held = sorted(there[1].iterdir())
-                return [_row(f"{args[1]}/{p.name}", p) for p in held] + [_row(".", there[1])], False
+                return [_row(f"{args[1]}/{p.name}", p) for p in held] + [
+                    _row(f"{args[1]}/.", there[1])
+                ], False
             if verb == "get":
                 shutil.copyfile(there[0], folder / args[1])
             elif verb == "put":
@@ -52,14 +57,18 @@ class FakeClient(Client):
             elif verb == "rename":
                 there[0].replace(there[1])
             elif verb == "chmod":
-                assert args[0] == "644" and there[1].is_file()
+                there[1].chmod(int(args[0], 8))
+            elif verb == "mkdir":
+                there[0].mkdir(0o777 & ~self.umask)
+                there[0].chmod(0o777 & ~self.umask)
             else:
-                {"mkdir": Path.mkdir, "rm": Path.unlink, "rmdir": Path.rmdir}[verb](there[0])
+                {"rm": Path.unlink, "rmdir": Path.rmdir}[verb](there[0])
         except OSError:
             return [], True
         return [], False
 
 
 def _row(name: str, file: Path) -> str:
-    kind = "d" if file.is_dir() else "-"
-    return f"{kind}rw-******    ? essai    essai  {file.stat().st_size:>8} Dec 27  2026 {name}"
+    state = file.stat()
+    rights = stat.filemode(state.st_mode)
+    return f"{rights}    ? essai    essai  {state.st_size:>8} Dec 27  2026 {name}"

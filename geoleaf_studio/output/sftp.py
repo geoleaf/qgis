@@ -13,6 +13,7 @@ import binascii
 import hashlib
 import os
 import re
+import shlex
 import shutil
 import subprocess  # nosec B404
 import sys
@@ -26,23 +27,27 @@ _HOST = re.compile(
     r"[A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9])?|[0-9A-Fa-f:]*:[0-9A-Fa-f:.]+", re.ASCII
 )
 _USER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._@-]*", re.ASCII)
-_HOP = re.compile(r"(?:(?P<user>[^@]+)@)?(?P<host>[^@\[\]]+?|\[[^\]]+\])(?::(?P<port>\d+))?")
+_HOP = re.compile(r"(?:(?P<user>[^@]+)@)?(?P<host>[^@:\[\]]+|\[[^\]]+\])(?::(?P<port>\d+))?")
 _UNFIT = re.compile(r'[\x00-\x1f\x7f"\\*?\[\]]')
+_UNWRITABLE = re.compile(r'[\x00-\x1f\x7f"]')
+"""What cannot stand in an option; a file of Windows keeps its backslashes until it is used."""
 _MAX_PORT = 65535
 _PATIENCE = 15
 _TICK = 0.2
 _CHANGED = "HOST IDENTIFICATION HAS CHANGED"
 _UNVERIFIED = "Host key verification failed"
 _LISTED = re.compile(r"([-dl])\S+\s+\S+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+\s(.+)")
+_RIGHTS = re.compile(r"d([-rwxsStT]{9})\S*\s(?:.*[\s/])?\.")
 _ECHO = "sftp> "
 
 
 class ServerError(Exception):
-    """A server could not be used; `reason` is what SSH said last."""
+    """A server could not be used; `reason` is what SSH said last, and `begun` the number of
+    commands it had begun."""
 
-    def __init__(self, reason: str = "") -> None:
+    def __init__(self, reason: str = "", begun: int = 0) -> None:
         super().__init__(reason)
-        self.reason = reason
+        self.reason, self.begun = reason, begun
 
 
 class ClientMissingError(ServerError):
@@ -67,6 +72,14 @@ class KeyUnknownError(ServerError):
 
 class KeyChangedError(ServerError):
     """The server does not show the key it had: it may be another one."""
+
+
+class KeyRevokedError(ServerError):
+    """The key of this server is marked as revoked on this computer."""
+
+
+class WayUnknownError(ServerError):
+    """A server that the SSH settings of the user go through was never seen."""
 
 
 class CommandError(ServerError):
@@ -128,8 +141,12 @@ class Server:
                 raise AddressError("user" if name == "host" else name)
             if not 0 <= hop.port <= _MAX_PORT:
                 raise AddressError("port" if name == "host" else name)
-        if not self.folder.strip("/") or _UNFIT.search(self.folder + self.key):
-            raise AddressError("key" if _UNFIT.search(self.key) else "folder")
+        if self.through() == self.hop:
+            raise AddressError("jump")
+        if not self.folder.strip("/") or _UNFIT.search(self.folder):
+            raise AddressError("folder")
+        if _UNWRITABLE.search(self.key) or "${" in self.key:
+            raise AddressError("key")
 
     def place(self, profile: str) -> str:
         """The folder of a profile on the server."""
@@ -183,6 +200,7 @@ def _why(code: int, said: str) -> ServerError | None:
     lines = [line.strip() for line in said.splitlines() if line.strip()]
     last = lines[-1] if lines else ""
     kinds: list[tuple[str, type[ServerError]]] = [
+        ("REVOKED HOST KEY", KeyRevokedError),
         (_CHANGED, KeyChangedError),
         ("host key is known for", KeyUnknownError),
         (_UNVERIFIED, KeyUnknownError),
@@ -193,8 +211,9 @@ def _why(code: int, said: str) -> ServerError | None:
         found = next((line for line in lines if text in line), None)
         if found is not None:
             return kind(found)
-    cut = ("Connection closed", "Could not resolve", "Connection reset", "ssh: ", "Broken pipe")
-    if any(line.startswith(cut) or "timed out" in line for line in lines) or not last:
+    cut = ("Connection closed", "Could not resolve", "Connection reset", "ssh: ")
+    lost = ("timed out", "closed by remote host", "Broken pipe")
+    if not last or any(line.startswith(cut) or any(t in line for t in lost) for line in lines):
         told = [line for line in lines if not line.startswith("Connection closed")]
         return UnreachableError(told[-1] if told else last)
     return CommandError(last)
@@ -219,6 +238,9 @@ class Client:
             "UpdateHostKeys=no",
             "ForwardAgent=no",
             "ClearAllForwardings=yes",
+            # A connection shared with another program would skip the check of the key.
+            "ControlMaster=no",
+            "ControlPath=none",
             f"ConnectTimeout={_PATIENCE}",
             f"ServerAliveInterval={_PATIENCE}",
             "ServerAliveCountMax=3",
@@ -237,7 +259,8 @@ class Client:
             line = " ".join([*(_shell(w) for w in words), "--", through.host])
             out.append(f"-oProxyCommand={line}")
         if self.server.key:
-            out.append(f"-oIdentityFile={_quoted(Path(self.server.key).as_posix())}")
+            key = Path(self.server.key).as_posix().replace("%", "%%")
+            out.append(f"-oIdentityFile={_quoted(key)}")
         return out
 
     def run(
@@ -261,35 +284,42 @@ class Client:
                 said[-1].append(text)
 
         line += ["-b", batch.name, "--", _bracketed(self.server.host)]
-        code, errors = _run(line, folder, hear, lambda: go_on(len(said)))
+        try:
+            code, errors = _run(line, folder, hear, lambda: go_on(len(said)))
+        except CutError as error:
+            error.begun = len(said)
+            raise
         failure = _why(code, errors)
         if failure is not None:
+            failure.begun = len(said)
             raise failure
         return said
 
-    def unknown(self) -> HostKey | None:
+    def unknown(self, go_on: Callable[[], bool] = lambda: True) -> HostKey | None:
         """The key of the first server on the way that is not known yet."""
         through = self.server.through()
         for hop in (through, self.server.hop) if through else (self.server.hop,):
             with tempfile.TemporaryDirectory(prefix="geoleaf-", ignore_cleanup_errors=True) as near:
-                if isinstance(self._knock(hop, Path(near)), KeyUnknownError):
-                    return self._shown(hop, Path(near))
+                if isinstance(self._knock(hop, Path(near), go_on), KeyUnknownError):
+                    return self._shown(hop, Path(near), go_on)
         return None
 
-    def _knock(self, hop: Hop, near: Path, *more: str) -> ServerError | None:
+    def _knock(
+        self, hop: Hop, near: Path, go_on: Callable[[], bool], *more: str
+    ) -> ServerError | None:
         """Goes as far as the key of a server, without showing it who we are."""
         nobody = ["PreferredAuthentications=none", "PubkeyAuthentication=no"]
         line = [self._ssh, *(f"-o{option}" for option in more), *self._options(*nobody)]
         line += [*self._target(hop), "-T", "--", hop.host, "exit"]
-        code, errors = _run(line, near, lambda _text: None, lambda: True)
+        code, errors = _run(line, near, lambda _text: None, go_on)
         return _why(code, errors)
 
-    def _shown(self, hop: Hop, near: Path) -> HostKey:
+    def _shown(self, hop: Hop, near: Path, go_on: Callable[[], bool]) -> HostKey:
         """The key a server shows, noted in a file of its own."""
         # The first value given to an option is the one SSH keeps.
         noted = near / "shown"
         error = self._knock(
-            hop, near, "StrictHostKeyChecking=accept-new", f"UserKnownHostsFile={noted.name}"
+            hop, near, go_on, "StrictHostKeyChecking=accept-new", f"UserKnownHostsFile={noted.name}"
         )
         try:
             line = noted.read_text(encoding="utf-8").splitlines()[0]
@@ -298,6 +328,8 @@ class Client:
                 return key
         except (OSError, IndexError, ValueError, binascii.Error):
             pass
+        if isinstance(error, KeyUnknownError):
+            raise WayUnknownError(error.reason)
         raise error or UnreachableError()
 
     def trust(self, key: HostKey) -> None:
@@ -312,13 +344,11 @@ def _bracketed(host: str) -> str:
 
 
 def _shell(word: str) -> str:
-    """A word of the command SSH runs to go through a server. None holds a quote: see `check`."""
+    """A word of the command SSH runs to go through a server: with a shell, but on Windows."""
     text = word if word == "[%h]:%p" else word.replace("%", "%%")
-    if '"' not in text:
-        return _quoted(text) if " " in text else text
-    if sys.platform == "win32":
-        return _quoted(text.replace('"', '\\"'))
-    return f"'{text}'"
+    if sys.platform != "win32":
+        return shlex.quote(text)
+    return _quoted(text.replace('"', '\\"')) if " " in text or '"' in text else text
 
 
 def _run(
@@ -373,13 +403,23 @@ def path(text: str) -> str:
     return _quoted(text)
 
 
-def listed(lines: Sequence[str], folder: str) -> dict[str, int] | None:
-    """What a folder holds: the size by name, folders left aside. `None` when it is absent."""
+def listed(lines: Sequence[str], kind: str = "-") -> dict[str, int] | None:
+    """What a folder holds: the size by name of its files, or of its folders with `d`. `None` when
+    it is absent."""
     if not lines:
         return None
-    out = {}
+    rows = [found for line in lines if (found := _LISTED.fullmatch(line))]
+    # The folder that comes before a name may be spelled otherwise than it was asked.
+    return {r[3].rpartition("/")[2]: int(r[2]) for r in rows if r[1] == kind}
+
+
+def mode_of(lines: Sequence[str]) -> int | None:
+    """The rights of a folder listed with the words of the server; `None` when it hides them."""
     for line in lines:
-        found = _LISTED.fullmatch(line)
-        if found is not None and found[1] == "-":
-            out[found[3].removeprefix(f"{folder}/")] = int(found[2])
-    return out
+        found = _RIGHTS.fullmatch(line)
+        if found is not None:
+            bits = "".join("0" if c in "-ST" else "1" for c in found[1])
+            special = (("s", "S"), ("s", "S"), ("t", "T"))
+            high = "".join("1" if found[1][3 * n + 2] in s else "0" for n, s in enumerate(special))
+            return int(high + bits, 2)
+    return None

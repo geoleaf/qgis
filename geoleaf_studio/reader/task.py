@@ -29,8 +29,8 @@ from ..output.folder import (
     write_text,
 )
 from ..output.memory import Seen, see
-from ..output.publish import Sent, There, send
-from ..output.sftp import Client, CutError
+from ..output.publish import Sent, Terms, send
+from ..output.sftp import Client
 from ..output.source import OpenCancelledError, OriginChangedError, copy_assets, texts_at
 from ..profile.advice import released
 from ..profile.commands import put_data
@@ -98,7 +98,7 @@ class Shipping:
     """Where a profile is sent, and what the user accepted to replace there."""
 
     client: Client
-    agreed: There
+    terms: Terms
 
 
 def _share(report: Callable[[float], bool], start: int, total: int) -> Callable[[int], bool]:
@@ -164,10 +164,7 @@ def ship(work: Work, to: Shipping, report: Callable[[float], bool]) -> tuple[Exp
         write_text(there / README_FILE, readme(out.profile, work.words))
         if not report(30):
             raise CancelledError
-        try:
-            sent = send(to.client, there, to.agreed, lambda share: report(30 + share * 0.7))
-        except CutError as error:
-            raise CancelledError from error
+        sent = send(to.client, there, to.terms, lambda share: report(30 + share * 0.7))
         digests = {a.path: a.digest for a in out.profile.assets.values()}
         seen = replace(see(there, done.profile.id, "", digests), path=sent.address)
     return replace(done, sent=sent), seen
@@ -266,4 +263,6 @@ class ExportTask(QgsTask):  # type: ignore[misc]
         return True
 
     def finished(self, _ok: bool) -> None:
-        self._done(self._result, self._error)
+        # Stopped before its turn came, it has nothing to say: that is no success.
+        never = CancelledError() if not self._started.is_set() else None
+        self._done(self._result, self._error or never)

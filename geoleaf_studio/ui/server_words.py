@@ -5,17 +5,20 @@ from __future__ import annotations
 
 from qgis.PyQt.QtCore import QObject
 
-from ..output.publish import MovedError, NotProfileError, Sent, There
+from ..output.publish import LateError, MovedError, NotProfileError, Sent, There
 from ..output.sftp import (
     AddressError,
     ClientMissingError,
     CommandError,
+    CutError,
     HostKey,
     KeyChangedError,
+    KeyRevokedError,
     KeyUnknownError,
     RefusedError,
     ServerError,
     UnreachableError,
+    WayUnknownError,
 )
 
 _NAMED = 5
@@ -61,22 +64,44 @@ class ServerText(QObject):  # type: ignore[misc]
         """Why a server could not be used."""
         if isinstance(error, AddressError):
             return self._field(error.reason)
-        known = {
-            ClientMissingError: self.tr(
-                "OpenSSH is not on this computer: add it from the optional features of the system."
-            ),
+        text = {**self._keys(), **self._ways()}.get(
+            type(error), self.tr("The sending failed: {reason}")
+        )
+        return str(text).format(reason=error.reason)
+
+    def _keys(self) -> dict[type[ServerError], str]:
+        return {
             KeyChangedError: self.tr(
                 "The server does not show the key it had: nothing was sent. Another server may be"
                 " answering in its place; ask its administrator before anything else."
             ),
+            KeyRevokedError: self.tr(
+                "The key of this server is revoked on this computer: nothing was sent."
+            ),
             KeyUnknownError: self.tr("The key of the server was not accepted: nothing was sent."),
+            WayUnknownError: self.tr(
+                "Your SSH settings go through a server never seen on this computer ({reason})."
+                " Connect to it once with ssh, or write it under “Through the server”."
+            ),
             RefusedError: self.tr(
                 "The server refused your SSH key ({reason}). A key with a passphrase must be in the"
                 " SSH agent; passwords are not supported."
             ),
+        }
+
+    def _ways(self) -> dict[type[ServerError], str]:
+        return {
+            ClientMissingError: self.tr(
+                "OpenSSH is not on this computer: add it from the optional features of the system."
+            ),
             UnreachableError: self.tr(
                 "No connection to the server ({reason}). The map in service is whole; check the"
                 " network or the VPN, then send again."
+            ),
+            CutError: self.tr("Sending stopped: the map in service has not changed."),
+            LateError: self.tr(
+                "The new map is in service, but the sending did not reach its end ({reason}). Send"
+                " again to finish."
             ),
             MovedError: self.tr(
                 "Someone else has just published at {reason}: their profile was left alone."
@@ -88,8 +113,6 @@ class ServerText(QObject):  # type: ignore[misc]
                 "The server refused to write ({reason}). The map in service is whole."
             ),
         }
-        text = known.get(type(error), self.tr("The sending failed: {reason}"))
-        return str(text).format(reason=error.reason)
 
     def _field(self, name: str) -> str:
         known = {

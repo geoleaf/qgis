@@ -1163,6 +1163,14 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
         <translation>Restés sur le serveur, que la carte ne lit plus : {files}</translation>
     </message>
     <message>
+        <source>The key of this server is revoked on this computer: nothing was sent.</source>
+        <translation>La clé de ce serveur est révoquée sur ce poste : rien n&apos;a été envoyé.</translation>
+    </message>
+    <message>
+        <source>Your SSH settings go through a server never seen on this computer ({reason}). Connect to it once with ssh, or write it under “Through the server”.</source>
+        <translation>Vos réglages SSH passent par un serveur jamais vu sur ce poste ({reason}). Connectez-vous-y une fois avec ssh, ou indiquez-le dans « En passant par ».</translation>
+    </message>
+    <message>
         <source>OpenSSH is not on this computer: add it from the optional features of the system.</source>
         <translation>OpenSSH n&apos;est pas sur ce poste : ajoutez-le depuis les fonctionnalités facultatives du système.</translation>
     </message>
@@ -1181,6 +1189,14 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
     <message>
         <source>No connection to the server ({reason}). The map in service is whole; check the network or the VPN, then send again.</source>
         <translation>Pas de connexion au serveur ({reason}). La carte en service est entière ; vérifiez le réseau ou le VPN, puis renvoyez.</translation>
+    </message>
+    <message>
+        <source>Sending stopped: the map in service has not changed.</source>
+        <translation>Envoi arrêté : la carte en service n&apos;a pas changé.</translation>
+    </message>
+    <message>
+        <source>The new map is in service, but the sending did not reach its end ({reason}). Send again to finish.</source>
+        <translation>La nouvelle carte est en service, mais l&apos;envoi n&apos;est pas allé au bout ({reason}). Renvoyez pour terminer.</translation>
     </message>
     <message>
         <source>Someone else has just published at {reason}: their profile was left alone.</source>
