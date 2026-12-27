@@ -6,4 +6,4 @@ l'historique git (commit « état final »).
 
 | Date | Recette | Version | État ou verdict | Page | Correctifs |
 |---|---|---|---|---|---|
-| 2026-12-27 | [`finale/`](finale/) | 0.9.0, puis 0.9.6 | Conforme après contre-recette (d'abord 2 anomalies P1, 6 P2, 5 P3) ; validation de Mattieu attendue | [page](https://claude.ai/artifact/CgNVL2fvWSSXFGzpzVWRBa) | [`taches.md`](finale/correctifs/taches.md) |
+| 2026-12-27 | [`finale/`](finale/) | 0.9.0, puis 0.9.6 | Conforme après contre-recette (d'abord 2 anomalies P1, 6 P2, 5 P3) ; validée par Mattieu le 2026-12-27 | supprimée le 2026-12-27 (état final `2db452c`) | [`taches.md`](finale/correctifs/taches.md) |

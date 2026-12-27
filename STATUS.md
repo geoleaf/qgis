@@ -4,13 +4,13 @@ name: GeoLeaf Studio pour QGIS
 pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un projet QGIS"
 group: GeoLeaf
 status: active
-summary: "Un profil GeoLeaf vérifié sort de QGIS, se rouvre, se met à jour, se voit avant l'export et part sur un serveur sans casser la carte."
-next_action: "Valider la recette finale sur la page de revue"
+summary: "Plugin 0.9.6 terminé et recette validée : un profil GeoLeaf complet sort de QGIS. Roadmap close ; publication officielle différée."
+next_action: "Se servir du plugin 0.9.6 sur un vrai projet, puis décider de la publication officielle"
 waiting_on: me
-gate: "Validation de la recette par Mattieu (contre-recette conforme, remarque sur le fond reprise en 0.9.6)"
-roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
+gate: "Publication : e-mail du plugin, compte OSGeo et dépôt public, à réunir par Mattieu"
+roadmap: null
 links:
-  cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
+  cdc: docs/reference/fiche-plugin.md
 ---
 
 <!-- Fiche de suivi lue par Desk (skill statut, schéma 1). Réécrite en place, sans date à venir ni compte. -->
@@ -35,8 +35,9 @@ links:
 - Sprint 11 commencé : guide en deux langues, version 0.9.0 installée dans un profil QGIS neuf, contrat passé à GeoLeaf-JS 3.34.0.
 - Recette finale jouée : sept scénarios tenus, treize écarts relevés dont deux P1, corrigés chacun avec son test ; la contre-recette en a trouvé dix de plus, puis cinq, puis trois, tous corrigés (0.9.5).
 - Remarque de Mattieu reprise (0.9.6) : le fond de carte se choisit dans le panneau de droite. Envoi rejoué sur le serveur de développement, coupure et reprise comprises.
+- Recette validée par Mattieu le 27/12/2026, roadmap close, spécification écrite dans `docs/reference/fiche-plugin.md`.
 
 ## Ensuite
 
-1. Validation par Mattieu, puis clôture (tâche 11.5) et suppression de la recette.
-2. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
+1. Publication au dépôt officiel de QGIS, différée (B-657) : e-mail du plugin, compte OSGeo, dépôt public.
+2. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655), mémoire à l'ouverture d'une archive piégée (B-656).

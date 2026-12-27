@@ -10,8 +10,7 @@ modification là-bas se committe là-bas, avec ses propres contrôles.
 
 ## reference
 
-`../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md`, et `docs/reference/` pour ce qui est propre à
-ce dépôt.
+`docs/reference/` : `fiche-plugin.md` (la spécification), `mise-a-jour-contrat.md`, `menage-disque.md`.
 
 ## sources
 
@@ -20,18 +19,18 @@ jamais modifiées à la main.
 
 ## decisions
 
-Pas d'ADR : §« Décisions validées » du CDC (D1, D2…). Une décision s'y ajoute après l'accord de
+Pas d'ADR : §« Décisions » de `docs/reference/fiche-plugin.md` (D1, D2…). Une décision s'y ajoute après l'accord de
 l'éditeur. Une règle durable du code va dans `.claude/rules/`.
 
 ## specs
 
-`../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md` : exigences QG-NN, scénarios M-N. Il sort de
-`vision/` à la clôture de la roadmap (tâche 11.5).
+`docs/reference/fiche-plugin.md` : exigences QG-NN, scénarios M-N, décisions. Elle change en même temps
+que le code qu'elle décrit.
 
 ## journal
 
 Pas de journal de session : l'état vit dans le corps de `STATUS.md`, l'historique dans `git log`, et ce
-qu'un sprint apprend dans les constats du CDC.
+qu'un sprint apprend dans la fiche du plugin.
 
 ## changelog_public
 
@@ -45,8 +44,9 @@ l'utilisateur s'inscrit sous `## [Unreleased]`.
 
 ## roadmaps
 
-`../geoleaf-js/_docs_projet/travail/roadmaps/`, une seule concerne ce dépôt :
-`roadmap_plugin-qgis.md`.
+Aucune en cours : celle de la réalisation est close (27/12/2026) et sortie de GeoLeaf-JS. Une nouvelle va dans
+`../geoleaf-js/_docs_projet/travail/roadmaps/`. Le backlog du plugin : `../geoleaf-js/_docs_projet/registres/backlog_technique.md`,
+B-655 à B-657.
 
 ## audits
 
