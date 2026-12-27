@@ -22,4 +22,10 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
   after the export.
 - Areas whose symbol cannot be carried over are drawn as an outline with a faint fill, so that they
   never hide the basemap.
+- The title, summary, language, start view, layer groups, map themes, attribute names and credits come
+  from the QGIS project, and follow it until you change them.
+- A Validation tab lists what to fix before the export and leads to the setting concerned.
+- Passwords and paths of your computer never go out in the settings, and are pointed out in the data.
+- Export to a folder or a zip, with a README. A former profile is replaced only if you agree, all or
+  nothing, and the files you added to it are kept.
 - English interface with a French translation.
