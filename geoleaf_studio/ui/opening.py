@@ -170,7 +170,7 @@ class OpeningText(QObject):  # type: ignore[misc]
             )
         if done.readme:
             text = self.tr(
-                "Its README.md holds something else than the plugin writes: an export replaces it."
+                "Its README.md holds something else than the plugin writes: a change replaces it."
             )
             lines.append(str(text))
         return "\n".join([*lines, *self._aside(done.aside)])

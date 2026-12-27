@@ -1069,8 +1069,8 @@
         <translation>« {name} » ouvert : {count} couche(s), dont {tied} liée(s) à ce projet.</translation>
     </message>
     <message>
-        <source>Its README.md holds something else than the plugin writes: an export replaces it.</source>
-        <translation>Son README.md contient autre chose que ce que le plugin écrit : un export le remplace.</translation>
+        <source>Its README.md holds something else than the plugin writes: a change replaces it.</source>
+        <translation>Son README.md contient autre chose que ce que le plugin écrit : un export qui change le profil le remplace.</translation>
     </message>
     <message>
         <source>Nothing in it changes until you say, in the Layers tab, what each layer takes from QGIS.</source>

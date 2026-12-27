@@ -318,6 +318,13 @@ def test_a_readme_that_stays_is_not_said_replaced_and_is_not_forgotten() -> None
         assert there.foresee(path).moved == (), "rien ne change : le README reste"
         result, error = export(there, path.parent)
         assert error is None and result.path == path and "mes notes" in readme.read_text("utf-8")
+        away = path.parent / "ailleurs"
+        away.mkdir()
+        copied, error = export(there, away)
+        assert error is None and there.foresee(copied.path).moved == (), "la note a suivi"
+        page = copied.path / "README.md"
+        page.write_text(page.read_text("utf-8") + "\nencore\n", "utf-8")
+        assert there.foresee(copied.path).moved == ("README.md",), "celle-ci n'est que là"
         there.set_label("Autre nom")
         assert there.foresee(path).moved == ("README.md",), "la note se dit avant de partir"
         assert export(there, path.parent)[1] is None

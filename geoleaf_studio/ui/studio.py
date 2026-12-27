@@ -21,7 +21,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
 from ..output.memory import Memory, Seen, moved, reopened, see
-from ..output.source import documents_at, read_profile
+from ..output.source import documents_at, read_profile, same_readme
 from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
 from ..profile.changes import Change, classes_differ, compare
@@ -599,7 +599,7 @@ class Studio(QObject):  # type: ignore[misc]
         after = write_out(read.draft, load_descriptor())
         final = bool(read.jobs) and str(path) == self.draft.origin
         changes, away = compare(there, after), moved(seen, there) if seen else ()
-        if not changes and not read.jobs and str(path) == self.draft.origin:  # its README stays
+        if not changes and not read.jobs and same_readme(path, Path(self.draft.origin)):  # it stays
             away = tuple(name for name in away if name != README_FILE)
         return Foreseen(changes, away, final)
 

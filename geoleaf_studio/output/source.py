@@ -24,7 +24,7 @@ from ..profile.draft import DataAsset
 from ..profile.inspect_data import summarize
 from ..profile.json_text import Json, JsonError, parse, parse_object
 from ..profile.open_draft import Opened, SetAside, opened_id
-from ..profile.paths import PROFILE_FILE, Kind, file_kind, identifier, is_safe_path
+from ..profile.paths import PROFILE_FILE, README_FILE, Kind, file_kind, identifier, is_safe_path
 from ..profile.svg import is_plain_svg
 
 MAX_ENTRIES = 4000
@@ -348,6 +348,11 @@ def digest_at(path: Path, name: str) -> str:
     except (OpenRefusedError, OSError):
         return ""
     return digest.hexdigest()
+
+
+def same_readme(one: Path, other: Path) -> bool:
+    """Whether two profiles have the same README."""
+    return digest_at(one, README_FILE) == digest_at(other, README_FILE)
 
 
 def copy_assets(path: Path, wanted: Mapping[str, DataAsset], folder: Path, go_on: Step) -> None:
