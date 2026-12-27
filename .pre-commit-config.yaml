@@ -1,0 +1,93 @@
+# Pre-commit hooks of GeoLeaf Studio for QGIS: a few seconds, no GitHub workflow.
+# Once per clone: `make hooks`. Tools of the project run from uv.lock, at the versions of `make check`.
+default_install_hook_types: [pre-commit]
+
+# Byte for byte copies of GeoLeaf-JS (tools/sync_contract.py) and of the session kit (skills-sync):
+# no hook may rewrite them.
+exclude: ^(geoleaf_studio/contract/|tests/fixtures/qml-oracle/|\.claude/skills/)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: fix-byte-order-marker
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-xml
+        types: [file]
+        files: \.ts$
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.3
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff check
+        entry: uv run --frozen ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy --strict (plugin)
+        entry: uv run --frozen mypy
+        language: system
+        files: ^(geoleaf_studio/.*\.py|pyproject\.toml)$
+        pass_filenames: false
+      # The two scanners that block a version on plugins.qgis.org.
+      - id: bandit
+        name: bandit (plugin)
+        entry: uv run --frozen bandit -q -r geoleaf_studio
+        language: system
+        files: ^geoleaf_studio/.*\.py$
+        pass_filenames: false
+      - id: detect-secrets
+        name: detect-secrets
+        entry: uv run --frozen detect-secrets-hook
+        language: system
+        types: [text]
+        exclude: ^uv\.lock$
+      - id: pytest
+        name: tests without QGIS
+        entry: uv run --frozen pytest -q
+        language: system
+        files: \.(py|toml|txt|json|qml|ts)$
+        pass_filenames: false
+      # Silent where GeoLeaf-JS is not checked out beside this repository.
+      - id: contract
+        name: GeoLeaf contract untouched
+        entry: make -s contract-check
+        language: system
+        always_run: true
+        pass_filenames: false
+      # Session skills are copies of ~/dev/platform/claude/skills: edit them there, then run
+      # skills-sync. No-op outside the workshop.
+      - id: skills-sync
+        name: skills-sync --check (kit copies)
+        entry: sh -c 's="$HOME/dev/platform/scripts/skills-sync"; [ -x "$s" ] || exit 0; exec "$s" --check .'
+        language: system
+        always_run: true
+        pass_filenames: false
+      - id: statusmd
+        name: statusmd check (STATUS.md)
+        entry: sh -c 'command -v statusmd >/dev/null || exit 0; exec statusmd check .'
+        language: system
+        files: ^STATUS\.md$
+        pass_filenames: false

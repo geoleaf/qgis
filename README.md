@@ -20,12 +20,19 @@ expérimentales comprises) et l'ouvrir par le menu Internet.
 
 ## Développer
 
-| Commande         | Effet                                                                      |
-| ---------------- | -------------------------------------------------------------------------- |
-| `make check`     | Lint, format, typage, sécurité et tests sans QGIS                          |
-| `make test-qgis` | Tests dans le Python de QGIS, sans fenêtre                                 |
+| Commande         | Effet                                                                          |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `make hooks`     | Une fois après le clone : installe les outils et le hook pre-commit            |
+| `make check`     | Tous les contrôles du hook, sur tout le dépôt, tests sans QGIS compris         |
+| `make test-qgis` | Tests dans le Python de QGIS, sans fenêtre                                     |
+| `make i18n`      | Relève les textes à traduire ; échoue tant qu'il en manque                     |
+| `make package`   | Construit le zip dans `dist/` et lui applique les règles du dépôt officiel     |
+| `make release`   | Le même, en refusant ce qui empêche une publication                            |
 | `make parity`    | Verdicts du validateur comparés à ceux d'AJV, sur des profils justes et abîmés |
-| `make contract`  | Copie les schémas, le descripteur et les styles témoins de GeoLeaf-JS      |
+| `make contract`  | Copie les schémas, le descripteur et les styles témoins de GeoLeaf-JS          |
+
+Il faut [uv](https://docs.astral.sh/uv/). Les textes du plugin s'écrivent en anglais dans le code et se
+traduisent dans `geoleaf_studio/i18n/`.
 
 ## Licence
 
