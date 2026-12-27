@@ -20,6 +20,31 @@ class Loss:
 
 
 @dataclass(frozen=True)
+class Drawing:
+    """An icon: a square of this side in pixels, and its filled outlines, bottom first."""
+
+    side: float
+    shapes: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class Icon:
+    """The icon of a class: the value that names it, its label, its drawing."""
+
+    value: str
+    label: str
+    drawing: Drawing
+
+
+@dataclass(frozen=True)
+class IconSet:
+    """The icons of a layer, by the values of an attribute."""
+
+    field: str
+    icons: tuple[Icon, ...]
+
+
+@dataclass(frozen=True)
 class StyleSpec:
     """A style file: its identifier, its name, its content without `id`."""
 
@@ -62,3 +87,4 @@ class LayerSpec:
     styles: tuple[StyleSpec, ...]
     config: Json
     rank: int = 1
+    icons: IconSet | None = None
