@@ -4,10 +4,10 @@ name: GeoLeaf Studio pour QGIS
 pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un projet QGIS"
 group: GeoLeaf
 status: active
-summary: "Essai de bout en bout réussi sur un projet de test : QGIS vers GeoLeaf, styles, étiquettes et seuil repris."
-next_action: "Fournir un projet QGIS réel à exporter"
+summary: "Le projet de démonstration, retenu comme projet réel, s'exporte de QGIS et démarre dans GeoLeaf sans retouche."
+next_action: "Regarder les captures QGIS et GeoLeaf de la démo et valider la porte du sprint 0"
 waiting_on: me
-gate: "Une couche catégorisée d'un projet réel démarre dans GeoLeaf sans retouche, vue par Mattieu"
+gate: "Une couche catégorisée du projet de démonstration démarre dans GeoLeaf sans retouche, vue par Mattieu"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -26,6 +26,6 @@ links:
 
 ## Ensuite
 
-1. Essayer l'export sur un projet réel et recenser ses styles.
+1. Valider la porte du sprint 0 sur les captures de la démo, puis clore le sprint.
 2. Ouvrir le modèle de profil (brouillon, écriture minimale, validation complète).
 3. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.

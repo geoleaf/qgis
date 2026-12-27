@@ -1,7 +1,8 @@
 # Projet QGIS de démonstration
 
 La Guyane, avec des données ouvertes et quelques couches inventées. Il sert d'appui aux essais de toute la
-roadmap. Il ne remplace pas l'essai sur un vrai projet : ses styles ont été choisis, pas rencontrés.
+roadmap et, par décision de Mattieu du 27/12/2026, de projet réel pour la porte du sprint 0. Limite à garder
+en tête : ses styles ont été choisis, pas rencontrés.
 
 ```bash
 make demo
@@ -54,6 +55,13 @@ fabriqueront.
   formes autres que le cercle, second symbole, donnée liée, étiquette par expression.
 - **Non repris et non annoncé** : le placement courbe des étiquettes des cours d'eau (à traiter au sprint 3).
 - L'export des 120 000 arbres écrit 17 Mo et bloque QGIS quelques secondes.
+
+### Porte du sprint 0
+
+Exporté par le plugin installé dans QGIS, sans retouche, puis ouvert dans GeoLeaf. Les quatre couches
+affichées en catégories (routes, cours d'eau, lieux d'intérêt, aérodromes) y prennent les couleurs de leurs classes.
+Recensement : 25 styles sur 11 couches, dont 5 sans perte annoncée (Stations Simple, Routes Classes,
+Cours d'eau Importance, Communes Intercommunalité, Arbres).
 
 ### Ouvert dans GeoLeaf
 
