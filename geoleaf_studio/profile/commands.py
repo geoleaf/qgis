@@ -26,12 +26,14 @@ from .draft import (
 )
 from .json_text import Json, as_list, as_object
 from .paths import (
+    CORE_DIR,
     LAYERS_DIR,
     LAYERS_FILE,
     PROFILE_FILE,
     STYLES_DIR,
     THEMES_FILE,
     is_identifier,
+    is_safe_path,
     layer_config_path,
     layer_data_dir,
     layer_style_path,
@@ -119,6 +121,15 @@ def remove_module(module: str) -> Command:
         "remove-module",
         lambda d: with_files(d, [], [path]) if path in d.files else d,
         {"name": module},
+    )
+
+
+def add_file(path: str, first: Json) -> Command:
+    """Adds a file of the core the profile lacks, with its first content."""
+    if not path.startswith(f"{CORE_DIR}/") or not is_safe_path(path):
+        raise DraftError(path)
+    return Command(
+        "add-file", lambda d: d if path in d.files else with_files(d, [DraftFile(path, first)])
     )
 
 

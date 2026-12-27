@@ -34,7 +34,7 @@ from ..profile.paths import identifier, layer_style_path
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
 from ..profile.spec import LayerLink, LayerSpec, Loss
 from ..profile.validate import Validation
-from ..reader.data import DataJob, Going, estimate, prepare
+from ..reader.data import DataJob, Going, estimate, kept_fields, prepare
 from ..reader.form import attributes_of
 from ..reader.layers import (
     Described,
@@ -251,6 +251,15 @@ class Studio(QObject):  # type: ignore[misc]
             return link
         needed = self.needed(layer_id, draft)
         return replace(link, fields=tuple(dict.fromkeys([*link.fields, *needed])))
+
+    def attributes(self, path: str) -> tuple[str, ...]:
+        """The attributes that go out with the layer a file belongs to."""
+        parts = path.split("/")
+        link = self.draft.links.get(parts[1]) if parts[0] == "layers" and len(parts) > 1 else None
+        layer = self.project.mapLayer(link.source) if link else None
+        if link is None or layer is None:
+            return ()
+        return tuple(layer.fields().at(i).name() for i in kept_fields(layer, link))
 
     def weight(self, source: str) -> int | None:
         """The likely size of the data of a ticked layer, `None` when it cannot be told."""

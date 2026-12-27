@@ -11,14 +11,18 @@ from qgis.PyQt.QtCore import QLocale, Qt, QTimer
 from qgis.PyQt.QtWidgets import (
     QHeaderView,
     QPushButton,
+    QSplitter,
+    QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from ..profile.paths import layer_config_path, layer_style_path
 from ..profile.spec import GEOJSON
 from ..reader.layers import is_exportable, style_names
+from .file_form import FileForm
 from .layer_panel import LayerPanel
 from .studio import Studio
 
@@ -58,10 +62,19 @@ class LayersTab(QWidget):  # type: ignore[misc]
         self.default = QPushButton(self.tr("Make this the default style"))
         self.default.setObjectName("DefaultStyleButton")
         self.panel = LayerPanel(studio)
-        column = QVBoxLayout(self)
-        column.addWidget(self.tree, 1)
-        column.addWidget(self.default)
-        column.addWidget(self.panel)
+        self.form = FileForm(studio)
+        self.parts = QTabWidget()
+        self.parts.addTab(self.panel, self.tr("Data and losses"))
+        self.parts.addTab(self.form, self.tr("Settings"))
+        above, split = QWidget(), QSplitter(Qt.Orientation.Vertical)
+        rows_of = QVBoxLayout(above)
+        rows_of.setContentsMargins(0, 0, 0, 0)
+        rows_of.addWidget(self.tree, 1)
+        rows_of.addWidget(self.default)
+        split.addWidget(above)
+        split.addWidget(self.parts)
+        split.setChildrenCollapsible(False)
+        QVBoxLayout(self).addWidget(split)
         # A project changes in bursts, and never in the middle of a click on a box.
         self._later = QTimer(self)
         self._later.setSingleShot(True)
@@ -235,8 +248,26 @@ class LayersTab(QWidget):  # type: ignore[misc]
         kind = row.data(0, KIND) if row is not None else ""
         source = row.data(0, SOURCE) if kind in (LAYER, STYLE) else ""
         self.panel.show_layer(source, row.text(0) if kind == STYLE else "")
+        self._show_settings(source, row.text(0) if kind == STYLE else "")
         ticked = kind == STYLE and row.checkState(0) == _STATES.Checked
         self.default.setEnabled(ticked and not row.text(1))
+
+    def _show_settings(self, source: str, style: str) -> None:
+        """The file of the row chosen: the configuration of a layer, or one of its styles."""
+        held = self._studio.linked(source) if source else None
+        path = layer_config_path(held[0]) if held else ""
+        if held and style:
+            known = {s.name: s.id for s in held[1].styles}
+            path = layer_style_path(held[0], known[style]) if style in known else ""
+        name = self.tr("Settings of the style") if style else self.tr("Settings of the layer")
+        self.parts.setTabText(1, name)
+        self.form.show_file(path)
+
+    def lead_to(self, source: str, style: str, pointer: str) -> None:
+        """Shows the setting a finding is about."""
+        self.select(source, style)
+        self.parts.setCurrentWidget(self.form)
+        self.form.lead_to(pointer)
 
     def select(self, source: str, style: str = "") -> None:
         """Shows the row of a layer, or of one of its styles."""

@@ -7,8 +7,8 @@ Forms and defaults come from it, so a key added there shows up here without a li
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -101,14 +101,26 @@ def _param(raw: Mapping[str, Any]) -> Param:
     return Param(**{k: v for k, v in renamed.items() if k in Param.__dataclass_fields__})
 
 
+def _params(raw: Iterable[Mapping[str, Any]]) -> tuple[Param, ...]:
+    """The parameters. An object or a list given as plain JSON while the keys of its elements are
+    described is a collection like the others."""
+    held = [_param(p) for p in raw]
+    described = {p.key[: p.key.rindex("[]")] for p in held if p.in_collection}
+    return tuple(
+        replace(p, widget="collection", collection="map" if p.type == "object" else "list")
+        if p.key in described and p.widget != "collection"
+        else p
+        for p in held
+    )
+
+
 def read_descriptor(raw: Mapping[str, Any]) -> Descriptor:
     """The descriptor from its JSON."""
     if raw.get("format") != FORMAT:
         raise DescriptorError(str(raw.get("format")))
-    files = {name: tuple(map(_param, params)) for name, params in raw["files"].items()}
+    files = {name: _params(params) for name, params in raw["files"].items()}
     modules = {
-        name: Module(name, m["origin"], tuple(map(_param, m["params"])))
-        for name, m in raw["modules"].items()
+        name: Module(name, m["origin"], _params(m["params"])) for name, m in raw["modules"].items()
     }
     return Descriptor(files, modules)
 

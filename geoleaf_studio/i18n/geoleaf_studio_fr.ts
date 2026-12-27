@@ -2,6 +2,68 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr_FR">
 <context>
+    <name>CollectionEditor</name>
+    <message>
+        <source>Identifier of the new element</source>
+        <translation>Identifiant du nouvel élément</translation>
+    </message>
+    <message>
+        <source>Add an element</source>
+        <translation>Ajouter un élément</translation>
+    </message>
+    <message>
+        <source>Remove the element</source>
+        <translation>Retirer l’élément</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Monter</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Descendre</translation>
+    </message>
+    <message>
+        <source>Element {n}</source>
+        <translation>Élément {n}</translation>
+    </message>
+</context>
+<context>
+    <name>CoreTab</name>
+    <message>
+        <source>Settings of the map</source>
+        <translation>Réglages de la carte</translation>
+    </message>
+    <message>
+        <source>Add this file</source>
+        <translation>Ajouter ce fichier</translation>
+    </message>
+    <message>
+        <source>Interface and layer list</source>
+        <translation>Interface et liste des couches</translation>
+    </message>
+    <message>
+        <source>Basemaps</source>
+        <translation>Fonds de carte</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Thèmes</translation>
+    </message>
+    <message>
+        <source>Order of the layers</source>
+        <translation>Ordre des couches</translation>
+    </message>
+    <message>
+        <source>Map options</source>
+        <translation>Options de la carte</translation>
+    </message>
+    <message>
+        <source>Mappings</source>
+        <translation>Correspondances</translation>
+    </message>
+</context>
+<context>
     <name>ExportTab</name>
     <message>
         <source>Export the profile</source>
@@ -138,6 +200,29 @@
     <message>
         <source>Not carried over:</source>
         <translation>Non repris :</translation>
+    </message>
+</context>
+<context>
+    <name>FileForm</name>
+    <message>
+        <source>Search a setting</source>
+        <translation>Chercher un réglage</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Modifiés</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avancés</translation>
+    </message>
+    <message>
+        <source>Deprecated</source>
+        <translation>Dépréciés</translation>
+    </message>
+    <message>
+        <source>{shown} of {total}</source>
+        <translation>{shown} sur {total}</translation>
     </message>
 </context>
 <context>
@@ -333,12 +418,28 @@
         <translation>Choisir comme style par défaut</translation>
     </message>
     <message>
+        <source>Data and losses</source>
+        <translation>Données et pertes</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Réglages</translation>
+    </message>
+    <message>
         <source>{layer} (no longer in the project)</source>
         <translation>{layer} (absente du projet)</translation>
     </message>
     <message>
         <source>default</source>
         <translation>par défaut</translation>
+    </message>
+    <message>
+        <source>Settings of the style</source>
+        <translation>Réglages du style</translation>
+    </message>
+    <message>
+        <source>Settings of the layer</source>
+        <translation>Réglages de la couche</translation>
     </message>
 </context>
 <context>
@@ -613,6 +714,29 @@
     </message>
 </context>
 <context>
+    <name>ModulesTab</name>
+    <message>
+        <source>Modules</source>
+        <translation>Modules</translation>
+    </message>
+    <message>
+        <source>{name} — GeoLeaf plugin</source>
+        <translation>{name} — greffon GeoLeaf</translation>
+    </message>
+    <message>
+        <source>This version of the plugin does not know this module: it goes out as it is.</source>
+        <translation>Cette version du plugin ne connaît pas ce module : il sort tel quel.</translation>
+    </message>
+    <message>
+        <source>The site must install {package}.</source>
+        <translation>Le site doit installer {package}.</translation>
+    </message>
+    <message>
+        <source>Tick the module to set it.</source>
+        <translation>Cochez le module pour le régler.</translation>
+    </message>
+</context>
+<context>
     <name>ProjectTab</name>
     <message>
         <source>Name</source>
@@ -667,6 +791,25 @@
     </message>
 </context>
 <context>
+    <name>Setting</name>
+    <message>
+        <source>Write this setting in the profile</source>
+        <translation>Écrire ce réglage dans le profil</translation>
+    </message>
+    <message>
+        <source>Back to its first value</source>
+        <translation>Revenir à la valeur de départ</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aide</translation>
+    </message>
+    <message>
+        <source>This value cannot be read: it was not kept.</source>
+        <translation>Cette valeur ne se lit pas : elle n’a pas été gardée.</translation>
+    </message>
+</context>
+<context>
     <name>Studio</name>
     <message>
         <source>My map</source>
@@ -686,6 +829,14 @@
     <message>
         <source>Layers</source>
         <translation>Couches</translation>
+    </message>
+    <message>
+        <source>Map</source>
+        <translation>Carte</translation>
+    </message>
+    <message>
+        <source>Modules</source>
+        <translation>Modules</translation>
     </message>
     <message>
         <source>Validation</source>
@@ -722,6 +873,44 @@
     <message>
         <source>name of the profile</source>
         <translation>nom du profil</translation>
+    </message>
+    <message>
+        <source>{key} set</source>
+        <translation>{key} réglé</translation>
+    </message>
+    <message>
+        <source>{key} switched off</source>
+        <translation>{key} éteint</translation>
+    </message>
+    <message>
+        <source>{key} back to its first value</source>
+        <translation>{key} revenu à sa valeur de départ</translation>
+    </message>
+    <message>
+        <source>module {name} added</source>
+        <translation>module {name} ajouté</translation>
+    </message>
+    <message>
+        <source>module {name} removed</source>
+        <translation>module {name} retiré</translation>
+    </message>
+    <message>
+        <source>file added</source>
+        <translation>fichier ajouté</translation>
+    </message>
+</context>
+<context>
+    <name>SwitchEditor</name>
+    <message>
+        <source>Yes</source>
+        <translation>Oui</translation>
+    </message>
+</context>
+<context>
+    <name>TagsEditor</name>
+    <message>
+        <source>One value per line</source>
+        <translation>Une valeur par ligne</translation>
     </message>
 </context>
 <context>
@@ -781,6 +970,57 @@
     <message>
         <source>The profile has changed since this check.</source>
         <translation>Le profil a changé depuis cette vérification.</translation>
+    </message>
+</context>
+<context>
+    <name>Words</name>
+    <message>
+        <source>Set by the name of the profile, above.</source>
+        <translation>Fixé par le nom du profil, au-dessus.</translation>
+    </message>
+    <message>
+        <source>Written by the plugin.</source>
+        <translation>Écrit par le plugin.</translation>
+    </message>
+    <message>
+        <source>Another setting of this style excludes it.</source>
+        <translation>Un autre réglage de ce style l’exclut.</translation>
+    </message>
+    <message>
+        <source>Permitted values: {values}</source>
+        <translation>Valeurs permises : {values}</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>aucune</translation>
+    </message>
+    <message>
+        <source>Default: {value}</source>
+        <translation>Valeur par défaut : {value}</translation>
+    </message>
+    <message>
+        <source>Partly read by GeoLeaf</source>
+        <translation>Lu en partie par GeoLeaf</translation>
+    </message>
+    <message>
+        <source>Declared, never read by GeoLeaf</source>
+        <translation>Déclaré, jamais lu par GeoLeaf</translation>
+    </message>
+    <message>
+        <source>No longer read by GeoLeaf</source>
+        <translation>N’est plus lu par GeoLeaf</translation>
+    </message>
+    <message>
+        <source>Another name of a key</source>
+        <translation>Autre nom d’une clé</translation>
+    </message>
+    <message>
+        <source>Former name, still read</source>
+        <translation>Ancien nom, encore lu</translation>
+    </message>
+    <message>
+        <source>Read without effect</source>
+        <translation>Lu sans effet</translation>
     </message>
 </context>
 </TS>

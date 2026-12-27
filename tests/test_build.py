@@ -67,3 +67,9 @@ def test_a_text_erased_in_qgis_leaves_the_profile() -> None:
     assert "description" not in content(
         put_project(ProjectSpec(description="")).apply(held), PROFILE_FILE
     )
+
+
+def test_an_extent_goes_out_without_the_noise_of_floats() -> None:
+    held = put_project(ProjectSpec(bounds=(-54.699999999999996, 2.0000000000000004, 1, 5)))
+    corners = content(held.apply(empty_draft("carte")), PROFILE_FILE)["map"]["bounds"]
+    assert corners == [[2.0, -54.7], [5, 1]]

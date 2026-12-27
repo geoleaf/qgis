@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,7 +27,10 @@ Files = dict[Path, bytes]
 
 
 def git(source: Path, *args: str) -> bytes:
-    return subprocess.run(["git", "-C", str(source), *args], check=True, capture_output=True).stdout
+    # A hook run in a worktree is given GIT_DIR, which would win over the folder asked for.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    command = ["git", "-C", str(source), *args]
+    return subprocess.run(command, check=True, capture_output=True, env=env).stdout
 
 
 def tree(source: Path, prefix: str, suffixes: tuple[str, ...]) -> dict[str, bytes]:
