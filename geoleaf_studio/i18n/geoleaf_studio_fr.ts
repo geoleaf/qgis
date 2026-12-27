@@ -172,6 +172,10 @@
         <translation>Remplacer</translation>
     </message>
     <message>
+        <source>Sending to the server… A heavy file takes a while.</source>
+        <translation>Envoi vers le serveur… Un gros fichier prend du temps.</translation>
+    </message>
+    <message>
         <source>Profile written: {folder}</source>
         <translation>Profil écrit : {folder}</translation>
     </message>
@@ -1155,10 +1159,6 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
         <translation>Envoyé à {address} : {count} fichier(s), {size} Kio</translation>
     </message>
     <message>
-        <source>{count} data file(s) already there, not sent again</source>
-        <translation>{count} fichier(s) de données déjà en place, non renvoyé(s)</translation>
-    </message>
-    <message>
         <source>Left on the server, no longer read by the map: {files}</source>
         <translation>Restés sur le serveur, que la carte ne lit plus : {files}</translation>
     </message>
@@ -1177,6 +1177,10 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
     <message>
         <source>The server does not show the key it had: nothing was sent. Another server may be answering in its place; ask its administrator before anything else.</source>
         <translation>Le serveur ne présente plus la même clé : rien n&apos;a été envoyé. Un autre serveur répond peut-être à sa place ; voyez son administrateur avant toute chose.</translation>
+    </message>
+    <message>
+        <source>{count} file(s) already there, not sent again</source>
+        <translation>{count} fichier(s) déjà en place, non renvoyé(s)</translation>
     </message>
     <message>
         <source>The key of the server was not accepted: nothing was sent.</source>

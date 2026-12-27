@@ -13,6 +13,7 @@ import binascii
 import hashlib
 import os
 import re
+import secrets
 import shlex
 import shutil
 import subprocess  # nosec B404
@@ -272,7 +273,8 @@ class Client:
         """Runs these commands in one connection, from a folder of this computer. Gives what each
         one said. `go_on` gets the number of commands begun, and says whether to go on. The first
         failure stops all, but for a command that starts with a dash."""
-        batch = folder / ".batch"
+        # Several of these may run at once from the same folder.
+        batch = folder / f".batch-{secrets.token_hex(4)}"
         batch.write_text("".join(f"{c}\n" for c in commands), encoding="utf-8", newline="\n")
         line = [self._sftp, *self._options(), *self._target(self.server.hop), "-S", self._ssh]
         said: list[list[str]] = []

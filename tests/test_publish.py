@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 import re
+import secrets
 import shlex
 import shutil
 from pathlib import Path
@@ -29,6 +30,7 @@ from geoleaf_studio.output.servers import Servers
 from geoleaf_studio.output.sftp import (
     AddressError,
     CommandError,
+    CutError,
     HostKey,
     KeyChangedError,
     KeyRevokedError,
@@ -37,6 +39,7 @@ from geoleaf_studio.output.sftp import (
     Server,
     UnreachableError,
 )
+from geoleaf_studio.output.spread import Group, spread
 from geoleaf_studio.profile.draft import DataAsset
 from geoleaf_studio.profile.publish import content_named, published
 from tests.fake_server import SERVER, FakeClient
@@ -82,11 +85,15 @@ def client(tmp_path: Path) -> FakeClient:
     return FakeClient(tmp_path / "serveur")
 
 
-MARK = Mark("a" * 8, ("a" * 8,))
+MARK = Mark("a" * 8)
+MARKS: list[str] = []
 
 
 def go(client: FakeClient, folder: Path) -> publish.Sent:
-    return send(client, folder, Terms(look(client, folder.name), MARK), lambda _share: True)
+    """Sends as the window does: with a mark of its own, clearing what the ones before left."""
+    mark = Mark(secrets.token_hex(4), tuple(MARKS))
+    MARKS.append(mark.own)
+    return send(client, folder, Terms(look(client, folder.name), mark), lambda _share: True)
 
 
 def test_the_data_takes_the_name_of_its_content(tmp_path: Path) -> None:
@@ -166,6 +173,36 @@ def test_what_is_there_is_not_sent_again_and_the_rest_is_told(
     assert len(other.unread) == 2, "the former data and the former bundle"
     assert all((client.root / "srv/profiles/carte_ete" / n).is_file() for n in other.unread)
     assert other.address == "sftp://exemple/srv/profiles/carte_ete"
+
+
+def test_the_documents_of_the_last_sending_are_not_sent_again(
+    client: FakeClient, tmp_path: Path
+) -> None:
+    first = go(client, staged(tmp_path, "Un", b"un"))
+    place, folder = client.root / "srv/profiles/carte_ete", staged(tmp_path, "Deux", b"un")
+    before = client.count
+    whole = send(
+        client, folder, Terms(look(client, "carte_ete"), MARK, first.documents), lambda _s: True
+    )
+    assert whole.files == 1 and client.count - before < 30, "only the main file holds the label"
+    assert served(place)[0] == "Deux"
+    (place / "config/core/layers.json").write_text("cut", encoding="utf-8")
+    go_on = Terms(look(client, "carte_ete"), MARK, whole.documents)
+    send(client, folder, go_on, lambda _share: True)
+    assert json.loads((place / "config/core/layers.json").read_text(encoding="utf-8"))
+
+
+def test_the_first_failure_stops_the_other_connections(client: FakeClient, tmp_path: Path) -> None:
+    shares: list[float] = []
+    groups = [Group([f'mkdir "/srv/{n}"', f'rmdir "/srv/{n}"'], n) for n in range(24)]
+    said = spread(client, groups, tmp_path, lambda share: not shares.append(share))
+    assert len(said) == 24 and all(len(own) == 2 for own in said) and shares[-1] == 1
+    groups[3] = Group(['rmdir "/srv/absent"'])
+    with pytest.raises(CommandError):
+        spread(client, groups, tmp_path, lambda _share: True)
+    with pytest.raises(CutError):
+        spread(client, [Group(['-rm "/srv/none"'])] * 8, tmp_path, lambda _share: False)
+    assert spread(client, [], tmp_path, lambda _share: True) == []
 
 
 def test_compressed_copies_never_outlive_their_file(client: FakeClient, tmp_path: Path) -> None:

@@ -42,7 +42,7 @@ from ..profile.readme import plugins_of
 from ..profile.spec import LayerSpec
 from ..reader.data import CancelledError, DataWriteError
 from ..reader.layers import LayerMissingError
-from ..reader.task import Destination, Exported, Shipping
+from ..reader.task import WRITTEN, Destination, Exported, Shipping
 from .change_words import ChangeText
 from .losses import LossText
 from .server_words import ServerText
@@ -157,7 +157,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
             if asked and not self.agrees(asked):
                 self._start(None)
                 return
-            terms = Terms(there, self.servers.servers.begin(address))
+            known = self.servers.servers.known(address) if last == there.digest else {}
+            terms = Terms(there, self.servers.servers.begin(address), known)
             self._start(Shipping(client, terms))
 
         self.report.setText(self.tr("Asking the server…"))
@@ -211,6 +212,9 @@ class ExportTab(QWidget):  # type: ignore[misc]
 
     def _advance(self, share: float) -> None:
         self.progress.setValue(round(share))
+        if self.form.currentData() == SERVER and share >= WRITTEN:
+            # The bar waits for the end of each file: a heavy one holds it.
+            self.report.setText(self.tr("Sending to the server… A heavy file takes a while."))
 
     def _done(self, result: Exported | None, error: Exception | None) -> None:
         self._running(False)
@@ -220,8 +224,9 @@ class ExportTab(QWidget):  # type: ignore[misc]
         found = result.profile.validation
         self.checked.emit(found, False)
         if result.sent is not None:
-            self.servers.servers.note(result.sent.address, result.sent.digest)
-            lines = ServerText().sent(result.sent)
+            sent = result.sent
+            self.servers.servers.note(sent.address, sent.digest, sent.documents)
+            lines = ServerText().sent(sent)
         else:
             lines = [self.tr("Profile written: {folder}").format(folder=result.path)]
         if found.warnings:

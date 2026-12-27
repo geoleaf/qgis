@@ -49,6 +49,8 @@ from .layers import data_file
 
 _LAST_WAIT = 5  # seconds
 _PAUSE = 0.02
+WRITTEN = 30
+"""The share of a sending, 0 to 100, at which the profile is written and begins to go."""
 
 
 @dataclass(frozen=True)
@@ -154,7 +156,7 @@ def ship(work: Work, to: Shipping, report: Callable[[float], bool]) -> tuple[Exp
     with tempfile.TemporaryDirectory(prefix="geoleaf-", ignore_cleanup_errors=True) as near:
         here = Path(near) / "profile" / work.draft.id
         here.parent.mkdir()
-        done = export(work, Destination(here), lambda share: report(share * 0.3))
+        done = export(work, Destination(here), lambda share: report(share * WRITTEN / 100))
         out = published(done.profile)
         there = Path(near) / "sent" / work.draft.id
         for name, source in out.files.items():
@@ -162,9 +164,11 @@ def ship(work: Work, to: Shipping, report: Callable[[float], bool]) -> tuple[Exp
             (here / source).rename(there / name)
         write_documents(there, out.profile, texts_at(here))
         write_text(there / README_FILE, readme(out.profile, work.words))
-        if not report(30):
+        if not report(WRITTEN):
             raise CancelledError
-        sent = send(to.client, there, to.terms, lambda share: report(30 + share * 0.7))
+        sent = send(
+            to.client, there, to.terms, lambda s: report(WRITTEN + s * (100 - WRITTEN) / 100)
+        )
         digests = {a.path: a.digest for a in out.profile.assets.values()}
         seen = replace(see(there, done.profile.id, "", digests), path=sent.address)
     return replace(done, sent=sent), seen

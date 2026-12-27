@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, fields
 from pathlib import Path
@@ -16,6 +16,7 @@ from .sftp import Client, Server
 
 _SENT_KEPT = 200
 _MARKS_KEPT = 20
+_NONE: Mapping[str, str] = {}
 _MARK = re.compile(r"[0-9a-f]{8}")
 
 
@@ -63,7 +64,12 @@ class Servers:
             self._write({**held, "begun": left})
         return mark
 
-    def note(self, address: str, digest: str) -> None:
+    def known(self, address: str) -> dict[str, str]:
+        """The digests of the documents last sent to a place."""
+        held = _table(_table(self._read().get("documents")).get(address))
+        return {name: str(digest) for name, digest in held.items()}
+
+    def note(self, address: str, digest: str, documents: Mapping[str, str] = _NONE) -> None:
         """Remembers what was just sent, to tell later a change made by someone else. The map is
         in service by then: a disk that refuses is no reason to say otherwise."""
         held = self._read()
@@ -71,8 +77,11 @@ class Servers:
         kept.pop(address, None)
         kept[address] = digest
         left.pop(address, None)
+        kept = dict(list(kept.items())[-_SENT_KEPT:])
+        known = {**_table(held.get("documents")), address: dict(documents)}
+        known = {place: files for place, files in known.items() if place in kept}
         with suppress(OSError):
-            self._write({**held, "sent": dict(list(kept.items())[-_SENT_KEPT:]), "begun": left})
+            self._write({**held, "sent": kept, "begun": left, "documents": known})
 
 
 def _table(raw: object) -> Json:

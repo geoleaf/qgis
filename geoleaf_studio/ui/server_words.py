@@ -52,7 +52,7 @@ class ServerText(QObject):  # type: ignore[misc]
         size = max(round(sent.size / 1024), 1)
         lines = [str(text).format(address=sent.address, count=sent.files, size=size)]
         if sent.spared:
-            text = self.tr("{count} data file(s) already there, not sent again")
+            text = self.tr("{count} file(s) already there, not sent again")
             lines.append(str(text).format(count=sent.spared))
         if sent.unread:
             text = self.tr("Left on the server, no longer read by the map: {files}")

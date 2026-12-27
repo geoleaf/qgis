@@ -36,6 +36,10 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
   copied otherwise, with the reason.
 - An address that holds a password or an access key never goes out; a service closed to other sites
   is pointed out.
+- Send a profile to a server over SFTP, through another server or a VPN if need be. The map in service
+  stays whole wherever the line is cut, and sending again picks up what is missing.
+- Your SSH settings, keys and agent are used: no password is asked nor kept, and the key of a server
+  is shown to you the first time, then checked every time.
 - English interface with a French translation.
 - Open an existing profile, from a folder or a zip, wherever it was made. Written again without a
   change, it keeps its very bytes; what is left aside is named.
