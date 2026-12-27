@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Reads vector layers of a project: every named style, and the data as WGS 84 GeoJSON.
 
 The project is never touched: styles are switched on a clone of the layer.
@@ -17,6 +18,7 @@ from qgis.core import (
     QgsVectorFileWriter,
     QgsVectorLayer,
 )
+from qgis.PyQt.QtCore import QCoreApplication
 
 from ..profile.build import LayerSpec, ProfileSpec, StyleSpec, identifier
 from .style import read_style
@@ -30,7 +32,7 @@ _GEOMETRY = {
 
 
 class ExportError(RuntimeError):
-    """The export cannot go on; the message is for the user."""
+    """The export cannot go on; the message is for the user, in their language."""
 
 
 def read_styles(layer: QgsVectorLayer) -> tuple[StyleSpec, ...]:
@@ -49,7 +51,11 @@ def read_styles(layer: QgsVectorLayer) -> tuple[StyleSpec, ...]:
 
 def _to_wgs84(layer: QgsVectorLayer, project: QgsProject) -> QgsCoordinateTransform:
     if not layer.crs().isValid():
-        raise ExportError(f"La couche « {layer.name()} » n'a pas de projection déclarée.")
+        raise ExportError(
+            QCoreApplication.translate(
+                "Reader", "The layer “{layer}” has no coordinate reference system."
+            ).format(layer=layer.name())
+        )
     return QgsCoordinateTransform(layer.crs(), QgsCoordinateReferenceSystem(WGS84), project)
 
 
@@ -64,7 +70,11 @@ def write_data(layer: QgsVectorLayer, project: QgsProject, target: Path) -> None
         layer, str(target), project.transformContext(), options
     )
     if result[0] != QgsVectorFileWriter.WriterError.NoError:
-        raise ExportError(f"Données de « {layer.name()} » non écrites : {result[1]}")
+        raise ExportError(
+            QCoreApplication.translate(
+                "Reader", "The data of “{layer}” could not be written: {reason}"
+            ).format(layer=layer.name(), reason=result[1])
+        )
 
 
 def read_profile(
@@ -72,12 +82,16 @@ def read_profile(
 ) -> ProfileSpec:
     """Describes the profile of these layers, top first, and writes their data under `data_root`."""
     if not layers:
-        raise ExportError("Aucune couche choisie.")
+        raise ExportError(QCoreApplication.translate("Reader", "No layer is ticked."))
     specs: list[LayerSpec] = []
     boxes: list[QgsRectangle] = []
     for layer in layers:
         if layer.geometryType() not in _GEOMETRY:
-            raise ExportError(f"La couche « {layer.name()} » n'a pas de géométrie.")
+            raise ExportError(
+                QCoreApplication.translate("Reader", "The layer “{layer}” has no geometry.").format(
+                    layer=layer.name()
+                )
+            )
         layer_id = identifier(layer.name(), (s.id for s in specs))
         folder = data_root / "layers" / layer_id / "data"
         folder.mkdir(parents=True)
@@ -95,7 +109,9 @@ def read_profile(
         if layer.featureCount():
             boxes.append(_to_wgs84(layer, project).transformBoundingBox(layer.extent()))
     if not boxes:
-        raise ExportError("Les couches choisies ne contiennent aucune entité.")
+        raise ExportError(
+            QCoreApplication.translate("Reader", "The ticked layers have no feature.")
+        )
     extent = QgsRectangle(boxes[0])
     for box in boxes[1:]:
         extent.combineExtentWith(box)

@@ -1,9 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 import json
 from pathlib import Path
 
 import pytest
 
-from geoleaf_studio.profile.schema import Checker, UnknownKeyword, same
+from geoleaf_studio.profile.schema import Checker, UnknownKeywordError, same
 
 SCHEMAS = Path("geoleaf_studio/contract/schemas")
 
@@ -20,7 +21,7 @@ def test_every_embedded_schema_is_understood() -> None:
 
 
 def test_an_unknown_keyword_raises_even_deep_down() -> None:
-    with pytest.raises(UnknownKeyword):
+    with pytest.raises(UnknownKeywordError):
         Checker({"properties": {"a": {"items": [{"multipleOf": 2}]}}})
 
 

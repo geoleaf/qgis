@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copies the plugin into the default profile of the Windows QGIS 4. Only its own folder is replaced.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"

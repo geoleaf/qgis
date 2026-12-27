@@ -1,8 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Tests that need QGIS, run without a window: `make test-qgis`. Exits 1 on the first failure."""
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -10,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.dont_write_bytecode = True
 sys.stdout.reconfigure(encoding="utf-8")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from qgis.core import (
     QgsApplication,
@@ -24,8 +27,12 @@ from qgis.core import (
     QgsVectorLayer,
     QgsVectorLayerSimpleLabeling,
 )
+from qgis.PyQt.QtCore import QCoreApplication, QEvent, QLocale
+from qgis.PyQt.QtGui import QAction
+from qgis.PyQt.QtWidgets import QMainWindow, QPushButton
 
 from geoleaf_studio.output.folder import export_folder
+from geoleaf_studio.plugin import GeoLeafStudio, StudioDock
 from geoleaf_studio.reader.layers import read_profile
 
 ORACLE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "qml-oracle"
@@ -133,11 +140,58 @@ def test_reference_styles() -> None:
     assert seen == 15
 
 
+class FakeIface:
+    """What the plugin asks of QGIS, on a bare window: counts what is added and removed."""
+
+    def __init__(self) -> None:
+        self.window = QMainWindow()
+        self.actions: list[object] = []
+
+    def mainWindow(self) -> QMainWindow:
+        return self.window
+
+    def addPluginToWebMenu(self, _: str, action: object) -> None:
+        self.actions.append(action)
+
+    def removePluginWebMenu(self, _: str, action: object) -> None:
+        self.actions.remove(action)
+
+    def addDockWidget(self, area: object, dock: object) -> None:
+        self.window.addDockWidget(area, dock)
+
+    def removeDockWidget(self, dock: object) -> None:
+        self.window.removeDockWidget(dock)
+
+
+def test_life_cycle() -> None:
+    """In French, and nothing left once unloaded; twice, as a reload does."""
+    QgsApplication.setLocale(QLocale("fr"))
+    iface = FakeIface()
+    for _ in range(2):
+        plugin = GeoLeafStudio(iface)
+        plugin.initGui()
+        assert not iface.actions[0].icon().isNull(), "icône"
+        plugin.show()
+        assert plugin.dock.findChild(QPushButton, "ExportButton").text() == "Exporter le profil"
+        plugin.dock.export()
+        assert plugin.dock.report.text() == "Choisir un dossier de destination."
+        with tempfile.TemporaryDirectory() as folder:
+            plugin.dock.folder.setFilePath(folder)
+            plugin.dock.export()
+        assert plugin.dock.report.text() == "Aucune couche cochée."
+        plugin.unload()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert not iface.actions and not iface.window.findChildren(StudioDock)
+        assert not iface.window.findChildren(QAction), "action restée"
+        said = QCoreApplication.translate("StudioDock", "Export the profile")
+        assert said == "Export the profile", "traducteur resté"
+
+
 if __name__ == "__main__":
-    app = QgsApplication([], False)
+    app = QgsApplication([], True)
     app.initQgis()
     try:
-        for test in (test_export, test_reference_styles):
+        for test in (test_export, test_reference_styles, test_life_cycle):
             test()
             print("ok", test.__name__)
     except Exception as error:

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Judges a JSON list of `{schema, value}` read on stdin: writes the list of verdicts."""
 
 from __future__ import annotations

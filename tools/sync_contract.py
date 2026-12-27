@@ -1,8 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Copies the contract of GeoLeaf-JS into the plugin: schemas, descriptor, reference styles.
 
 Reads a COMMIT, never the working tree: a contract taken from unfinished work could not be
 rebuilt. The files are copied byte for byte and never edited here; `contract.json` says which
-commit and which core version they come from.
+commit and which core version they come from. `--check` compares the copies with that commit.
 """
 
 from __future__ import annotations
@@ -21,39 +22,78 @@ DESCRIPTOR = "packages/libs/profile-kit/src/generated/descriptor.json"
 QML = "packages/plugins/studio/fixtures/qml-oracle"
 APP_ONLY = "geoleaf-config.schema.json"
 
+Files = dict[Path, bytes]
+
 
 def git(source: Path, *args: str) -> bytes:
     return subprocess.run(["git", "-C", str(source), *args], check=True, capture_output=True).stdout
 
 
-def copy_tree(source: Path, ref: str, prefix: str, target: Path, suffixes: tuple[str, ...]) -> int:
-    shutil.rmtree(target, ignore_errors=True)
-    names = git(source, "ls-tree", "-r", "--name-only", ref, f"{prefix}/").decode().splitlines()
+def tree(source: Path, prefix: str, suffixes: tuple[str, ...]) -> dict[str, bytes]:
+    """The files under `<commit>:<folder>`, by path relative to it."""
+    commit, folder = prefix.split(":")
+    names = git(source, "ls-tree", "-r", "--name-only", commit, f"{folder}/").decode().splitlines()
     kept = [n for n in names if n.endswith(suffixes) and Path(n).name != APP_ONLY]
     if not kept:
-        raise SystemExit(f"Rien sous {prefix} à {ref} : le contrat a changé de place.")
-    for name in kept:
-        out = target / Path(name).relative_to(prefix)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(git(source, "show", f"{ref}:{name}"))
-    return len(kept)
+        raise SystemExit(f"Rien sous {folder} à {commit} : le contrat a changé de place.")
+    return {n.removeprefix(f"{folder}/"): git(source, "show", f"{commit}:{n}") for n in kept}
+
+
+def contract(source: Path, commit: str) -> Files:
+    """Every file of the contract at a commit, by its place in this repository."""
+    core = json.loads(git(source, "show", f"{commit}:packages/core/package.json"))
+    origin = json.dumps({"core": core["version"], "commit": commit}, indent=4) + "\n"
+    schemas = tree(source, f"{commit}:{SCHEMAS}", (".schema.json",))
+    pairs = tree(source, f"{commit}:{QML}", (".qml", ".json"))
+    return {
+        **{CONTRACT / "schemas" / name: content for name, content in schemas.items()},
+        **{ORACLE / name: content for name, content in pairs.items()},
+        CONTRACT / "descriptor.json": git(source, "show", f"{commit}:{DESCRIPTOR}"),
+        CONTRACT / "LICENSE-GEOLEAF-JS": git(source, "show", f"{commit}:LICENSE"),
+        CONTRACT / "contract.json": origin.encode(),
+    }
+
+
+def write(files: Files) -> None:
+    for folder in (CONTRACT / "schemas", ORACLE):
+        shutil.rmtree(folder, ignore_errors=True)
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+
+
+def drift(files: Files) -> list[str]:
+    """The copies that differ from the contract, one line each."""
+    here = {p for folder in (CONTRACT, ORACLE) for p in folder.rglob("*") if p.is_file()}
+    out = [f"en trop : {p.relative_to(ROOT)}" for p in here - files.keys()]
+    out += [f"absent : {p.relative_to(ROOT)}" for p in files.keys() - here]
+    out += [
+        f"modifié : {p.relative_to(ROOT)}"
+        for p in here & files.keys()
+        if p.read_bytes() != files[p]
+    ]
+    return sorted(out)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--ref", default="HEAD")
+    parser.add_argument("--check", action="store_true", help="compare only, exit 1 on a drift")
     args = parser.parse_args()
+    if args.check:
+        if not (args.source / ".git").exists():
+            print(f"GeoLeaf-JS absent ({args.source}) : contrat non comparé.")
+            return
+        commit = json.loads((CONTRACT / "contract.json").read_text(encoding="utf-8"))["commit"]
+        found = drift(contract(args.source, commit))
+        if found:
+            raise SystemExit("\n".join([*found, "Le contrat se refait par `make contract`."]))
+        return
     commit = git(args.source, "rev-parse", args.ref).decode().strip()
-    core = json.loads(git(args.source, "show", f"{commit}:packages/core/package.json"))
-    schemas = copy_tree(args.source, commit, SCHEMAS, CONTRACT / "schemas", (".schema.json",))
-    pairs = copy_tree(args.source, commit, QML, ORACLE, (".qml", ".json"))
-    (CONTRACT / "descriptor.json").write_bytes(git(args.source, "show", f"{commit}:{DESCRIPTOR}"))
-    (CONTRACT / "LICENSE-GEOLEAF-JS").write_bytes(git(args.source, "show", f"{commit}:LICENSE"))
-    (CONTRACT / "contract.json").write_text(
-        json.dumps({"core": core["version"], "commit": commit}, indent=4) + "\n", encoding="utf-8"
-    )
-    print(f"Contrat de GeoLeaf-JS {core['version']} : {schemas} schémas, {pairs} fichiers témoins.")
+    files = contract(args.source, commit)
+    write(files)
+    print(f"Contrat copié depuis GeoLeaf-JS {commit[:9]} : {len(files)} fichiers.")
 
 
 if __name__ == "__main__":

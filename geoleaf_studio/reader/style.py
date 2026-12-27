@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Reads the style a QGIS layer currently draws, as a GeoLeaf style file.
 
 First table, for the end-to-end trial: single and categorized symbols, one simple symbol layer,

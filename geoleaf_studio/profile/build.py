@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Assembles the documents of a GeoLeaf profile, and checks them against the embedded schemas.
 
 Pure: nothing here knows QGIS. The readers describe what they found with the classes below.

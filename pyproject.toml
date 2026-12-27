@@ -6,7 +6,14 @@ requires-python = ">=3.12"
 license = "GPL-2.0-or-later"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "bandit>=1.8"]
+dev = [
+    "bandit>=1.8",
+    "detect-secrets>=1.5",
+    "mypy>=1.13",
+    "pre-commit>=4",
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [tool.uv]
 package = false
@@ -20,12 +27,26 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "C90", "PL", "RUF"]
-ignore = ["RUF001", "RUF002", "RUF003"]
+select = [
+    "E", "F", "W", "I", "B", "UP", "C90", "PL", "RUF",
+    "N", "S", "PTH", "ANN", "SIM", "RET", "ARG", "T20",
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003", # French typography is wanted
+    "ANN401", # QGIS has no type stubs, and JSON is Any
+]
+
+[tool.ruff.lint.pylint]
+max-args = 4
+
+[tool.ruff.lint.pep8-naming]
+# Names QGIS calls.
+extend-ignore-names = ["classFactory", "initGui"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["PLR2004"]
-"tests_qgis/*" = ["PLR2004", "E402"]
+"tests/*" = ["PLR2004", "S101"]
+"tests_qgis/*" = ["PLR2004", "E402", "S101", "T201", "N802"] # stands in for iface
+"tools/*" = ["T201", "S603", "S607"] # command line tools that call git
 
 [tool.mypy]
 strict = true

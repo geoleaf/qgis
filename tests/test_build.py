@@ -1,9 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 import json
 from pathlib import Path
 
 import pytest
 
-from geoleaf_studio.output.folder import ProfileRefused, export_folder
+from geoleaf_studio.output.folder import ProfileRefusedError, TargetExistsError, export_folder
 from geoleaf_studio.profile.build import (
     LayerSpec,
     ProfileSpec,
@@ -33,7 +34,7 @@ def test_identifiers_are_plain_and_distinct() -> None:
 
 
 def test_a_refused_profile_leaves_nothing(tmp_path: Path) -> None:
-    with pytest.raises(ProfileRefused):
+    with pytest.raises(ProfileRefusedError):
         export_folder(tmp_path, lambda _: spec({"style": {"fillColor": 3}}))
     assert list(tmp_path.iterdir()) == []
 
@@ -42,6 +43,6 @@ def test_an_existing_folder_is_never_replaced(tmp_path: Path) -> None:
     target, _ = export_folder(tmp_path, lambda _: spec())
     assert json.loads((target / "profile.json").read_text(encoding="utf-8"))["id"] == "carte"
     (target / "mine.txt").write_text("x")
-    with pytest.raises(FileExistsError):
+    with pytest.raises(TargetExistsError):
         export_folder(tmp_path, lambda _: spec())
     assert (target / "mine.txt").exists() and len(list(tmp_path.iterdir())) == 1

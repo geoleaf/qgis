@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """A JSON Schema (draft-07) checker, limited to what the GeoLeaf schemas use.
 
 QGIS ships no such library. This one is closed on purpose: a keyword it does not know raises, so
@@ -26,7 +27,7 @@ _SUBSCHEMA = frozenset(
 )
 
 
-class UnknownKeyword(ValueError):
+class UnknownKeywordError(ValueError):
     """The schema uses a keyword this checker does not implement."""
 
 
@@ -75,6 +76,10 @@ def same(a: Any, b: Any) -> bool:
     return bool(a == b)
 
 
+def _has_twins(items: list[Any]) -> bool:
+    return any(same(a, b) for i, a in enumerate(items) for b in items[:i])
+
+
 def _escape(key: str) -> str:
     return key.replace("~", "~0").replace("/", "~1")
 
@@ -104,7 +109,7 @@ class Checker:
             return
         for key, operand in schema.items():
             if key not in _ANNOTATIONS and key not in _KEYWORDS:
-                raise UnknownKeyword(key)
+                raise UnknownKeywordError(key)
             for child in _subschemas(key, operand):
                 self._validate_keywords(child)
 
@@ -201,9 +206,8 @@ class Checker:
             yield Finding(at, "contains")
 
     def _unique(self, _s: Any, want: Any, v: Any, at: str) -> Iterator[Finding]:
-        if want and isinstance(v, list):
-            if any(same(a, b) for i, a in enumerate(v) for b in v[:i]):
-                yield Finding(at, "uniqueItems")
+        if want and isinstance(v, list) and _has_twins(v):
+            yield Finding(at, "uniqueItems")
 
     def _pattern(self, _s: Any, want: Any, v: Any, at: str) -> Iterator[Finding]:
         if isinstance(v, str) and not _regex(want).search(v):

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Runs a script of the repository under the Python of the Windows QGIS, without any window.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"

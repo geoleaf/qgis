@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Compares the verdicts of the plugin's schema checker with those of AJV, the checker of
  * GeoLeaf-JS, on every document of its demo profiles, whole then damaged.

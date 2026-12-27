@@ -1,4 +1,5 @@
-"""The trial window: tick layers, choose a folder, write the profile."""
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The life of the plugin in QGIS, and its trial window: tick layers, choose a folder, export."""
 
 from __future__ import annotations
 
@@ -6,10 +7,10 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from qgis.core import QgsProject, QgsVectorLayer
+from qgis.core import QgsApplication, QgsProject, QgsVectorLayer
 from qgis.gui import QgsDockWidget, QgsFileWidget
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QAction
+from qgis.PyQt.QtCore import QCoreApplication, Qt, QTranslator
+from qgis.PyQt.QtGui import QAction, QIcon
 from qgis.PyQt.QtWidgets import (
     QFormLayout,
     QLabel,
@@ -21,11 +22,17 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from .output.folder import export_folder
+from .output.folder import (
+    FolderMissingError,
+    ProfileRefusedError,
+    TargetExistsError,
+    export_folder,
+)
 from .profile.build import ProfileSpec
-from .reader.layers import read_profile
+from .reader.layers import ExportError, read_profile
 
 TITLE = "GeoLeaf Studio"
+_HERE = Path(__file__).resolve().parent
 _LAYER_ID = Qt.ItemDataRole.UserRole
 
 
@@ -36,19 +43,20 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         super().__init__(TITLE, parent)
         self.setObjectName("GeoLeafStudioDock")
         self._project = project
-        self.name = QLineEdit(project.title() or "Ma carte")
+        self.name = QLineEdit(project.title() or self.tr("My map"))
         self.folder = QgsFileWidget()
         self.folder.setStorageMode(QgsFileWidget.StorageMode.GetDirectory)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Couche"])
+        self.tree.setHeaderLabels([self.tr("Layer")])
         self.report = QLabel()
         self.report.setWordWrap(True)
         self.report.setTextFormat(Qt.TextFormat.PlainText)
-        button = QPushButton("Exporter le profil")
+        button = QPushButton(self.tr("Export the profile"))
+        button.setObjectName("ExportButton")
         button.clicked.connect(self.export)
         form = QFormLayout()
-        form.addRow("Nom", self.name)
-        form.addRow("Dossier", self.folder)
+        form.addRow(self.tr("Name"), self.name)
+        form.addRow(self.tr("Folder"), self.folder)
         body = QWidget()
         column = QVBoxLayout(body)
         column.addLayout(form)
@@ -85,38 +93,67 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
     def export(self, *_: Any) -> Path | None:
         """Writes the profile and reports it, losses included."""
         if not self.folder.filePath():
-            self.report.setText("Choisir un dossier de destination.")
+            self.report.setText(self.tr("Choose a destination folder."))
             return None
         read = partial(read_profile, self.name.text(), self.chosen(), self._project)
         try:
             target, spec = export_folder(Path(self.folder.filePath()), read)
-        except (OSError, RuntimeError, ValueError) as error:
-            self.report.setText(str(error))
+        except (
+            ExportError,
+            FolderMissingError,
+            ProfileRefusedError,
+            TargetExistsError,
+            OSError,
+        ) as error:
+            self.report.setText(self._explain(error))
             return None
-        self.report.setText(f"Profil écrit : {target}\n{_losses(spec)}")
+        written = self.tr("Profile written: {folder}").format(folder=target)
+        self.report.setText(f"{written}\n{self._losses(spec)}")
         return target
 
+    def _explain(self, error: Exception) -> str:
+        if isinstance(error, FolderMissingError):
+            return str(self.tr("Folder not found: {folder}")).format(folder=error.path)
+        if isinstance(error, TargetExistsError):
+            return str(self.tr("The folder already exists: {folder}")).format(folder=error.path)
+        if isinstance(error, ProfileRefusedError):
+            return str(self.tr("GeoLeaf would refuse this profile, at {where}: {reason}")).format(
+                where=error.where, reason=error.reason
+            )
+        return str(error)
 
-def _losses(spec: ProfileSpec) -> str:
-    lines = [
-        f"{layer.label}, style {style.label} : {loss.kind} {loss.detail}".rstrip()
-        for layer in spec.layers
-        for style in layer.styles
-        for loss in style.lost
-    ]
-    return "Non repris :\n" + "\n".join(lines) if lines else "Tout a été repris."
+    def _losses(self, spec: ProfileSpec) -> str:
+        line = self.tr("{layer}, style {style}: {loss}")
+        lines = [
+            line.format(
+                layer=layer.label, style=style.label, loss=f"{loss.kind} {loss.detail}".rstrip()
+            )
+            for layer in spec.layers
+            for style in layer.styles
+            for loss in style.lost
+        ]
+        if not lines:
+            return str(self.tr("Everything was carried over."))
+        return "\n".join([self.tr("Not carried over:"), *lines])
 
 
 class GeoLeafStudio:
-    """The plugin QGIS loads."""
+    """The plugin QGIS loads. What `initGui` and `show` add, `unload` removes."""
 
     def __init__(self, iface: Any) -> None:
         self._iface = iface
         self._action: QAction | None = None
+        self._translator: QTranslator | None = None
         self.dock: StudioDock | None = None
 
     def initGui(self) -> None:
-        self._action = QAction(TITLE, self._iface.mainWindow())
+        """Adds the translation and the menu entry."""
+        translator = QTranslator()
+        language = QgsApplication.locale()[:2]
+        if translator.load(str(_HERE / "i18n" / f"geoleaf_studio_{language}.qm")):
+            QCoreApplication.installTranslator(translator)
+            self._translator = translator
+        self._action = QAction(QIcon(str(_HERE / "icon.png")), TITLE, self._iface.mainWindow())
         self._action.triggered.connect(self.show)
         self._iface.addPluginToWebMenu(TITLE, self._action)
 
@@ -129,9 +166,15 @@ class GeoLeafStudio:
 
     def unload(self) -> None:
         """Removes everything the plugin added to QGIS."""
-        self._iface.removePluginWebMenu(TITLE, self._action)
+        if self._action is not None:
+            self._iface.removePluginWebMenu(TITLE, self._action)
+            self._action.deleteLater()
+            self._action = None
         if self.dock is not None:
             self.dock.release()
             self._iface.removeDockWidget(self.dock)
             self.dock.deleteLater()
             self.dock = None
+        if self._translator is not None:
+            QCoreApplication.removeTranslator(self._translator)
+            self._translator = None

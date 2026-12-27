@@ -1,16 +1,36 @@
 # QGIS runs on Windows, the repository lives in WSL: tools/qgis.sh bridges the two.
 GEOLEAF ?= $(HOME)/dev/projects/geoleaf-js
+RUN = uv run --frozen
+# Qt Linguist tools: neither QGIS nor Ubuntu ships them here. Run apart, never shipped.
+QT = uvx --from pyside6-essentials==6.12.1
+TS = geoleaf_studio/i18n/geoleaf_studio_fr.ts
 
-.PHONY: check test test-qgis install contract parity
+.PHONY: hooks check test test-qgis i18n qm install package release contract contract-check parity
+hooks:
+	uv sync --frozen && $(RUN) pre-commit install
 check:
-	uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run bandit -q -r geoleaf_studio && uv run pytest -q
+	$(RUN) pre-commit run --all-files
 test:
-	uv run pytest -q
-test-qgis:
+	$(RUN) pytest -q
+test-qgis: qm
 	bash tools/qgis.sh tests_qgis/run.py
-install:
+install: qm
 	bash tools/install.sh
+package: qm
+	$(RUN) python tools/package.py
+# The same, refusing what blocks a publication (e-mail, changelog, clean tree).
+release: qm
+	$(RUN) python tools/package.py --release
+# Collects the texts, then fails while one of them waits for its translation.
+i18n:
+	mkdir -p $(dir $(TS))
+	$(QT) pyside6-lupdate $$(git ls-files 'geoleaf_studio/*.py') -ts $(TS) -locations none -no-obsolete
+	! grep -B3 'type="unfinished"' $(TS)
+qm:
+	$(QT) pyside6-lrelease -silent $(TS) -qm $(TS:.ts=.qm)
 contract:
-	uv run python tools/sync_contract.py --source $(GEOLEAF)
+	$(RUN) python tools/sync_contract.py --source $(GEOLEAF)
+contract-check:
+	$(RUN) python tools/sync_contract.py --source $(GEOLEAF) --check
 parity:
 	node tools/parity.mjs $(GEOLEAF)
