@@ -35,7 +35,7 @@ from ..reader.layers import LayerMissingError, data_file
 from ..reader.net import DownloadError, download
 from ..reader.task import Destination, Exported, ExportTask, Kept, Work, export
 from .readme_words import ReadmeText
-from .studio import NothingTickedError, Studio
+from .studio import NothingTickedError, Studio, settings_folder
 
 _PREFIX = "geoleaf-preview-"
 _STALE = 7 * 86400
@@ -83,7 +83,7 @@ class Preview(QObject):  # type: ignore[misc]
 
     def __init__(self, studio: Studio, engine: Engine | None = None) -> None:
         super().__init__()
-        home = Path(QgsApplication.qgisSettingsDirPath()) / "geoleaf_studio" / "engine"
+        home = settings_folder() / "engine"
         self.engine = engine or Engine(home, PACKAGES)
         self.fetch = fetch
         self.browse: Callable[[str], Any] = lambda url: QDesktopServices.openUrl(QUrl(url))

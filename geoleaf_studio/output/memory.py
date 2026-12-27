@@ -59,7 +59,11 @@ class Memory:
 
     def _files(self) -> list[Path]:
         """The files kept, the latest first."""
-        return sorted(self._folder.glob("*.json"), key=lambda f: f.stat().st_mtime_ns, reverse=True)
+        return sorted(
+            self._folder.glob(f"{'[0-9a-f]' * 32}.json"),
+            key=lambda f: f.stat().st_mtime_ns,
+            reverse=True,
+        )
 
     def at(self, path: Path) -> Seen | None:
         """The profile last seen at a path."""

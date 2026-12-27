@@ -6,6 +6,7 @@ Takes the names of the test files to run, all of them by default.
 
 from __future__ import annotations
 
+import ctypes
 import importlib
 import os
 import sys
@@ -53,4 +54,6 @@ if __name__ == "__main__":
     app.initQgis()
     code = main(sys.argv[1:])
     sys.stdout.flush()
+    if sys.platform == "win32":  # `_exit` still unloads the libraries, and may wait for ever
+        ctypes.windll.kernel32.TerminateProcess(ctypes.c_void_p(-1), code)
     os._exit(code)  # QGIS may crash while it tears down what the tests left

@@ -21,7 +21,8 @@ from geoleaf_studio.output.engine import (
 )
 from geoleaf_studio.output.engine_lock import PACKAGES
 from geoleaf_studio.output.preview_server import Heard, PreviewServer
-from geoleaf_studio.output.preview_site import Shown, Site, page, plugins_of_page, start
+from geoleaf_studio.output.preview_site import KINDS, Shown, Site, page, plugins_of_page, start
+from geoleaf_studio.profile import paths
 
 BUNDLE = b"0123456789"
 
@@ -239,3 +240,7 @@ def test_a_closed_preview_answers_no_more(tmp_path: Path) -> None:
     server.close()
     with pytest.raises(OSError):
         ask(server, "/")
+
+
+def test_every_data_file_of_a_profile_is_served() -> None:
+    assert {f".{e}" for e in paths._DATA | paths._LAYER_IMAGES} <= set(KINDS)

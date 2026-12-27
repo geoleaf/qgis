@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr_FR">
 <context>
+    <name>Calls</name>
+    <message>
+        <source>GeoLeaf server</source>
+        <translation>Serveur GeoLeaf</translation>
+    </message>
+</context>
+<context>
     <name>ChangeText</name>
     <message>
         <source>It was changed elsewhere since it was last written or opened from here ({files}). Those changes would be lost: open it first to keep them.</source>
@@ -121,6 +128,26 @@
         <translation>Un export ou une ouverture est en cours.</translation>
     </message>
     <message>
+        <source>Server (SFTP)</source>
+        <translation>Serveur (SFTP)</translation>
+    </message>
+    <message>
+        <source>Key of the server</source>
+        <translation>Clé du serveur</translation>
+    </message>
+    <message>
+        <source>Send to</source>
+        <translation>Envoyer à</translation>
+    </message>
+    <message>
+        <source>Add a server first.</source>
+        <translation>Ajoutez d&apos;abord un serveur.</translation>
+    </message>
+    <message>
+        <source>Asking the server…</source>
+        <translation>Demande au serveur…</translation>
+    </message>
+    <message>
         <source>GeoLeaf profile “{name}”</source>
         <translation>Profil GeoLeaf « {name} »</translation>
     </message>
@@ -143,6 +170,10 @@
     <message>
         <source>Replace</source>
         <translation>Remplacer</translation>
+    </message>
+    <message>
+        <source>Sending to the server… A heavy file takes a while.</source>
+        <translation>Envoi vers le serveur… Un gros fichier prend du temps.</translation>
     </message>
     <message>
         <source>Profile written: {folder}</source>
@@ -1084,6 +1115,211 @@
     <message>
         <source>The folder can be served by any web server: `data.profilesBasePath` gives its absolute address, and that server must allow reads from the application&apos;s origin (CORS).</source>
         <translation>Le dossier peut être servi par n’importe quel serveur web : `data.profilesBasePath` donne son adresse absolue, et ce serveur doit autoriser la lecture depuis l’origine de l’application (CORS).</translation>
+    </message>
+</context>
+<context>
+    <name>ServerPicker</name>
+    <message>
+        <source>Server</source>
+        <translation>Serveur</translation>
+    </message>
+    <message>
+        <source>Servers…</source>
+        <translation>Serveurs…</translation>
+    </message>
+</context>
+<context>
+    <name>ServerText</name>
+    <message>
+        <source>The server {host} is not known on this computer. Its key is:
+
+{key}
+
+Compare it with the one its administrator gives. Is it the same?</source>
+        <translation>Le serveur {host} n&apos;est pas connu de ce poste. Sa clé est :
+
+{key}
+
+Comparez-la à celle que donne son administrateur. Est-ce la même ?</translation>
+    </message>
+    <message>
+        <source>Replace the profile “{name}” at {address}?</source>
+        <translation>Remplacer le profil « {name} » à {address} ?</translation>
+    </message>
+    <message>
+        <source>It was not sent from this computer.</source>
+        <translation>Il n&apos;a pas été envoyé depuis ce poste.</translation>
+    </message>
+    <message>
+        <source>It has changed since it was last sent from here: that work goes.</source>
+        <translation>Il a changé depuis le dernier envoi d&apos;ici : ce travail sera perdu.</translation>
+    </message>
+    <message>
+        <source>Sent to {address}: {count} file(s), {size} KB</source>
+        <translation>Envoyé à {address} : {count} fichier(s), {size} Kio</translation>
+    </message>
+    <message>
+        <source>Left on the server, no longer read by the map: {files}</source>
+        <translation>Restés sur le serveur, que la carte ne lit plus : {files}</translation>
+    </message>
+    <message>
+        <source>The key of this server is revoked on this computer: nothing was sent.</source>
+        <translation>La clé de ce serveur est révoquée sur ce poste : rien n&apos;a été envoyé.</translation>
+    </message>
+    <message>
+        <source>Your SSH settings go through a server never seen on this computer ({reason}). Connect to it once with ssh, or write it under “Through the server”.</source>
+        <translation>Vos réglages SSH passent par un serveur jamais vu sur ce poste ({reason}). Connectez-vous-y une fois avec ssh, ou indiquez-le dans « En passant par ».</translation>
+    </message>
+    <message>
+        <source>OpenSSH is not on this computer: add it from the optional features of the system.</source>
+        <translation>OpenSSH n&apos;est pas sur ce poste : ajoutez-le depuis les fonctionnalités facultatives du système.</translation>
+    </message>
+    <message>
+        <source>The server does not show the key it had: nothing was sent. Another server may be answering in its place; ask its administrator before anything else.</source>
+        <translation>Le serveur ne présente plus la même clé : rien n&apos;a été envoyé. Un autre serveur répond peut-être à sa place ; voyez son administrateur avant toute chose.</translation>
+    </message>
+    <message>
+        <source>{count} file(s) already there, not sent again</source>
+        <translation>{count} fichier(s) déjà en place, non renvoyé(s)</translation>
+    </message>
+    <message>
+        <source>The key of the server was not accepted: nothing was sent.</source>
+        <translation>La clé du serveur n&apos;a pas été acceptée : rien n&apos;a été envoyé.</translation>
+    </message>
+    <message>
+        <source>The server refused your SSH key ({reason}). A key with a passphrase must be in the SSH agent; passwords are not supported.</source>
+        <translation>Le serveur a refusé votre clé SSH ({reason}). Une clé à phrase secrète doit être dans l&apos;agent SSH ; les mots de passe ne sont pas pris en charge.</translation>
+    </message>
+    <message>
+        <source>No connection to the server ({reason}). The map in service is whole; check the network or the VPN, then send again.</source>
+        <translation>Pas de connexion au serveur ({reason}). La carte en service est entière ; vérifiez le réseau ou le VPN, puis renvoyez.</translation>
+    </message>
+    <message>
+        <source>Sending stopped: the map in service has not changed.</source>
+        <translation>Envoi arrêté : la carte en service n&apos;a pas changé.</translation>
+    </message>
+    <message>
+        <source>The new map is in service, but the sending did not reach its end ({reason}). Send again to finish.</source>
+        <translation>La nouvelle carte est en service, mais l&apos;envoi n&apos;est pas allé au bout ({reason}). Renvoyez pour terminer.</translation>
+    </message>
+    <message>
+        <source>Someone else has just published at {reason}: their profile was left alone.</source>
+        <translation>Quelqu&apos;un d&apos;autre vient de publier à {reason} : son profil a été laissé tel quel.</translation>
+    </message>
+    <message>
+        <source>{reason} holds something else than a profile: it was left alone.</source>
+        <translation>{reason} contient autre chose qu&apos;un profil : rien n&apos;y a été touché.</translation>
+    </message>
+    <message>
+        <source>The server refused to write ({reason}). The map in service is whole.</source>
+        <translation>Le serveur a refusé l&apos;écriture ({reason}). La carte en service est entière.</translation>
+    </message>
+    <message>
+        <source>The sending failed: {reason}</source>
+        <translation>L&apos;envoi a échoué : {reason}</translation>
+    </message>
+    <message>
+        <source>The host is a name or an address, without anything else.</source>
+        <translation>L&apos;hôte est un nom ou une adresse, sans rien d&apos;autre.</translation>
+    </message>
+    <message>
+        <source>The user holds a character SSH does not take.</source>
+        <translation>L&apos;utilisateur contient un caractère que SSH n&apos;accepte pas.</translation>
+    </message>
+    <message>
+        <source>The port goes from 1 to 65535; 0 leaves it to the SSH settings.</source>
+        <translation>Le port va de 1 à 65535 ; 0 le laisse aux réglages SSH.</translation>
+    </message>
+    <message>
+        <source>The folder is needed, without any of these: &quot; \ * ? [ ]</source>
+        <translation>Le dossier est obligatoire, sans aucun de ces signes : &quot; \ * ? [ ]</translation>
+    </message>
+    <message>
+        <source>The server to go through is written user@host:port.</source>
+        <translation>Le serveur de rebond s&apos;écrit utilisateur@hôte:port.</translation>
+    </message>
+    <message>
+        <source>The path of the key holds a character SSH does not take.</source>
+        <translation>Le chemin de la clé contient un caractère que SSH n&apos;accepte pas.</translation>
+    </message>
+</context>
+<context>
+    <name>ServersDialog</name>
+    <message>
+        <source>Servers</source>
+        <translation>Serveurs</translation>
+    </message>
+    <message>
+        <source>Key of the server</source>
+        <translation>Clé du serveur</translation>
+    </message>
+    <message>
+        <source>as in the SSH settings</source>
+        <translation>selon les réglages SSH</translation>
+    </message>
+    <message>
+        <source>name, address, or alias of the SSH settings</source>
+        <translation>nom, adresse ou alias des réglages SSH</translation>
+    </message>
+    <message>
+        <source>user@host:port</source>
+        <translation>utilisateur@hôte:port</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ajouter</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Retirer</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Tester</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>Hôte</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Port</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Utilisateur</translation>
+    </message>
+    <message>
+        <source>Folder of the profiles</source>
+        <translation>Dossier des profils</translation>
+    </message>
+    <message>
+        <source>Through the server</source>
+        <translation>En passant par</translation>
+    </message>
+    <message>
+        <source>Private key</source>
+        <translation>Clé privée</translation>
+    </message>
+    <message>
+        <source>Your SSH settings, keys and agent are used. No password is asked nor kept. These servers are saved on this computer, never in the project.</source>
+        <translation>Vos réglages SSH, vos clés et votre agent sont utilisés. Aucun mot de passe n&apos;est demandé ni gardé. Ces serveurs sont enregistrés sur ce poste, jamais dans le projet.</translation>
+    </message>
+    <message>
+        <source>New server</source>
+        <translation>Nouveau serveur</translation>
+    </message>
+    <message>
+        <source>Asking the server…</source>
+        <translation>Demande au serveur…</translation>
+    </message>
+    <message>
+        <source>The server answers, and its folder can be written.</source>
+        <translation>Le serveur répond et son dossier est accessible en écriture.</translation>
     </message>
 </context>
 <context>

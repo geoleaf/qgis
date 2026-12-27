@@ -201,6 +201,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
     def release(self) -> None:
         """Stops listening to the project, and any export under way."""
         self.preview.release()
+        self.export_tab.release()
         self.layers_tab.release()
         self.validation_tab.release()
         self.studio.release()
