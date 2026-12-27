@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """M-4 and M-5 in the open QGIS. `commun.py` is executed before, in the same scope."""
 
-from geoleaf_studio.ui.collection import CollectionEditor  # noqa: F401
+from geoleaf_studio.ui.collection import CollectionEditor
 from geoleaf_studio.ui.file_form import FileForm
 
 # M-4: one setting in each tab, kept, reopened, undone
