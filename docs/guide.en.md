@@ -33,6 +33,9 @@ You need QGIS 4.
 The profile is a subfolder named after the identifier of the profile. Put it in the `profiles/` folder of your
 GeoLeaf site; its `README.md` says how to declare it and which plugins to install.
 
+The identifier follows the name while the profile is empty. Once a layer is ticked, only its own field changes it,
+in the **Project** tab: another identifier makes a new map beside the former one.
+
 The report lists what could not be carried over, layer by layer and style by style.
 
 ## Choose what goes out of a layer
@@ -119,6 +122,7 @@ report names it; you can delete it later.
 - Local raster files do not go out. Serve them over WMS, WMTS or as tiles.
 - A map theme cannot impose its basemap unless it is the first one.
 - An address that holds a password or an access key is refused: anyone could read it.
+  One that names an account, or carries a long number, is only pointed out: check it yourself.
 - GeoLeaf does not load a FlatGeobuf file over 50 MB.
 - All that goes out is **public**. Read the ticked attributes again before sending.
 

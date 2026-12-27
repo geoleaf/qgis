@@ -4,6 +4,27 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-27
+
+### Changed
+
+- Once a layer is ticked, a new name keeps the identifier of the profile, and so its folder here and
+  on a server. The identifier has a field of its own in the Project tab.
+- The report of an export scrolls, and no longer stretches the window.
+- Losses are told with the words of QGIS, and sizes with the units of its language.
+
+### Fixed
+
+- An export no longer replaces a folder or an archive that any layer of the project reads, ticked or not.
+- Addresses with a password or a key under other names (`pass`, `mdp`, `cle`…) are refused; those that
+  may hold one are pointed out.
+- A known server that shows a key of another kind is refused, never offered as a new one.
+- The data of an opened profile is searched for paths of your computer and passwords.
+- An archive with a hidden second list of files is refused at once.
+- A WFS service that does not say how many features it has no longer stops the ticking.
+- Notes added to the `README.md` of a profile are named before it is written again, and a list of
+  servers that cannot be read is never emptied.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
