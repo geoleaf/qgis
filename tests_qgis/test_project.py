@@ -226,7 +226,8 @@ def test_an_export_replaces_only_what_the_user_agrees_to() -> None:
         with zipfile.ZipFile(Path(folder) / "carte.zip") as archive:
             names = archive.namelist()
             root = json.loads(archive.read("carte/profile.json"))
-            assert "README.md" in names and f"carte/{root['bundleFile']}" in names
+            assert all(n.startswith("carte/") for n in names), "un seul dossier : le studio le lit"
+            assert "carte/README.md" in names and f"carte/{root['bundleFile']}" in names
         assert (Path(folder) / "carte" / "README.md").exists()
         assert sorted(p.name for p in Path(folder).iterdir()) == ["carte", "carte.zip"]
 

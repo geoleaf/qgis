@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from qgis.PyQt.QtWidgets import (
@@ -18,6 +19,8 @@ from qgis.PyQt.QtWidgets import (
 from ..output.source import OpenRefusedError
 from ..profile.spec import DATA, SETTINGS, STYLES
 from .studio import Studio
+
+_NONE = "none"
 
 
 class TiePanel(QWidget):  # type: ignore[misc]
@@ -67,8 +70,13 @@ class TiePanel(QWidget):  # type: ignore[misc]
         self.source.clear()
         held = studio.project.mapLayer(link.source) if link else None
         self.source.addItem(held.name() if held else self.tr("— none —"), "")
-        for layer in studio.candidates(layer_id):
-            self.source.addItem(layer.name(), layer.id())
+        if held and opened:
+            self.source.addItem(self.tr("— none —"), _NONE)
+        found = studio.candidates(layer_id)
+        names = [layer.name() for layer in found]
+        for layer in found:
+            twice = names.count(layer.name()) > 1
+            self.source.addItem(self._placed(layer) if twice else layer.name(), layer.id())
         takes = link.takes if link else frozenset()
         for part, box in self.boxes.items():
             box.setChecked(part in takes)
@@ -76,6 +84,12 @@ class TiePanel(QWidget):  # type: ignore[misc]
         self.every.setEnabled(held is not None and opened)
         self.note.setText("" if held else self._advice(gone))
         self.note.setVisible(not held)
+
+    def _placed(self, layer: Any) -> str:
+        """A name borne by several layers, with the group that tells them apart."""
+        node = self._studio.project.layerTreeRoot().findLayer(layer.id())
+        group = node.parent().name() if node is not None and node.parent() is not None else ""
+        return f"{layer.name()} — {group}" if group else str(layer.name())
 
     def _advice(self, gone: bool) -> str:
         if gone:
@@ -92,15 +106,20 @@ class TiePanel(QWidget):  # type: ignore[misc]
         self._apply(list(self._studio.draft.links))
 
     def _apply(self, layers: list[str]) -> None:
+        self._try(lambda: self._studio.take(layers, self._takes()))
+
+    def _try(self, gesture: Callable[[], None]) -> None:
         shown = self._layer
         try:
-            self._studio.take(layers, self._takes())
+            gesture()
         except (OpenRefusedError, OSError):
             self.show_layer(shown)
             self.note.setText(self.tr("The opened profile is no longer there: nothing changed."))
             self.note.setVisible(True)
 
     def _tied(self, *_: Any) -> None:
-        source = self.source.currentData()
-        if source:
-            self._studio.tie(self._layer, source)
+        source, layer = self.source.currentData(), self._layer
+        if source == _NONE:
+            self._try(lambda: self._studio.untie(layer))
+        elif source:
+            self._try(lambda: self._studio.tie(layer, source))

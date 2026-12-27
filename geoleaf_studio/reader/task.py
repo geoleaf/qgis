@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -29,7 +30,7 @@ from ..profile.advice import released
 from ..profile.commands import put_data
 from ..profile.compile import Compiled, compile_profile
 from ..profile.descriptor import load_descriptor
-from ..profile.draft import Draft
+from ..profile.draft import DataAsset, Draft
 from ..profile.findings import Issue
 from ..profile.icons import SPRITE
 from ..profile.paths import README_FILE
@@ -96,16 +97,26 @@ def export(work: Work, to: Destination, report: Callable[[float], bool]) -> Expo
         profile = replace(profile, validation=found)
         texts = _take_along(work, profile, folder, lambda: report(97))
         same = write_documents(folder, profile, texts) and not jobs
-        page = (stage if to.zipped else folder) / README_FILE
+        page = folder / README_FILE
         if same and README_FILE in texts:
             page.write_bytes(texts[README_FILE])
         else:
             write_text(page, readme(profile, work.words))
         if work.sprite and SPRITE in profile.assets:
             write_text(folder / SPRITE, work.sprite)
+        profile = replace(profile, assets=_sealed(profile.assets, folder))
         _deliver(stage, folder, to, lambda: report(99))
     lost = {(job.layer_id, c.style): c.lost() for job in jobs for c in job.computed if c.lost()}
     return Exported(to.path, profile, lost)
+
+
+def _sealed(assets: Mapping[str, DataAsset], folder: Path) -> dict[str, DataAsset]:
+    """The files as they were written: one replaced elsewhere will be known by its digest."""
+    out = {}
+    for path, asset in assets.items():
+        with (folder / path).open("rb") as file:
+            out[path] = replace(asset, digest=hashlib.file_digest(file, "sha256").hexdigest())
+    return out
 
 
 def _take_along(

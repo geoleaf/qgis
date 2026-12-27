@@ -132,14 +132,14 @@ def test_the_chosen_folder_may_be_the_profile_itself(tmp_path: Path) -> None:
 
 def test_an_archive_is_the_same_each_time_and_can_be_stopped(tmp_path: Path) -> None:
     write_documents(tmp_path / "s" / "carte", profile())
-    write_text(tmp_path / "s" / "README.md", "# Été")
+    write_text(tmp_path / "s" / "carte" / "README.md", "# Été")
     assert pack(tmp_path / "s", tmp_path / "a.zip", lambda: True)
     assert pack(tmp_path / "s", tmp_path / "b.zip", lambda: True)
     assert (tmp_path / "a.zip").read_bytes() == (tmp_path / "b.zip").read_bytes()
     with zipfile.ZipFile(tmp_path / "a.zip") as archive:
         names = archive.namelist()
-        assert archive.testzip() is None and archive.read("README.md").decode() == "# Été"
-    assert "carte/profile.json" in names and all(n.startswith(("carte/", "README")) for n in names)
+        assert archive.testzip() is None and archive.read("carte/README.md").decode() == "# Été"
+    assert "carte/profile.json" in names and all(n.startswith("carte/") for n in names)
     assert not pack(tmp_path / "s", tmp_path / "c.zip", lambda: False)
     held = look_at_file(tmp_path / "a.zip")
     assert held is not None and look_at_file(tmp_path / "zut.zip") is None

@@ -10,7 +10,7 @@ from qgis.core import QgsRasterLayer
 
 from ..profile.draft import Draft, content
 from ..profile.json_text import Json, as_list, as_object
-from ..profile.paths import identifier, layer_config_path, layer_data_dir
+from ..profile.paths import identifier, is_identifier, layer_config_path, layer_data_dir
 from ..profile.spec import FLATGEOBUF, GEOJSON, IMAGE, LayerLink, StyleLink
 from .layers import geometry_of, style_names
 
@@ -32,6 +32,9 @@ def _style_links(layer: Any, config: Json) -> tuple[StyleLink, ...]:
     held = as_object(config.get("styles"))
     listed = [e for e in as_list(held.get("available")) if isinstance(e, dict) and e.get("id")]
     listed.sort(key=lambda e: e.get("file") != held.get("default"))
+    ids = [str(e["id"]) for e in listed]
+    # An identifier the plugin would not write itself, or there twice, is left to the profile.
+    listed = [e for e, i in zip(listed, ids, strict=True) if is_identifier(i) and ids.count(i) == 1]
     names = style_names(layer)
     if len(listed) == len(names) == 1:
         return (StyleLink(names[0], str(listed[0]["id"])),)
@@ -41,7 +44,7 @@ def _style_links(layer: Any, config: Json) -> tuple[StyleLink, ...]:
         name = next(same, None)
         if name is not None and name not in {link.name for link in out}:
             out.append(StyleLink(name, str(entry["id"])))
-    taken = [str(e["id"]) for e in listed]
+    taken = [i.casefold() for i in ids]
     return tuple(out) or (StyleLink(names[0], identifier(names[0], taken)),)
 
 

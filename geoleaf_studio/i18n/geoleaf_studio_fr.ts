@@ -4,8 +4,12 @@
 <context>
     <name>ChangeText</name>
     <message>
-        <source>It was changed elsewhere since it was last written or opened from here. Those changes would be lost: open it first to keep them.</source>
-        <translation>Il a été modifié ailleurs depuis sa dernière écriture ou ouverture d’ici. Ces modifications seraient perdues : ouvrez-le d’abord pour les garder.</translation>
+        <source>It was changed elsewhere since it was last written or opened from here ({files}). Those changes would be lost: open it first to keep them.</source>
+        <translation>Il a été modifié ailleurs depuis sa dernière écriture ou ouverture d’ici ({files}). Ces modifications seraient perdues : ouvrez-le d’abord pour les garder.</translation>
+    </message>
+    <message>
+        <source>This is the profile you opened: once its data is replaced, what you did before can no longer be undone.</source>
+        <translation>C’est le profil que vous avez ouvert : une fois ses données remplacées, ce qui précède ne pourra plus être annulé.</translation>
     </message>
     <message>
         <source>No setting and no style changes; the data is written again.</source>
@@ -111,6 +115,10 @@
     <message>
         <source>Choose a destination folder.</source>
         <translation>Choisir un dossier de destination.</translation>
+    </message>
+    <message>
+        <source>An export or an opening is under way.</source>
+        <translation>Un export ou une ouverture est en cours.</translation>
     </message>
     <message>
         <source>GeoLeaf profile “{name}”</source>
@@ -436,6 +444,10 @@
     <message>
         <source>Used by a style</source>
         <translation>Utilisé par un style</translation>
+    </message>
+    <message>
+        <source>The styles are those of the profile.</source>
+        <translation>Les styles sont ceux du profil.</translation>
     </message>
     <message>
         <source>Everything is carried over.</source>
@@ -890,6 +902,10 @@
         <translation>il est protégé par un mot de passe</translation>
     </message>
     <message>
+        <source>a file in it is packed in a way that is not accepted</source>
+        <translation>un de ses fichiers est compressé par une méthode non admise</translation>
+    </message>
+    <message>
         <source>it is damaged</source>
         <translation>il est abîmé</translation>
     </message>
@@ -934,16 +950,28 @@
         <translation>Laissés de côté :</translation>
     </message>
     <message>
+        <source>Changed elsewhere, and kept:</source>
+        <translation>Modifié ailleurs, et gardé :</translation>
+    </message>
+    <message>
+        <source>Changed on both sides: your settings stay:</source>
+        <translation>Modifié des deux côtés : vos réglages restent :</translation>
+    </message>
+    <message>
+        <source>Changed elsewhere, but given by QGIS: the next export replaces it:</source>
+        <translation>Modifié ailleurs, mais fourni par QGIS : le prochain export le remplace :</translation>
+    </message>
+    <message>
+        <source>Only in this project; the next export adds it:</source>
+        <translation>Seulement dans ce projet ; le prochain export l’ajoute :</translation>
+    </message>
+    <message>
         <source>“{name}” opened: {count} layer(s), {tied} tied to this project.</source>
         <translation>« {name} » ouvert : {count} couche(s), dont {tied} liée(s) à ce projet.</translation>
     </message>
     <message>
         <source>Nothing in it changes until you say, in the Layers tab, what each layer takes from QGIS.</source>
         <translation>Rien n’y change tant que vous ne dites pas, dans l’onglet Couches, ce que chaque couche prend dans QGIS.</translation>
-    </message>
-    <message>
-        <source>{count} change(s) made elsewhere are kept, as settings of yours:</source>
-        <translation>{count} modification(s) faite(s) ailleurs sont gardées comme vos réglages :</translation>
     </message>
     <message>
         <source>Nothing was changed in it elsewhere.</source>
@@ -1252,8 +1280,8 @@
         <translation>couche liée à « {name} »</translation>
     </message>
     <message>
-        <source>what comes from QGIS</source>
-        <translation>ce qui vient de QGIS</translation>
+        <source>layer left as in the profile</source>
+        <translation>couche laissée comme dans le profil</translation>
     </message>
     <message>
         <source>file added</source>

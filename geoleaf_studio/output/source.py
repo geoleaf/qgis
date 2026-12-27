@@ -15,11 +15,10 @@ import struct
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import IO, Protocol
 
-from ..profile.compile import bundle_of
 from ..profile.draft import DataAsset
 from ..profile.inspect_data import summarize
 from ..profile.json_text import Json, JsonError, parse, parse_object
@@ -37,6 +36,10 @@ _BLOCK = 1 << 18
 _MAX_DIRECTORY = MAX_ENTRIES * 2048
 _FOLDERS = ("config", "icons", "layers")
 _END = b"PK\x05\x06"
+_END_64 = b"PK\x06\x07"
+_LOCATOR_SIZE = 20
+_METHODS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
+"""The others unpack a whole file at the first read, whatever is asked."""
 _END_SIZE = 22
 _SIXTEEN = 0xFFFF
 Step = Callable[[], bool]
@@ -68,6 +71,9 @@ class Source(Protocol):
     def chunks(self, name: str) -> Iterator[bytes]:
         """The bytes of a file, block by block."""
 
+    def stamp(self, name: str) -> tuple[int, int]:
+        """What tells without reading it that a file moved: its size, and its date or its sum."""
+
 
 class _Folder:
     """A folder. No link is followed, and only the folders a profile has are entered."""
@@ -78,7 +84,7 @@ class _Folder:
             raise OpenRefusedError("no-profile")
         aside: list[SetAside] = []
         names: dict[str, str] = {}
-        for folder, inside, files in os.walk(root):
+        for folder, inside, files in os.walk(root, onerror=_raised):
             here = Path(folder)
             top = here == root
             for name in list(inside):
@@ -97,8 +103,12 @@ class _Folder:
                     names[shown] = str(path)
             if len(names) > MAX_ENTRIES:
                 raise OpenRefusedError("too-many-entries")
-        self.names: Mapping[str, str] = names
+        self.names: Mapping[str, str] = _distinct(names, aside)
         self.aside = tuple(aside)
+
+    def stamp(self, name: str) -> tuple[int, int]:
+        state = Path(self.names[name]).stat()
+        return state.st_size, state.st_mtime_ns
 
     def chunks(self, name: str) -> Iterator[bytes]:
         with Path(self.names[name]).open("rb") as file:
@@ -116,24 +126,32 @@ class _Zip:
         named = [e.orig_filename for e in found]
         folder = _wrapping(named)
         self.label = folder or path.stem
-        start = len(folder) + 1 if folder else 0
+        prefix = f"{folder}/" if folder else ""
         self._entries: dict[str, zipfile.ZipInfo] = {}
         aside: list[SetAside] = []
         for entry, raw in zip(found, named, strict=True):
-            name = raw[start:]
-            if stat.S_ISLNK(entry.external_attr >> 16):
+            name = raw.removeprefix(prefix)
+            if not raw.startswith(prefix):
+                aside.append(SetAside(raw, "not-in-profile"))
+            elif stat.S_ISLNK(entry.external_attr >> 16):
                 aside.append(SetAside(name, "link"))
             elif name in self._entries:
                 aside.append(SetAside(name, "duplicate"))
             else:
                 self._entries[name] = entry
-        self.names: Mapping[str, str] = {name: name for name in self._entries}
+        self.names: Mapping[str, str] = _distinct({n: n for n in self._entries}, aside)
         self.aside = tuple(aside)
+
+    def stamp(self, name: str) -> tuple[int, int]:
+        entry = self._entries[name]
+        return entry.file_size, entry.CRC
 
     def chunks(self, name: str) -> Iterator[bytes]:
         entry, size = self._entries[name], 0
         if entry.flag_bits & 1:
             raise OpenRefusedError("encrypted")
+        if entry.compress_type not in _METHODS:
+            raise OpenRefusedError("method")
         try:
             with self._archive.open(entry) as file:
                 for block in _blocks(file):
@@ -143,6 +161,23 @@ class _Zip:
                     yield block
         except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, OSError) as error:
             raise OpenRefusedError("corrupt") from error
+
+
+def _raised(error: OSError) -> None:
+    raise error
+
+
+def _distinct(names: Mapping[str, str], aside: list[SetAside]) -> dict[str, str]:
+    """The files whose names differ by more than case: two of them would be one on Windows."""
+    out: dict[str, str] = {}
+    seen: set[str] = set()
+    for name, place in names.items():
+        if name.casefold() in seen:
+            aside.append(SetAside(name, "duplicate"))
+        else:
+            seen.add(name.casefold())
+            out[name] = place
+    return out
 
 
 def _blocks(file: IO[bytes]) -> Iterator[bytes]:
@@ -172,6 +207,8 @@ def _check_directory(path: Path) -> None:
     at = tail.rfind(_END)
     if at < 0 or len(tail) - at < _END_SIZE:
         raise OpenRefusedError("not-a-zip")
+    if tail[max(0, at - _LOCATOR_SIZE) : at].startswith(_END_64):  # a second, larger count
+        raise OpenRefusedError("too-many-entries")
     entries, directory = struct.unpack_from("<HI", tail, at + 10)
     if entries >= _SIXTEEN or directory > _MAX_DIRECTORY:
         raise OpenRefusedError("too-many-entries")
@@ -265,24 +302,43 @@ def read_profile(path: Path, go_on: Step = lambda: True) -> Opened:
 def documents_at(path: Path) -> dict[str, Json]:
     """The documents of a profile, those that can be read; nothing for what is not a profile."""
     out: dict[str, Json] = {}
+    total = 0
     try:
         with source_at(path) as source:
             for name in source.names:
                 if is_safe_path(name) and file_kind(name) is Kind.JSON:
-                    try:
-                        out[name] = parse_object(whole(source, name, MAX_DOCUMENT))
-                    except JsonError:
-                        continue
+                    raw = whole(source, name, MAX_DOCUMENT)
+                    total += len(raw)
+                    if total > MAX_TOTAL:
+                        return {}
+                    with suppress(JsonError):
+                        out[name] = parse_object(raw)
     except (OpenRefusedError, OSError):
         return {}
     return out
 
 
-def mark_of(documents: Mapping[str, Json]) -> str:
-    """What tells whether a profile was changed since: the name its bundle would have."""
-    if PROFILE_FILE not in documents:
+def stamps_at(path: Path) -> dict[str, tuple[int, int]]:
+    """The data and companion files of a profile, each with what tells that it moved."""
+    kinds = (Kind.DATA, Kind.COMPANION)
+    try:
+        with source_at(path) as source:
+            names = [n for n in source.names if is_safe_path(n) and file_kind(n) in kinds]
+            return {n: source.stamp(n) for n in names}
+    except (OpenRefusedError, OSError):
+        return {}
+
+
+def digest_at(path: Path, name: str) -> str:
+    """The digest of a file of a profile, empty when it cannot be read."""
+    digest = hashlib.sha256()
+    try:
+        with source_at(path) as source:
+            for block in source.chunks(name) if name in source.names else ():
+                digest.update(block)
+    except (OpenRefusedError, OSError):
         return ""
-    return bundle_of(opened_id(documents[PROFILE_FILE], "x"), documents)[0]
+    return digest.hexdigest()
 
 
 def copy_assets(path: Path, wanted: Mapping[str, DataAsset], folder: Path, go_on: Step) -> None:

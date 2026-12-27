@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from qgis.PyQt.QtCore import QObject
 
 from ..profile.changes import ADDED, REMOVED, Change
@@ -18,25 +20,33 @@ class ChangeText(QObject):  # type: ignore[misc]
         """The summary shown before anything is written."""
         out = []
         if found.moved:
-            out.append(
-                str(
-                    self.tr(
-                        "It was changed elsewhere since it was last written or opened from here. "
-                        "Those changes would be lost: open it first to keep them."
-                    )
-                )
+            text = self.tr(
+                "It was changed elsewhere since it was last written or opened from here ({files}). "
+                "Those changes would be lost: open it first to keep them."
             )
+            more = " …" if len(found.moved) > _KEYS else ""
+            out.append(str(text).format(files=", ".join(found.moved[:_KEYS]) + more))
+        if found.final:
+            text = self.tr(
+                "This is the profile you opened: once its data is replaced, what you did before "
+                "can no longer be undone."
+            )
+            out.append(str(text))
         if not found.changes:
             return [
                 *out,
                 str(self.tr("No setting and no style changes; the data is written again.")),
             ]
-        shown = [self._line(c) for c in found.changes[:_FILES]]
-        left = len(found.changes) - _FILES
+        title = str(self.tr("What changes, besides the data:"))
+        return [*out, "\n".join([title, *self.listed(found.changes)])]
+
+    def listed(self, changes: Sequence[Change]) -> list[str]:
+        """One line per file, the first ones only."""
+        shown = [self._line(c) for c in changes[:_FILES]]
+        left = len(changes) - _FILES
         if left > 0:
             shown.append(str(self.tr("… and {count} more file(s)")).format(count=left))
-        title = str(self.tr("What changes, besides the data:"))
-        return [*out, "\n".join([title, *shown])]
+        return shown
 
     def _line(self, change: Change) -> str:
         if change.kind == ADDED:
@@ -45,4 +55,5 @@ class ChangeText(QObject):  # type: ignore[misc]
             return f"− {change.path}"
         keys = [k.lstrip("/").replace("/", ".") for k in change.keys]
         more = f" … +{len(keys) - _KEYS}" if len(keys) > _KEYS else ""
-        return f"• {change.path} : {', '.join(keys[:_KEYS])}{more}"
+        named = f" : {', '.join(keys[:_KEYS])}{more}" if keys else ""
+        return f"• {change.path}{named}"

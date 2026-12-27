@@ -100,6 +100,9 @@ class ExportTab(QWidget):  # type: ignore[misc]
         if not self.folder.filePath():
             self.report.setText(self.tr("Choose a destination folder."))
             return
+        if self._studio.is_busy():
+            self.report.setText(self.tr("An export or an opening is under way."))
+            return
         title = self.tr("GeoLeaf profile “{name}”").format(name=self._studio.label())
         try:
             to = self._destination(Path(self.folder.filePath()))
@@ -192,6 +195,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
             return str(self.tr("The data of “{layer}” could not be written: {reason}")).format(
                 layer=error.layer, reason=error.reason
             )
+        if isinstance(error, OpenRefusedError):
+            error = OriginChangedError(self._studio.draft.origin)
         known = {
             OriginChangedError: self.tr(
                 "The opened profile has changed or is no longer there ({0}): open it again."

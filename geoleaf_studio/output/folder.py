@@ -22,6 +22,7 @@ from ..profile.compile import Compiled
 from ..profile.json_text import Json, JsonError, parse_object, source_text
 from ..profile.paths import PROFILE_FILE, README_FILE, Kind, file_kind, is_safe_path
 from ..profile.schema import same
+from ..profile.svg import is_plain_svg
 
 _MAX_DOCUMENT = 16 << 20
 _README_HEAD = 4096
@@ -183,6 +184,7 @@ def _texts(value: Any) -> Iterator[str]:
 def _foreign(folder: Path, names: list[str]) -> tuple[str, ...]:
     """The files no document of the profile names: someone put them there, they are kept."""
     kinds = {n: file_kind(n) if is_safe_path(n) else None for n in names}
+    kinds = {n: None if _is_strange(folder / n, k) else k for n, k in kinds.items()}
     documents = [d for n, k in kinds.items() if k is Kind.JSON and (d := _document(folder / n))]
     cited = {text.rsplit("/", 1)[-1] for d in documents for text in _texts(d)}
     cited |= {f"{text}.json" for text in cited}  # a style may go by its identifier
@@ -194,6 +196,18 @@ def _foreign(folder: Path, names: list[str]) -> tuple[str, ...]:
         return name == PROFILE_FILE or kind is Kind.BUNDLE or (kind is not None and file in cited)
 
     return tuple(n for n in names if not is_ours(n))
+
+
+def _is_strange(file: Path, kind: Kind | None) -> bool:
+    """Whether a file is one that an opening leaves aside: no JSON, or more than a drawing."""
+    if kind is Kind.JSON:
+        return _document(file) is None
+    if kind is None or file.suffix != ".svg":
+        return False
+    try:
+        return not is_plain_svg(file.read_bytes())
+    except OSError:
+        return True
 
 
 def _head(file: Path) -> str:

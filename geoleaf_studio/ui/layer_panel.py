@@ -23,7 +23,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..profile.checks import HEAVY_FILE
 from ..profile.session import MAX_PRECISION
-from ..profile.spec import BASEMAP, DATA, FLATGEOBUF, GEOJSON, IMAGE, PICTURES, SERVED
+from ..profile.spec import BASEMAP, DATA, FLATGEOBUF, GEOJSON, IMAGE, PICTURES, SERVED, STYLES
 from .losses import LossText
 from .services import ServiceText
 from .studio import Studio
@@ -135,6 +135,9 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
             found = texts.of(losses) if style in ("", only) or not only else []
             lines += [f"{style}:"] if found and style and not only else []
             lines += [f"• {text}" for text in found]
+        held = self._studio.linked(self._source)
+        if held and STYLES not in held[1].takes and held[1].styles:
+            lines.append(str(self.tr("The styles are those of the profile.")))
         return "\n".join(lines) or str(self.tr("Everything is carried over."))
 
     def _weight(self, form: str) -> str:

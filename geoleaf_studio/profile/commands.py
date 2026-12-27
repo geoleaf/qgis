@@ -54,6 +54,8 @@ from .spec import (
 )
 
 _OF_DATA = ("geometry", "data", "plugin")
+DATA_KINDS = (".geojson", ".fgb")
+"""The files QGIS gives the features of a layer in."""
 _FROM_QGIS = frozenset(
     {"id", "label", "zIndex", "geometry", "data", "plugin", "styles", "attributes"}  # a layer
     | {"showIconsOnMap"}
@@ -409,7 +411,11 @@ def put_data(layer: str, asset: DataAsset) -> Command:
         raise DraftError(asset.path)
 
     def apply(draft: Draft) -> Draft:
-        stale = [p for p in draft.assets if p.startswith(folder) and p != asset.path]
+        stale = [
+            p
+            for p in draft.assets  # a table joined to the layer, brought by a profile, stays
+            if p.startswith(folder) and p != asset.path and p.endswith(DATA_KINDS)
+        ]
         if draft.assets.get(asset.path) == asset and not stale:
             return draft
         return with_assets(draft, [asset], stale)

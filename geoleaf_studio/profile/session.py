@@ -145,7 +145,7 @@ def _link(layer: str, raw: Json) -> LayerLink:
     if not 0 <= precision <= MAX_PRECISION:
         raise SnapshotError("precision")
     names = None if fields is None else tuple(_held(f, str) for f in _held(fields, list))
-    takes = frozenset(_held(t, str) for t in _held(raw.get("takes"), list))
+    takes = frozenset(_held(t, str) for t in _held(raw.get("takes", list(EVERYTHING)), list))
     if not takes <= EVERYTHING:
         raise SnapshotError("takes")
     source = _held(raw.get("source"), str)
@@ -161,7 +161,7 @@ def _file(raw: Json) -> DraftFile:
     if len(overrides) != len(pairs) or len(set(removed)) != len(removed):
         raise SnapshotError("a key twice")
     path = _path(raw, {Kind.JSON})
-    opened = _held(raw.get("opened"), bool)
+    opened = _held(raw.get("opened", False), bool)
     return DraftFile(path, _held(raw.get("base"), dict), overrides, removed, opened)
 
 
@@ -198,7 +198,7 @@ def from_snapshot(text: str) -> Draft:
         links = {i: _link(i, _held(v, dict)) for i, v in _held(raw.get("links"), dict).items()}
         by_path = {f.path: f for f in files}
         by_name = {a.path: a for a in assets}
-        origin = _held(raw.get("origin"), str)
+        origin = _held(raw.get("origin", ""), str)
         return Draft(_held(raw.get("id"), str), by_path, by_name, links, origin)
     except (JsonError, PointerError, DraftError, TypeError, ValueError) as error:
         raise SnapshotError(str(error)) from error

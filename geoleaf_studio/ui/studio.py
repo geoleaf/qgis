@@ -21,7 +21,8 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
-from ..output.source import documents_at, mark_of, read_profile
+from ..output.memory import Memory, moved, see
+from ..output.source import documents_at, read_profile
 from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
 from ..profile.changes import Change, classes_differ, compare
@@ -38,7 +39,7 @@ from ..profile.commands import (
 )
 from ..profile.compile import write_out
 from ..profile.descriptor import load_descriptor
-from ..profile.draft import DataAsset, Draft, content
+from ..profile.draft import DataAsset, Draft, content, with_links
 from ..profile.findings import Issue, warning
 from ..profile.icons import is_ours, put_icons, sprite_of
 from ..profile.inspect_data import field_names
@@ -88,7 +89,6 @@ from ..reader.project import project_of, sections_of
 from ..reader.services import basemap_entry, image_config, role_of_image
 from ..reader.task import Destination, Exported, ExportTask, Work, export
 from ..reader.ties import fits, tied
-from .marks import Marks
 from .readme_words import ReadmeText
 
 SCOPE, KEY = "GeoLeafStudio", "/draft"
@@ -113,10 +113,11 @@ class Again:
 
 @dataclass(frozen=True)
 class Foreseen:
-    """What an export would change where it goes; `moved` when others wrote there since."""
+    """What an export would change where it goes; `moved` is what others changed there since."""
 
     changes: list[Change]
-    moved: bool
+    moved: tuple[str, ...] = ()
+    final: bool = False  # it replaces the data of the opened profile: undo stops there
 
 
 class Studio(QObject):  # type: ignore[misc]
@@ -125,10 +126,11 @@ class Studio(QObject):  # type: ignore[misc]
     changed = pyqtSignal()
     reset = pyqtSignal()
 
-    def __init__(self, project: QgsProject, marks: Marks | None = None) -> None:
+    def __init__(self, project: QgsProject, memory: Memory | None = None) -> None:
         super().__init__()
         self.project = project
-        self.marks = marks or Marks()
+        home = Path(QgsApplication.qgisSettingsDirPath()) / "geoleaf_studio"
+        self.memory = memory or Memory(home)
         self.unreadable = False
         self.specs: list[LayerSpec] = []
         self.lost: tuple[Loss, ...] = ()
@@ -247,7 +249,22 @@ class Studio(QObject):  # type: ignore[misc]
             link = tied(layer, layer_id, self.draft)
         after = {**self.draft.links, layer_id: link}
         put = self._put(after, [layer_id]) if link.takes else [put_link(layer_id, link)]
+        if held is not None and held.takes and not link.takes:  # nothing stays of the other one
+            put = [*self._returned(layer_id), *put]
         self.execute(grouped("tie", [*put, self._around(after)[1]], {"name": layer.name()}))
+
+    def untie(self, layer_id: str) -> None:
+        """Leaves a layer of an opened profile as the profile has it."""
+        held = self.draft.links.get(layer_id)
+        if held is not None and self.is_opened(layer_id):
+            back = self._returned(layer_id) if held.takes else []
+            left = Command("untie", lambda d: with_links(d, {}, layer_id))
+            self.execute(grouped("untie", [*back, left]))
+
+    def _returned(self, layer_id: str) -> list[Command]:
+        """The change that gives a layer back what its opened profile holds."""
+        there = self.origin()
+        return [put_back(layer_id, there.documents, {a.path: a for a in there.assets})]
 
     def _rank(self, layer: QgsVectorLayer) -> int:
         order = self.layers()
@@ -345,16 +362,23 @@ class Studio(QObject):  # type: ignore[misc]
 
     def relink(self, source: str, link: LayerLink) -> None:
         """Changes how a ticked layer goes out."""
-        held, layer = self.linked(source), self.project.mapLayer(source)
-        if held and layer is not None and link != held[1]:
-            after = {**self.draft.links, held[0]: link}
-            moved = link.format != held[1].format and BASEMAP in (link.format, held[1].format)
-            leave = [remove_layer(held[0])] if moved else []
-            if not held[1].takes <= link.takes:  # what QGIS had given goes back
-                there = self.origin()
-                assets = {a.path: a for a in there.assets}
-                leave = [put_back(held[0], there.documents, assets), put_link(held[0], link)]
-            changes = [*leave, *self._put(after, [held[0]]), self._around(after)[1]]
+        held = self.linked(source)
+        if held:
+            self._relink({held[0]: link})
+
+    def _relink(self, wanted: Mapping[str, LayerLink]) -> None:
+        """Changes how layers go out, as one gesture."""
+        now = self.draft.links
+        new = {i: li for i, li in wanted.items() if li != now[i]}
+        new = {i: li for i, li in new.items() if self.project.mapLayer(li.source) is not None}
+        after, changes = {**now, **new}, list[Command]()
+        for i, link in new.items():
+            if link.format != now[i].format and BASEMAP in (link.format, now[i].format):
+                changes.append(remove_layer(i))
+            if not now[i].takes <= link.takes:  # what QGIS had given goes back
+                changes += [*self._returned(i), put_link(i, link)]
+        if new:
+            changes += [*self._put(after, new), self._around(after)[1]]
             self.execute(grouped("put-layer", changes))
 
     def rename_style(self, source: str, before: str, after: str) -> None:
@@ -537,10 +561,10 @@ class Studio(QObject):  # type: ignore[misc]
     def foresee(self, path: Path) -> Foreseen:
         """What an export at this path would change there, and whether it moved since it was last
         written or opened from here."""
-        there = documents_at(path)
-        after = write_out(self.again().draft, load_descriptor())
-        known = self.marks.of(path)
-        return Foreseen(compare(there, after), bool(known) and known != mark_of(there))
+        there, seen, read = documents_at(path), self.memory.at(path), self.again()
+        after = write_out(read.draft, load_descriptor())
+        final = bool(read.jobs) and str(path) == self.draft.origin
+        return Foreseen(compare(there, after), moved(seen, there) if seen else (), final)
 
     def export(self, to: Destination, title: str, done: Done) -> ExportTask:
         """Starts the export in the background; `done` is called on the main thread."""
@@ -551,7 +575,7 @@ class Studio(QObject):  # type: ignore[misc]
             self._task = None
             if result is not None:
                 self._keep(held, draft, result)
-                self.marks.put(result.path, result.profile.bundle_file)
+                self.recall(result.path, result.profile.id, result.profile.assets.values())
             done(result, error)
 
         words, sprite = ReadmeText().words(), sprite_of(self.specs)
@@ -582,11 +606,14 @@ class Studio(QObject):  # type: ignore[misc]
         self.execute(Command("new", lambda _: fresh))
 
     def take(self, layer_ids: Iterable[str], takes: frozenset[str]) -> None:
-        """Says what layers of an opened profile take from QGIS."""
-        for i in layer_ids:
-            link = self.draft.links.get(i)
-            if link is not None and self.is_opened(i):
-                self.relink(link.source, replace(link, takes=takes))
+        """Says what layers of an opened profile take from QGIS, as one gesture."""
+        links = {i: self.draft.links[i] for i in layer_ids if i in self.draft.links}
+        self._relink({i: replace(li, takes=takes) for i, li in links.items() if self.is_opened(i)})
+
+    def recall(self, path: Path, profile: str, assets: Iterable[DataAsset]) -> None:
+        """Keeps in memory a profile just written or opened, to tell later what moved."""
+        digests = {a.path: a.digest for a in assets}
+        self.memory.put(see(path, profile, self.project.fileName(), digests))
 
     def remember(self, opened: Opened) -> None:
         """Keeps the profile just read: what a layer took from QGIS can go back to it."""
@@ -600,9 +627,17 @@ class Studio(QObject):  # type: ignore[misc]
 
     def _keep(self, held: Draft, read: Draft, result: Exported) -> None:
         """What the export read and measured, unless a gesture came since. Writes no project."""
+        written = result.profile.assets
         if self.draft is held:
-            assets = result.profile.assets
-            self.session = self.session.rebased(replace(read, assets=assets))
+            self.session = self.session.rebased(replace(read, assets=written))
+        if held.origin != str(result.path):
+            return
+        self._profile = None  # what the opened profile holds is what was just written
+        if any(written.get(p) != a for p, a in held.assets.items() if a.digest):
+            # The data of the steps before is gone: none of them could be exported any more.
+            now = self.draft
+            known = {p: written.get(p, a) for p, a in now.assets.items()}
+            self.session = Session.start(replace(now, assets=known))
 
     def cancel(self) -> None:
         if self._task is not None:

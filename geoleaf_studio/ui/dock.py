@@ -219,7 +219,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
             "open": self.tr("profile {name} opened"),
             "new": self.tr("new profile"),
             "tie": self.tr("layer tied to “{name}”"),
-            "takes": self.tr("what comes from QGIS"),
+            "untie": self.tr("layer left as in the profile"),
             "add-file": self.tr("file added"),
         }
         given = step.command.names

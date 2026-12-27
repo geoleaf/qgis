@@ -19,6 +19,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.dont_write_bytecode = True
 sys.stdout.reconfigure(encoding="utf-8")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+HOME = Path(tempfile.gettempdir()) / "geoleaf_studio_tests"
+os.environ["QGIS_CUSTOM_CONFIG_PATH"] = str(HOME)  # the profile of the user is left alone
 
 from qgis.core import QgsApplication
 from qgis.PyQt.QtCore import QSettings
@@ -46,7 +48,7 @@ if __name__ == "__main__":
     # The settings of the user are neither read nor written.
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
     for scope in (QSettings.Scope.UserScope, QSettings.Scope.SystemScope):
-        QSettings.setPath(QSettings.Format.IniFormat, scope, tempfile.mkdtemp())
+        QSettings.setPath(QSettings.Format.IniFormat, scope, str(HOME))
     app = QgsApplication([], True)
     app.initQgis()
     code = main(sys.argv[1:])

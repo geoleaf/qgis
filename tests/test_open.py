@@ -3,8 +3,10 @@
 
 import io
 import json
+import os
 import struct
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,23 +14,24 @@ import pytest
 from geoleaf_studio.output import source
 from geoleaf_studio.output.archive import pack
 from geoleaf_studio.output.folder import write_documents
+from geoleaf_studio.output.memory import Memory, Seen, moved, see
 from geoleaf_studio.output.source import (
     OpenRefusedError,
     OriginChangedError,
     copy_assets,
     documents_at,
-    mark_of,
     read_profile,
     texts_at,
 )
 from geoleaf_studio.profile.build import ProjectSpec, ThemeSpec, first_draft, put_project
-from geoleaf_studio.profile.changes import compare
-from geoleaf_studio.profile.commands import put_back, put_layer
+from geoleaf_studio.profile.changes import CHANGED, REMOVED, compare
+from geoleaf_studio.profile.commands import put_back, put_layer, remove_layer, set_value
 from geoleaf_studio.profile.compile import compile_profile, write_out
 from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import DataAsset, Draft, content, with_assets
 from geoleaf_studio.profile.json_text import Json, source_text
-from geoleaf_studio.profile.open_draft import Opened, is_of, merged_onto, opened_draft
+from geoleaf_studio.profile.merge import Merged, Sides, merged_onto
+from geoleaf_studio.profile.open_draft import Opened, is_of, opened_draft
 from geoleaf_studio.profile.paths import (
     LAYERS_FILE,
     PROFILE_FILE,
@@ -292,9 +295,10 @@ def test_what_the_studio_changed_becomes_settings_of_the_user(tmp_path: Path) ->
     held = write_out(draft, load_descriptor())
     moved = put_layer(_spec("#ff0000", "Nom changé"), link).apply(draft)
     fresh = write_out(moved, load_descriptor())
-    merged, kept = merged_onto(draft, opened, held, fresh)
-    assert set(kept) == {(STYLE, "/style/fillColor"), (CONFIG, "/popup")}
-    again = put_layer(_spec("#00ff00", "Nom changé"), link).apply(merged)
+    merged = merged_onto(draft, opened, Sides(held, fresh))
+    kept = {(c.path, *c.keys) for c in merged.kept}
+    assert kept == {(STYLE, "/style/fillColor"), (CONFIG, "/popup")}
+    again = put_layer(_spec("#00ff00", "Nom changé"), link).apply(merged.draft)
     assert content(again, STYLE)["style"]["fillColor"] == "#123456"
     assert content(again, CONFIG)["label"] == "Nom changé"
     assert again.links == draft.links
@@ -313,17 +317,206 @@ def test_a_layer_added_elsewhere_comes_with_its_data(tmp_path: Path) -> None:
     (folder / LAYERS_FILE).write_text(json.dumps(listed), "utf-8")
     draft = put_layer(_spec(), _link(DATA, STYLES, SETTINGS)).apply(whole)
     held = write_out(draft, load_descriptor())
-    merged, _ = merged_onto(draft, read_profile(folder), held, held)
+    found = merged_onto(draft, read_profile(folder), Sides(held, held))
+    merged = found.draft
     assert merged.layer_ids() == ["v", "w"] and merged.origin == str(folder)
     assert "layers/w/data/w.geojson" in merged.assets
     assert [e["id"] for e in content(merged, LAYERS_FILE)["layers"]] == ["v", "w"]
 
 
-def test_a_mark_tells_a_profile_that_moved(tmp_path: Path) -> None:
+def _other(draft: Draft, name: str) -> Draft:
+    spec = replace(_spec(), id=name, label=name.title())
+    return put_layer(spec, replace(_link(DATA, STYLES, SETTINGS), source=name)).apply(draft)
+
+
+def _merge(draft: Draft, documents: dict[str, Json], before: dict[str, Json] | None) -> Merged:
+    held = write_out(draft, load_descriptor())
+    return merged_onto(draft, Opened("carte", documents, (), (), "ici"), Sides(held, held, before))
+
+
+def _names(draft: Draft) -> list[str]:
+    return [e["id"] for e in content(draft, LAYERS_FILE)["layers"]]
+
+
+def test_a_layer_gone_elsewhere_goes_and_one_ticked_since_stays() -> None:
+    first = first_draft("Carte", (0.0, 0.0, 5.0, 5.0), [])
+    was = _other(_other(first, "a"), "b")
+    before = write_out(was, load_descriptor())
+    elsewhere = write_out(remove_layer("a").apply(was), load_descriptor())
+    draft = _other(was, "c")
+    merged = _merge(draft, elsewhere, before)
+    assert merged.draft.layer_ids() == ["b", "c"] == _names(merged.draft)
+    assert [(c.path, c.kind) for c in merged.kept] == [(layer_config_path("a"), REMOVED)]
+    assert merged.here == (layer_config_path("c"),)
+    assert not merged.draft.files[LAYERS_FILE].overrides, "la liste suit toujours QGIS"
+    unsure = _merge(draft, elsewhere, None)
+    assert unsure.draft.layer_ids() == ["a", "b", "c"] and len(unsure.here) == 2, "sans souvenir"
+    without = _merge(remove_layer("b").apply(was), before, before)
+    assert without.draft.layer_ids() == ["a"] and not without.kept, "décochée ici, elle le reste"
+
+
+def test_a_list_changed_elsewhere_keeps_the_layers_ticked_since() -> None:
+    was = _other(_other(first_draft("Carte", (0.0, 0.0, 5.0, 5.0), []), "a"), "b")
+    before = write_out(was, load_descriptor())
+    listed = before[LAYERS_FILE]["layers"]
+    elsewhere = {**before, LAYERS_FILE: {**before[LAYERS_FILE], "layers": listed[::-1]}}
+    merged = _merge(_other(was, "c"), elsewhere, before)
+    assert _names(merged.draft) == ["b", "a", "c"]
+
+
+def test_a_style_gone_elsewhere_and_another_by_default() -> None:
+    looks = tuple(StyleSpec(n, n, {"style": {}}) for n in ("jour", "nuit", "soir"))
+    link = LayerLink("src", tuple(StyleLink(s.id, s.id) for s in looks))
+    spec = replace(_spec(), styles=looks)
+    draft = put_layer(spec, link).apply(first_draft("Carte", (0.0, 0.0, 5.0, 5.0), []))
+    before = write_out(draft, load_descriptor())
+    elsewhere = dict(before)
+    del elsewhere[layer_style_path("v", "soir")]
+    styles = before[CONFIG]["styles"]
+    renamed = {**styles["available"][0], "label": "Le jour"}
+    left = {"default": "nuit.json", "available": [renamed, styles["available"][1]]}
+    elsewhere[CONFIG] = {**before[CONFIG], "styles": left}
+    merged = _merge(draft, elsewhere, before)
+    assert [s.id for s in merged.draft.links["v"].styles] == ["nuit", "jour"]
+    assert {(c.path, c.kind) for c in merged.kept} == {
+        (layer_style_path("v", "soir"), REMOVED),
+        (CONFIG, CHANGED),
+    }
+    assert [c.keys for c in merged.left] == [("/styles/jour.json",)], "le nom vient de QGIS"
+    assert content(merged.draft, CONFIG)["styles"] == left
+
+
+def test_what_moved_elsewhere_is_named(tmp_path: Path) -> None:
     folder = _profile(tmp_path)
-    before = mark_of(documents_at(folder))
-    assert before == json.loads((folder / PROFILE_FILE).read_text("utf-8"))["bundleFile"]
-    style = folder / STYLE
-    style.write_text(style.read_text("utf-8").replace("#ff0000", "#123456"), "utf-8")
-    assert mark_of(documents_at(folder)) != before
-    assert documents_at(tmp_path / "rien") == {} and mark_of({}) == ""
+    memory = Memory(tmp_path / "memoire")
+    opened = read_profile(folder)
+    memory.put(see(folder, opened.id, "p.qgz", {a.path: a.digest for a in opened.assets}))
+    seen = memory.at(folder)
+    assert seen is not None and moved(seen, documents_at(folder)) == ()
+    assert memory.of(tmp_path / "copie.zip", opened.id, "p.qgz") == seen
+    assert memory.of(tmp_path / "copie.zip", opened.id, "") is None
+    data = next(a.path for a in opened.assets if a.path.endswith(".geojson"))
+    os.utime(folder / data, (1, 1))
+    assert moved(seen, documents_at(folder)) == (), "une autre date, le même contenu"
+    (folder / data).write_bytes((folder / data).read_bytes().replace(b'"a"', b'"b"'))
+    root = json.loads((folder / PROFILE_FILE).read_text("utf-8"))
+    (folder / PROFILE_FILE).write_text(json.dumps({**root, "label": "Autre"}), "utf-8")
+    assert moved(seen, documents_at(folder)) == (PROFILE_FILE, data)
+    assert documents_at(tmp_path / "rien") == {}
+
+
+def test_memory_keeps_the_last_ones_and_survives_what_it_cannot_read(tmp_path: Path) -> None:
+    memory = Memory(tmp_path / "m")
+    for i in range(25):
+        memory.put(Seen(f"p{i}", "carte", "p", {PROFILE_FILE: {}}))
+    files = list((tmp_path / "m").iterdir())
+    assert len(files) == 20 and memory.at(Path("p24")) is not None
+    for file in files:
+        file.write_text('{"path": 1}', "utf-8")
+    assert memory.at(Path("p24")) is None and memory.of(Path("x"), "carte", "p") is None
+
+
+def _live(color: str = "#ff0000", label: str = "Villes") -> Draft:
+    first = first_draft("Carte", (0.0, 0.0, 5.0, 5.0), [])
+    return put_layer(_spec(color, label), _link(DATA, STYLES, SETTINGS)).apply(first)
+
+
+def _edited(documents: dict[str, Json], path: str, **keys: object) -> dict[str, Json]:
+    return {**documents, path: {**documents[path], **keys}}
+
+
+def test_what_was_set_here_since_the_last_export_stays() -> None:
+    draft = _live()
+    before = write_out(draft, load_descriptor())
+    draft = set_value(CONFIG, "/label", "Mon nom").apply(draft)
+    draft = set_value(CONFIG, "/themeable", False).apply(draft)
+    elsewhere = _edited(before, CONFIG, interactiveShape=False)
+    for known in (before, None):
+        merged = _merge(draft, elsewhere, known)
+        config = content(merged.draft, CONFIG)
+        assert (config["label"], config["themeable"]) == ("Mon nom", False)
+        assert config["interactiveShape"] is False
+        assert ("/interactiveShape",) in [c.keys for c in merged.kept]
+    assert not _merge(draft, elsewhere, before).mine
+    both = _merge(draft, _edited(before, CONFIG, label="Le leur"), before)
+    assert content(both.draft, CONFIG)["label"] == "Mon nom"
+    assert [c.keys for c in both.mine] == [("/label",)] and not both.kept
+
+
+def test_what_qgis_changed_since_is_no_change_made_elsewhere() -> None:
+    before = write_out(_live("#0000ff"), load_descriptor())
+    held, fresh = _live("#ff0000"), write_out(_live("#00ff00"), load_descriptor())
+    sides = Sides(write_out(held, load_descriptor()), fresh, before)
+    merged = merged_onto(held, Opened("carte", before, (), (), "ici"), sides)
+    assert not merged.kept and not merged.draft.files[STYLE].overrides
+
+
+def test_the_source_of_a_layer_stays_that_of_qgis_and_the_rest_comes() -> None:
+    draft = _live()
+    before = write_out(draft, load_descriptor())
+    data = {**before[CONFIG]["data"], "refresh": 60, "file": "autre.geojson"}
+    del data["attribution"]
+    merged = _merge(draft, _edited(before, CONFIG, data=data), before)
+    held = content(merged.draft, CONFIG)["data"]
+    assert held["refresh"] == 60 and held["file"] == "v.geojson" and "attribution" not in held
+    assert "/data" not in merged.draft.files[CONFIG].overrides
+    assert [c.keys for c in merged.left] == [("/data/file",)]
+
+
+def test_an_opened_profile_changed_again_is_taken_as_it_is(tmp_path: Path) -> None:
+    folder, opened, draft = _opened(tmp_path)
+    draft = replace(draft, links={"v": _link()})
+    draft = set_value(CONFIG, "/label", "Mon nom").apply(draft)
+    data = next(a.path for a in opened.assets if a.path.endswith(".geojson"))
+    (folder / data).write_bytes((folder / data).read_bytes() + b" ")
+    config = json.loads((folder / CONFIG).read_text("utf-8"))
+    config["styles"]["available"][0]["label"] = "Renommé"
+    (folder / CONFIG).write_text(json.dumps(config), "utf-8")
+    again = read_profile(folder)
+    held = write_out(draft, load_descriptor())
+    merged = merged_onto(draft, again, Sides(held, held, opened.documents))
+    assert merged.draft.assets == {a.path: a for a in again.assets}
+    after = content(merged.draft, CONFIG)
+    assert after["label"] == "Mon nom" and after["styles"] == config["styles"]
+
+
+# An archive made to do harm
+
+
+@pytest.mark.parametrize("method", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_an_archive_packed_otherwise_is_refused(tmp_path: Path, method: int) -> None:
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w", method) as archive:
+        archive.writestr(PROFILE_FILE, b'{"id": "a"}' + b" " * 100_000)
+    with pytest.raises(OpenRefusedError, match="method"):
+        read_profile(path)
+    assert documents_at(path) == {}
+
+
+def test_a_second_list_of_files_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(PROFILE_FILE, "{}")
+    held = path.read_bytes()
+    at = held.rfind(b"PK\x05\x06")
+    path.write_bytes(held[:at] + b"PK\x06\x07" + bytes(16) + held[at:])
+    with pytest.raises(OpenRefusedError, match="too-many-entries"):
+        read_profile(path)
+
+
+def test_names_apart_by_case_only_and_files_beside_the_folder(tmp_path: Path) -> None:
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("xxxxprofile.json", '{"id": "faux"}')
+        archive.writestr("rue/profile.json", '{"id": "rue"}')
+        archive.writestr("README.md", "à côté")
+        archive.writestr("rue/layers/v/data/x.geojson", GEO)
+        archive.writestr("rue/layers/v/data/X.geojson", "{}")
+    opened = read_profile(path)
+    assert opened.id == "rue"
+    assert {(a.path, a.why) for a in opened.aside} == {
+        ("xxxxprofile.json", "not-in-profile"),
+        ("README.md", "not-in-profile"),
+        ("layers/v/data/X.geojson", "duplicate"),
+    }
+    assert [a.size for a in opened.assets] == [len(GEO)]

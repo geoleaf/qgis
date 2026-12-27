@@ -13,7 +13,8 @@ import re
 _NAME = r"[A-Za-z][\w.:-]*"
 _ATTRIBUTE = rf"""\s+({_NAME})\s*=\s*("[^"<]*"|'[^'<]*')"""
 _TOKEN = re.compile(
-    rf"""<!--(?:(?!--).)*-->|</{_NAME}\s*>|<({_NAME})((?:{_ATTRIBUTE})*)\s*/?>|[^<]+""", re.DOTALL
+    rf"""<!--(?:(?!--).)*-->|</{_NAME}\s*>|<({_NAME})((?:{_ATTRIBUTE})*)\s*/?>|[^<]+""",
+    re.DOTALL | re.ASCII,
 )
 _HEAD = re.compile(r"""\ufeff?\s*(?:<\?xml\s(?:[^?<>]|\?(?!>))*\?>)?""")
 _NAMESPACES = {
@@ -59,7 +60,8 @@ _ELEMENTS = frozenset(
     ]
 )
 _OUTSIDE = re.compile(
-    r"url\(\s*(?!#|'#|&quot;#)|javascript:|@import|expression\(|&#|\\", re.IGNORECASE
+    r"url\(\s*(?!#|'#|&quot;#)|javascript:|@import|expression\(|&#|\\|image-set|image\(|src\(|//",
+    re.IGNORECASE,
 )
 
 

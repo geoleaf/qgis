@@ -14,27 +14,29 @@ from pathlib import Path
 from qgis.core import QgsApplication
 from qgis.PyQt.QtCore import QObject
 
-from ..output.source import OpenRefusedError, mark_of, read_profile
+from ..output.source import OpenRefusedError, read_profile
+from ..profile.changes import ADDED, Change
 from ..profile.commands import Command
 from ..profile.compile import write_out
 from ..profile.descriptor import load_descriptor
-from ..profile.open_draft import Opened, SetAside, is_of, merged_onto, opened_draft
+from ..profile.merge import Merged, Sides, merged_onto
+from ..profile.open_draft import Opened, SetAside, is_of, opened_draft
 from ..reader.layers import LayerMissingError
 from ..reader.task import ExportTask
 from ..reader.ties import suggested
+from .change_words import ChangeText
 from .studio import Studio
 
 
 @dataclass(frozen=True)
 class Welcome:
-    """What an opening did: `kept` lists the changes made elsewhere, for a profile written here."""
+    """What an opening did: `merged` tells the two sides apart, for a profile written here."""
 
     label: str
-    merged: bool
     layers: int
     tied: int
     aside: tuple[SetAside, ...]
-    kept: tuple[tuple[str, str], ...] = ()
+    merged: Merged | None = None
 
 
 Done = Callable[[Welcome | None, Exception | None], None]
@@ -42,25 +44,26 @@ Done = Callable[[Welcome | None, Exception | None], None]
 
 def take(studio: Studio, opened: Opened) -> Welcome:
     """Puts an opened profile in the draft."""
-    before = studio.draft
-    kept: tuple[tuple[str, str], ...] = ()
-    merged = is_of(before, opened)
-    if merged:
+    before, merged = studio.draft, None
+    if is_of(before, opened):
         held = write_out(before, load_descriptor())
         try:
             fresh = write_out(studio.again().draft, load_descriptor())
         except LayerMissingError:
             fresh = held
-        draft, kept = merged_onto(before, opened, held, fresh)
+        seen = studio.memory.of(Path(opened.origin), opened.id, studio.project.fileName())
+        sides = Sides(held, fresh, seen.documents, seen.digests) if seen else Sides(held, fresh)
+        merged = merged_onto(before, opened, sides)
+        draft = merged.draft
     else:
         draft = opened_draft(opened)
         draft = replace(draft, links=suggested(studio.layers(), draft, before.links))
     studio.remember(opened)
     studio.execute(Command("open", lambda _: draft, {"name": opened.id}))
-    studio.marks.put(Path(opened.origin), mark_of(opened.documents))
+    studio.recall(Path(opened.origin), opened.id, opened.assets)
     ids = draft.layer_ids()
     count = sum(i in draft.links for i in ids)
-    return Welcome(studio.label(), merged, len(ids), count, opened.aside, kept)
+    return Welcome(studio.label(), len(ids), count, opened.aside, merged)
 
 
 def open_profile(studio: Studio, path: Path, title: str, done: Done) -> ExportTask:
@@ -98,6 +101,7 @@ class OpeningText(QObject):  # type: ignore[misc]
             "too-large": self.tr("it is larger than GeoLeaf takes"),
             "ratio": self.tr("a file in it unpacks out of measure"),
             "encrypted": self.tr("it is locked by a password"),
+            "method": self.tr("a file in it is packed in a way that is not accepted"),
             "corrupt": self.tr("it is damaged"),
             "meanwhile": self.tr("the profile was changed in the meantime"),
         }
@@ -120,11 +124,31 @@ class OpeningText(QObject):  # type: ignore[misc]
         more = [f"… +{len(aside) - _SHOWN}"] if len(aside) > _SHOWN else []
         return [str(self.tr("Left aside:")), *lines, *more]
 
+    def _sides(self, merged: Merged) -> list[str]:
+        """What was changed elsewhere, what is only here, and what QGIS decides."""
+        words, lines = ChangeText(self), []
+        if merged.kept:
+            lines += [str(self.tr("Changed elsewhere, and kept:")), *words.listed(merged.kept)]
+        else:
+            lines.append(str(self.tr("Nothing was changed in it elsewhere.")))
+        if merged.mine:
+            text = self.tr("Changed on both sides: your settings stay:")
+            lines += [str(text), *words.listed(merged.mine)]
+        if merged.left:
+            text = self.tr("Changed elsewhere, but given by QGIS: the next export replaces it:")
+            lines += [str(text), *words.listed(merged.left)]
+        if merged.here:
+            lines.append(str(self.tr("Only in this project; the next export adds it:")))
+            lines += words.listed([Change(p, ADDED) for p in merged.here])
+        return lines
+
     def welcome(self, done: Welcome) -> str:
         """What was opened, and what the user can do from there."""
         head = str(self.tr("“{name}” opened: {count} layer(s), {tied} tied to this project."))
         lines = [head.format(name=done.label, count=done.layers, tied=done.tied)]
-        if not done.merged:
+        if done.merged is not None:
+            lines += self._sides(done.merged)
+        else:
             lines.append(
                 str(
                     self.tr(
@@ -133,14 +157,6 @@ class OpeningText(QObject):  # type: ignore[misc]
                     )
                 )
             )
-        elif done.kept:
-            text = self.tr("{count} change(s) made elsewhere are kept, as settings of yours:")
-            lines.append(str(text).format(count=len(done.kept)))
-            shown = [f"• {p} — {k.lstrip('/').replace('/', '.')}" for p, k in done.kept[:_SHOWN]]
-            more = [f"… +{len(done.kept) - _SHOWN}"] if len(done.kept) > _SHOWN else []
-            lines += [*shown, *more]
-        else:
-            lines.append(str(self.tr("Nothing was changed in it elsewhere.")))
         return "\n".join([*lines, *self._aside(done.aside)])
 
 

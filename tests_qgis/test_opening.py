@@ -7,15 +7,18 @@ import json
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from qgis.core import QgsCategorizedSymbolRenderer, QgsProject, QgsRendererCategory
 from qgis.PyQt.QtCore import QCoreApplication, Qt
 
+from geoleaf_studio.output.folder import look_at
 from geoleaf_studio.profile.draft import content
 from geoleaf_studio.profile.paths import layer_config_path, layer_style_path
-from geoleaf_studio.profile.spec import DATA, SETTINGS, STYLES
+from geoleaf_studio.profile.session import from_snapshot, to_snapshot
+from geoleaf_studio.profile.spec import DATA, FLATGEOBUF, SETTINGS, STYLES
 from geoleaf_studio.ui.dock import StudioDock
 from geoleaf_studio.ui.opening import OpeningText, Welcome, open_profile
 from geoleaf_studio.ui.studio import Studio
@@ -71,7 +74,7 @@ def test_a_profile_opened_then_written_is_the_same_to_the_byte() -> None:
     with _exported() as (_, _, _, path):
         before = _files(path)
         _, layer, studio, found = _elsewhere(path)
-        assert (found.merged, found.layers, found.tied) == (False, 1, 1)
+        assert (found.merged, found.layers, found.tied) == (None, 1, 1)
         assert studio.linked(layer.id())[1].takes == frozenset()
         assert not studio.foresee(path).changes and not studio.foresee(path).moved
         result, error = export(studio, path.parent)
@@ -132,7 +135,7 @@ def test_what_the_studio_changed_meanwhile_survives_an_update() -> None:
         assert foreseen.moved and {c.path for c in foreseen.changes} >= {CONFIG}
         found, error = _open(studio, path)
         assert found is not None and found.merged, error
-        assert {p for p, _ in found.kept} == {CONFIG, layer_style_path(ID, style)}
+        assert {c.path for c in found.merged.kept} == {CONFIG, layer_style_path(ID, style)}
         assert OpeningText().welcome(found)
         assert not studio.foresee(path).moved
         _, error = export(studio, path.parent)
@@ -191,8 +194,96 @@ def test_the_window_opens_ties_and_updates() -> None:
         assert ties.isVisible() and ties.boxes[DATA].isEnabled()
         ties.boxes[DATA].click()
         assert dock.studio.linked(layer.id())[1].takes == {DATA}
+        assert "profil" in tab.panel.lost.toPlainText()
         saved = Studio(project)
         assert saved.draft == dock.studio.draft, "gardé avec le projet"
         saved.take([ID], frozenset())
         assert saved.linked(layer.id())[1].takes == frozenset()
+        dock.release()
+
+
+def test_an_export_over_the_opened_profile_leaves_a_state_that_goes_out() -> None:
+    with _exported() as (_, _, _, path):
+        _, layer, studio, _ = _elsewhere(path)
+        layer.setSubsetString("")
+        studio.take([ID], frozenset({DATA}))
+        assert studio.foresee(path).final
+        assert export(studio, path.parent)[1] is None
+        assert not studio.session.past, "les données d'avant n'existent plus"
+        studio.take([ID], frozenset())
+        assert export(studio, path.parent)[1] is None
+        assert len(json.loads(_files(path)[DATA_FILE])["features"]) == 3
+        assert not studio.foresee(path).final
+
+
+def test_a_file_left_aside_is_kept_on_the_disk() -> None:
+    with _exported() as (_, _, _, path):
+        icon = path / "icons" / "sprite.svg"
+        icon.parent.mkdir(exist_ok=True)
+        content_of = b'<svg xmlns="http://www.w3.org/2000/svg"><style>a{}</style></svg>'
+        icon.write_bytes(content_of)
+        taxonomy = path / "config" / "core" / "taxonomy.json"
+        taxonomy.write_text(json.dumps({"icons": {"spriteUrl": "icons/sprite.svg"}}), "utf-8")
+        _, _, studio, found = _elsewhere(path)
+        assert "icons/sprite.svg" in {a.path for a in found.aside}
+        held = look_at(path)
+        assert held is not None and "icons/sprite.svg" in held.foreign
+        export(studio, path.parent)
+        assert icon.read_bytes() == content_of
+
+
+def test_a_draft_kept_before_profiles_could_be_opened_is_read() -> None:
+    project = QgsProject()
+    studio = studio_of(project, [cities(project)], "Carte")
+    raw = json.loads(to_snapshot(studio.draft))
+    del raw["origin"]
+    for file in raw["files"]:
+        del file["opened"]
+    for link in raw["links"].values():
+        del link["takes"]
+    assert from_snapshot(json.dumps(raw)) == studio.draft
+
+
+def test_a_style_named_as_the_plugin_would_not_is_left_to_the_profile() -> None:
+    with _exported() as (_, _, _, path):
+        folder = path / f"layers/{ID}/styles"
+        config = json.loads((path / CONFIG).read_text("utf-8"))
+        first = config["styles"]["available"][0]
+        (folder / first["file"]).rename(folder / "Jour.json")
+        first.update(id="Jour", file="Jour.json")
+        config["styles"]["default"] = "Jour.json"
+        (path / CONFIG).write_text(json.dumps(config), "utf-8")
+        project, layer, studio, _ = _elsewhere(path)
+        assert "Jour" not in {s.id for s in studio.linked(layer.id())[1].styles}
+        studio.take([ID], frozenset({STYLES}))
+        assert Studio(project).draft == studio.draft
+        files = {f"layers/{ID}/styles/Jour.json"}
+        assert files <= studio.draft.files.keys()
+
+
+def test_another_layer_takes_nothing_of_the_one_before() -> None:
+    with _exported() as (_, _, _, path):
+        before = _files(path)
+        project, layer, studio, _ = _elsewhere(path)
+        link = studio.linked(layer.id())[1]
+        studio.relink(layer.id(), replace(link, takes=frozenset({DATA, STYLES}), format=FLATGEOBUF))
+        other = cities(project)
+        studio.tie(ID, other.id())
+        assert studio.linked(other.id())[1].takes == frozenset()
+        assert content(studio.draft, CONFIG) == json.loads(before[CONFIG])
+        studio.untie(ID)
+        assert list(studio.untied()) == [ID]
+        assert export(studio, path.parent)[1] is None and _files(path) == before
+
+
+def test_no_export_starts_while_a_profile_opens() -> None:
+    with _exported() as (_, _, _, path):
+        dock = StudioDock(QgsProject())
+        dock.open_profile(path)
+        assert dock.studio.is_busy()
+        dock.export_tab.folder.setFilePath(str(path.parent))
+        dock.export_tab.export()
+        assert dock.export_tab.button.isEnabled()
+        wait(lambda: not dock.studio.is_busy())
+        assert dock.studio.draft.layer_ids() == [ID]
         dock.release()
