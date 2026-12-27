@@ -36,7 +36,7 @@ from ..profile.commands import (
     remove_layer,
     rename,
 )
-from ..profile.compile import write_out
+from ..profile.compile import Compiled, write_out
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import DataAsset, Draft, content, with_links
 from ..profile.findings import Issue, warning
@@ -47,6 +47,7 @@ from ..profile.open_draft import Opened
 from ..profile.paths import (
     BASEMAPS_FILE,
     PROFILE_FILE,
+    README_FILE,
     identifier,
     is_identifier,
     layer_config_path,
@@ -89,7 +90,7 @@ from ..reader.project import project_of, read_from, sections_of
 from ..reader.services import basemap_entry, image_config, role_of_image
 from ..reader.task import Destination, Exported, ExportTask, Shipping, Work, export, ship
 from ..reader.ties import fits, tied
-from .readme_words import ReadmeText
+from .readme_words import ReadmeText, own_readme
 
 SCOPE, KEY = "GeoLeafStudio", "/draft"
 _WORLD = (-180.0, -60.0, 180.0, 75.0)
@@ -597,7 +598,10 @@ class Studio(QObject):  # type: ignore[misc]
         there, seen, read = documents_at(path), self.memory.at(path), self.again()
         after = write_out(read.draft, load_descriptor())
         final = bool(read.jobs) and str(path) == self.draft.origin
-        return Foreseen(compare(there, after), moved(seen, there) if seen else (), final)
+        changes, away = compare(there, after), moved(seen, there) if seen else ()
+        if not changes and not read.jobs and str(path) == self.draft.origin:  # its README stays
+            away = tuple(name for name in away if name != README_FILE)
+        return Foreseen(changes, away, final)
 
     def export(self, to: Destination | Shipping, title: str, done: Done) -> ExportTask:
         """Starts the export in the background, to this computer or to a server; `done` is called
@@ -612,9 +616,10 @@ class Studio(QObject):  # type: ignore[misc]
                 self._out.add(draft.id)
             if result is not None:
                 self._keep(held, draft, result)
-                self._unnamed.add(Path(seen.path) if seen else result.path)
+                if not self.project.fileName():
+                    self._unnamed.add(Path(seen.path) if seen else result.path)
                 if seen is None:
-                    self.recall(result.path, result.profile.id, result.profile.assets.values())
+                    self.recall(result.path, result.profile)
                 else:
                     self.memory.put(replace(seen, project=self.project.fileName()))
             done(result, error)
@@ -653,14 +658,13 @@ class Studio(QObject):  # type: ignore[misc]
         links = {i: self.draft.links[i] for i in layer_ids if i in self.draft.links}
         self._relink({i: replace(li, takes=takes) for i, li in links.items() if self.is_opened(i)})
 
-    def recall(
-        self, path: Path, profile: str, assets: Iterable[DataAsset], own: str | None = None
-    ) -> bool:
+    def recall(self, path: Path, profile: Compiled, opened: bool = False) -> bool:
         """Keeps in memory a profile just written or opened, to tell later what moved. True when
-        the README of an opened one is not its `own`, given by its digest."""
-        digests, before = {a.path: a.digest for a in assets}, self.memory.at(path)
-        now = see(path, profile, self.project.fileName(), digests)
-        now, edited = (now, False) if own is None else reopened(now, before, own)
+        the README of an opened one holds something else than what is written."""
+        digests = {a.path: a.digest for a in profile.assets.values()}
+        now = see(path, profile.id, self.project.fileName(), digests)
+        before = self.memory.at(path) if opened else None
+        now, edited = reopened(now, before, own_readme(profile))
         self.memory.put(now)
         return edited
 

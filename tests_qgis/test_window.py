@@ -196,6 +196,22 @@ def test_a_profile_out_before_its_project_is_saved_keeps_its_folder() -> None:
         project.clear()
 
 
+def test_saving_under_another_name_leaves_the_profiles_to_their_project() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        assert project.write(str(Path(folder) / "a.qgz"))
+        first = project.fileName()
+        studio = StudioDock(project).studio
+        studio.tick([layer.id()], True)
+        kept = studio.draft.id
+        assert export(studio, Path(folder))[1] is None and project.write(
+            str(Path(folder) / "b.qgz")
+        )
+        assert studio.memory.of(Path(), kept, first) is not None
+        project.clear()
+
+
 def test_every_list_has_a_name_and_the_undo_tip_shows_a_name_as_it_is() -> None:
     project = QgsProject()
     layer = cities(project)

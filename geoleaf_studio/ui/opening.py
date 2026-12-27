@@ -7,7 +7,6 @@ user. Any other takes the place of the draft, and QGIS gives it nothing until it
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -23,13 +22,11 @@ from ..profile.descriptor import load_descriptor
 from ..profile.merge import Merged, Sides, merged_onto
 from ..profile.open_draft import Opened, SetAside, is_of, opened_draft
 from ..profile.paths import PROFILE_FILE
-from ..profile.readme import readme
 from ..profile.validate import Validation
 from ..reader.layers import LayerMissingError
 from ..reader.task import ExportTask
 from ..reader.ties import suggested
 from .change_words import ChangeText
-from .readme_words import ReadmeText
 from .studio import Studio
 
 
@@ -49,14 +46,11 @@ class Welcome:
 Done = Callable[[Welcome | None, Exception | None], None]
 
 
-def _own_readme(opened: Opened) -> str:
-    """The digest of the README the plugin writes for a profile as it was read."""
-    if PROFILE_FILE not in opened.documents:
-        return ""
-    bundle, _ = bundle_of(opened.id, opened.documents)
-    profile = Compiled(opened.id, opened.documents, bundle, "", {}, Validation(()))
-    text = readme(profile, ReadmeText().words())
-    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+def _as_read(opened: Opened) -> Compiled:
+    """An opened profile, as if it had just been written."""
+    held, assets = PROFILE_FILE in opened.documents, {a.path: a for a in opened.assets}
+    bundle = bundle_of(opened.id, opened.documents)[0] if held else ""
+    return Compiled(opened.id, opened.documents, bundle, "", assets, Validation(()))
 
 
 def take(studio: Studio, opened: Opened) -> Welcome:
@@ -77,7 +71,7 @@ def take(studio: Studio, opened: Opened) -> Welcome:
         draft = replace(draft, links=suggested(studio.layers(), draft, before.links))
     studio.remember(opened)
     studio.execute(Command("open", lambda _: draft, {"name": opened.id}))
-    readme = studio.recall(Path(opened.origin), opened.id, opened.assets, _own_readme(opened))
+    readme = studio.recall(Path(opened.origin), _as_read(opened), opened=True)
     ids = draft.layer_ids()
     count = sum(i in draft.links for i in ids)
     return Welcome(studio.label(), len(ids), count, opened.aside, merged, readme)

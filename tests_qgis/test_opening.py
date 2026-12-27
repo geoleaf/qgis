@@ -303,7 +303,22 @@ def test_a_note_in_the_readme_is_told_at_the_opening_and_at_the_export() -> None
         copy = path.parent / "ailleurs" / path.name
         shutil.copytree(path, copy)
         _, _, there, other = _elsewhere(copy)
+        there.set_label("Autre nom")
         assert other.readme and there.foresee(copy).moved == ("README.md",), "jamais vu ici"
         plain = words.welcome(replace(other, readme=False)).splitlines()
         assert plain == [x for x in words.welcome(other).splitlines() if "README.md" not in x]
         assert len(plain) == 2, "ce que fera l'export est dit dans tous les cas"
+
+
+def test_a_readme_that_stays_is_not_said_replaced_and_is_not_forgotten() -> None:
+    with _exported() as (_, _, _, path):
+        readme = path / "README.md"
+        readme.write_text(readme.read_text("utf-8") + "\nmes notes\n", "utf-8")
+        _, _, there, _ = _elsewhere(path)
+        assert there.foresee(path).moved == (), "rien ne change : le README reste"
+        result, error = export(there, path.parent)
+        assert error is None and result.path == path and "mes notes" in readme.read_text("utf-8")
+        there.set_label("Autre nom")
+        assert there.foresee(path).moved == ("README.md",), "la note se dit avant de partir"
+        assert export(there, path.parent)[1] is None
+        assert "mes notes" not in readme.read_text("utf-8") and there.foresee(path).moved == ()
