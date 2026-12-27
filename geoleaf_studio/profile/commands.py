@@ -20,6 +20,7 @@ from .draft import (
     untouched,
     with_assets,
     with_files,
+    with_links,
     with_value,
     without_key,
 )
@@ -27,6 +28,7 @@ from .json_text import Json, as_list, as_object
 from .paths import (
     LAYERS_DIR,
     LAYERS_FILE,
+    PROFILE_FILE,
     STYLES_DIR,
     THEMES_FILE,
     is_identifier,
@@ -36,7 +38,7 @@ from .paths import (
     module_path,
 )
 from .pointer import key_path
-from .spec import LayerSpec
+from .spec import LayerLink, LayerSpec
 
 _FROM_QGIS = frozenset(
     {"id", "label", "zIndex", "geometry", "data", "plugin", "styles"}  # a layer
@@ -67,6 +69,18 @@ def set_value(path: str, pointer: str, value: Any) -> Command:
     """Sets one key of a file; a whole collection for a key edited element by element."""
     key_path(pointer)
     return Command("set", _edit(path, lambda f: with_value(f, pointer, value)), {"key": pointer})
+
+
+def rename(label: str, profile_id: str) -> Command:
+    """Names the profile, and the folder it goes out in."""
+    _guarded(profile_id)
+
+    def apply(draft: Draft) -> Draft:
+        file = draft.files[PROFILE_FILE]
+        after = with_value(with_value(file, "/label", label), "/id", profile_id)
+        return draft if after is file else replace(with_files(draft, [after]), id=profile_id)
+
+    return Command("rename", apply, {"name": label})
 
 
 def switch_off(path: str, pointer: str) -> Command:
@@ -157,7 +171,7 @@ def _merged(draft: Draft, fresh: DraftFile) -> DraftFile:
     return held if alike(held, after) else after
 
 
-def put_layer(spec: LayerSpec) -> Command:
+def put_layer(spec: LayerSpec, link: LayerLink | None = None) -> Command:
     """Adds a layer, or takes it again from QGIS: the user's settings on it are kept."""
     _guarded(spec.id)
     for style in spec.styles:
@@ -171,6 +185,8 @@ def put_layer(spec: LayerSpec) -> Command:
         gone = [p for p in draft.files if p.startswith(folder) and p not in kept]
         same = not gone and all(draft.files.get(f.path) is f for f in files)
         out = draft if same else with_files(draft, files, gone)
+        if link and draft.links.get(spec.id) != link:
+            out = with_links(out, {spec.id: link})
         if known:
             return _restyled(out, spec)
         entry = {"id": spec.id, "configFile": layer_config_path(spec.id)}
@@ -205,6 +221,7 @@ def remove_layer(layer: str) -> Command:
         gone = [p for p in draft.files if p.startswith(prefix)]
         data = [p for p in draft.assets if p.startswith(prefix)]
         out = with_assets(with_files(draft, [], gone), [], data) if gone or data else draft
+        out = with_links(out, {}, layer) if layer in out.links else out
         registry = entries(out, LAYERS_FILE, "layers")
         kept = [e for e in registry if e.get("id") != layer]
         if len(kept) != len(registry):
@@ -226,6 +243,21 @@ def _themes_without(draft: Draft, layer: str) -> list[Json]:
         else theme
         for theme in entries(draft, THEMES_FILE, "themes")
     ]
+
+
+def show_in_theme(theme: str, layers: list[str]) -> Command:
+    """Makes a theme list these layers in this order; what it said of each is kept."""
+
+    def shown(held: Json) -> Json:
+        known = {e.get("id"): e for e in map(as_object, as_list(held.get("layers")))}
+        return {**held, "layers": [known.get(i, {"id": i, "visible": True}) for i in layers]}
+
+    def apply(draft: Draft) -> Draft:
+        before = entries(draft, THEMES_FILE, "themes")
+        after = [shown(t) if t.get("id") == theme else t for t in before]
+        return _with_list(draft, THEMES_FILE, "themes", after) if after != before else draft
+
+    return Command("themes", apply)
 
 
 def put_themes(themes: list[Json], default: str) -> Command:

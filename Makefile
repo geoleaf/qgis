@@ -13,7 +13,9 @@ check:
 test:
 	$(RUN) pytest -q
 test-qgis: qm
-	bash tools/qgis.sh tests_qgis/run.py
+	$(MAKE) --no-print-directory -j2 test-qgis-export test-qgis-window
+test-qgis-%:
+	bash tools/qgis.sh tests_qgis/run.py test_$*
 install: qm
 	bash tools/install.sh
 package: qm

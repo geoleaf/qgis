@@ -1,35 +1,30 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Reads vector layers of a project: every named style, and the data as WGS 84 GeoJSON.
+"""Reads what the vector layers of a project are, and every named style they carry.
 
-The project is never touched: styles are switched on a clone of the layer.
+The project is never touched, nor its sources opened again: a style is read on an empty layer
+that has the same attributes, so a style of a remote service costs no request.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import replace
-from pathlib import Path
+from collections.abc import Iterable, Sequence
 
 from qgis.core import (
     Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
+    QgsCsException,
+    QgsMapLayer,
     QgsProject,
     QgsRectangle,
-    QgsVectorFileWriter,
     QgsVectorLayer,
+    QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QCoreApplication
+from qgis.PyQt.QtXml import QDomDocument
 
-from ..output.folder import settle, staging, write_documents
-from ..profile.build import first_draft
-from ..profile.compile import compile_profile
-from ..profile.descriptor import load_descriptor
-from ..profile.draft import DataAsset, Draft
-from ..profile.inspect_data import summarize
-from ..profile.json_text import parse_object
+from ..profile.build import Bounds
 from ..profile.paths import identifier, layer_data_dir
-from ..profile.spec import LayerSpec, StyleSpec
+from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, StyleLink, StyleSpec
 from .style import read_style
 
 WGS84 = "EPSG:4326"
@@ -40,103 +35,113 @@ _GEOMETRY = {
 }
 
 
-class ExportError(RuntimeError):
-    """The export cannot go on; the message is for the user, in their language."""
+class LayerMissingError(Exception):
+    """A layer the profile takes from QGIS is not in the project, or cannot be read."""
+
+    def __init__(self, layer: str) -> None:
+        super().__init__(layer)
+        self.layer = layer
 
 
-def read_styles(layer: QgsVectorLayer) -> tuple[StyleSpec, ...]:
-    """Every named style, the current one first. Its name is read, never assumed: QGIS
-    translates the one it creates."""
-    current = layer.styleManager().currentStyle()
-    names = sorted(layer.styleManager().styles(), key=lambda name: name != current)
-    clone = layer.clone()
-    out: list[StyleSpec] = []
+def is_exportable(layer: QgsMapLayer | None) -> bool:
+    """Whether a layer has features to draw on a map."""
+    return (
+        isinstance(layer, QgsVectorLayer)
+        and layer.isValid()
+        and layer.geometryType() in _GEOMETRY
+        and layer.crs().isValid()
+    )
+
+
+def style_names(layer: QgsVectorLayer) -> list[str]:
+    """The named styles, the current one first. Names are read: QGIS translates its default."""
+    manager = layer.styleManager()
+    current = manager.currentStyle()
+    return sorted(manager.styles(), key=lambda name: name != current)
+
+
+def _style_document(layer: QgsVectorLayer, name: str) -> QDomDocument:
+    manager = layer.styleManager()
+    document = QDomDocument()
+    if name == manager.currentStyle():
+        layer.exportNamedStyle(document)
+    else:
+        document.setContent(manager.style(name).xmlData())
+    return document
+
+
+def stand_in(layer: QgsVectorLayer, name: str) -> QgsVectorLayer:
+    """An empty layer with the attributes and one named style of a layer."""
+    kind = QgsWkbTypes.displayString(layer.wkbType())
+    kind = {"Unknown": "", "": ""}.get(kind, kind) or _GEOMETRY[layer.geometryType()]
+    copy = QgsVectorLayer(kind.replace("polyline", "linestring"), layer.name(), "memory")
+    copy.setCrs(layer.crs())
+    copy.dataProvider().addAttributes(layer.fields().toList())
+    copy.updateFields()
+    copy.importNamedStyle(_style_document(layer, name))
+    return copy
+
+
+def style_links(names: Iterable[str], held: Sequence[StyleLink] = ()) -> tuple[StyleLink, ...]:
+    """The styles by name, in order, each keeping the identifier it already has."""
+    known = {s.name: s.id for s in held}
+    out: list[StyleLink] = []
     for name in names:
-        clone.styleManager().setCurrentStyle(name)
-        content, lost = read_style(clone)
-        out.append(StyleSpec(identifier(name, (s.id for s in out)), name, content, lost))
+        taken = [*known.values(), *(s.id for s in out)]
+        out.append(StyleLink(name, known.get(name) or identifier(name, taken)))
     return tuple(out)
 
 
-def _to_wgs84(layer: QgsVectorLayer, project: QgsProject) -> QgsCoordinateTransform:
-    if not layer.crs().isValid():
-        raise ExportError(
-            QCoreApplication.translate(
-                "Reader", "The layer “{layer}” has no coordinate reference system."
-            ).format(layer=layer.name())
-        )
+def read_styles(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> tuple[StyleSpec, ...]:
+    """The chosen styles; one that QGIS no longer has is left out."""
+    names = layer.styleManager().styles()
+    return tuple(
+        StyleSpec(link.id, link.name, *read_style(stand_in(layer, link.name)))
+        for link in links
+        if link.name in names
+    )
+
+
+def data_file(layer_id: str, link: LayerLink) -> str:
+    """The path of the data of a layer in the profile."""
+    suffix = "fgb" if link.format == FLATGEOBUF else "geojson"
+    return f"{layer_data_dir(layer_id)}/{layer_id}.{suffix}"
+
+
+def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, rank: int) -> LayerSpec:
+    """The layer as the profile will hold it, its data left out."""
+    path = data_file(layer_id, link)
+    if link.format == FLATGEOBUF:
+        config = {"plugin": "flatgeobuf", "data": {"url": path}}
+    else:
+        config = {"data": {"directory": "data", "file": path.rsplit("/", 1)[-1]}}
+    styles = read_styles(layer, link.styles) or read_styles(
+        layer, [StyleLink(layer.styleManager().currentStyle(), link.styles[0].id)]
+    )
+    geometry = _GEOMETRY[layer.geometryType()]
+    return LayerSpec(layer_id, layer.name(), geometry, styles, config, rank)
+
+
+def to_wgs84(layer: QgsMapLayer, project: QgsProject) -> QgsCoordinateTransform:
     return QgsCoordinateTransform(layer.crs(), QgsCoordinateReferenceSystem(WGS84), project)
 
 
-def write_data(layer: QgsVectorLayer, project: QgsProject, target: Path) -> None:
-    """Writes the features the layer shows, its filter applied."""
-    options = QgsVectorFileWriter.SaveVectorOptions()
-    options.driverName = "GeoJSON"
-    options.fileEncoding = "UTF-8"
-    options.layerOptions = ["RFC7946=YES", "COORDINATE_PRECISION=6"]
-    options.ct = _to_wgs84(layer, project)
-    result = QgsVectorFileWriter.writeAsVectorFormatV3(
-        layer, str(target), project.transformContext(), options
-    )
-    if result[0] != QgsVectorFileWriter.WriterError.NoError:
-        raise ExportError(
-            QCoreApplication.translate(
-                "Reader", "The data of “{layer}” could not be written: {reason}"
-            ).format(layer=layer.name(), reason=result[1])
-        )
-
-
-def _data(layer: QgsVectorLayer, project: QgsProject, layer_id: str, root: Path) -> DataAsset:
-    path = f"{layer_data_dir(layer_id)}/{layer_id}.geojson"
-    target = root / path
-    target.parent.mkdir(parents=True)
-    write_data(layer, project, target)
-    content = target.read_bytes()
-    return DataAsset(path, len(content), summary=summarize(parse_object(content)))
-
-
-def read_profile(
-    name: str, layers: Sequence[QgsVectorLayer], project: QgsProject, data_root: Path
-) -> tuple[Draft, list[LayerSpec]]:
-    """The draft of a profile of these layers, top first; their data goes under `data_root`."""
-    if not layers:
-        raise ExportError(QCoreApplication.translate("Reader", "No layer is ticked."))
-    specs: list[LayerSpec] = []
-    assets: list[DataAsset] = []
-    boxes: list[QgsRectangle] = []
-    for rank, layer in enumerate(layers):
-        if layer.geometryType() not in _GEOMETRY:
-            raise ExportError(
-                QCoreApplication.translate("Reader", "The layer “{layer}” has no geometry.").format(
-                    layer=layer.name()
-                )
-            )
-        layer_id = identifier(layer.name(), (s.id for s in specs))
-        assets.append(_data(layer, project, layer_id, data_root))
-        config = {"data": {"directory": "data", "file": f"{layer_id}.geojson"}}
-        geometry = _GEOMETRY[layer.geometryType()]
-        styles, order = read_styles(layer), len(layers) - rank
-        specs.append(LayerSpec(layer_id, layer.name(), geometry, styles, config, order))
-        if layer.featureCount():
-            boxes.append(_to_wgs84(layer, project).transformBoundingBox(layer.extent()))
-    if not boxes:
-        raise ExportError(
-            QCoreApplication.translate("Reader", "The ticked layers have no feature.")
-        )
-    extent = QgsRectangle(boxes[0])
-    for box in boxes[1:]:
-        extent.combineExtentWith(box)
-    bounds = (extent.xMinimum(), extent.yMinimum(), extent.xMaximum(), extent.yMaximum())
-    draft = first_draft(name, bounds, specs)
-    return replace(draft, assets={a.path: a for a in assets}), specs
-
-
-def export_profile(
-    name: str, layers: Sequence[QgsVectorLayer], project: QgsProject, parent: Path
-) -> tuple[Path, list[LayerSpec]]:
-    """Writes the profile of these layers in a new folder of `parent`."""
-    with staging(parent) as folder:
-        draft, specs = read_profile(name, layers, project, folder)
-        write_documents(folder, compile_profile(draft, load_descriptor()))
-        settle(folder, parent / draft.id)
-    return parent / draft.id, specs
+def extent_of(layers: Iterable[QgsMapLayer], project: QgsProject) -> Bounds | None:
+    """The extent of these layers in degrees, `None` when none has any."""
+    whole = QgsRectangle()
+    for layer in layers:
+        extent = layer.extent()
+        if extent.isNull() or not extent.isFinite():
+            continue
+        try:
+            box = to_wgs84(layer, project).transformBoundingBox(extent)
+        except QgsCsException:
+            continue
+        if whole.isNull():
+            whole = QgsRectangle(box)
+        else:
+            whole.combineExtentWith(box)
+    if whole.isNull():
+        return None
+    west, east = max(whole.xMinimum(), -180.0), min(whole.xMaximum(), 180.0)
+    return west, max(whole.yMinimum(), -85.0), east, min(whole.yMaximum(), 85.0)

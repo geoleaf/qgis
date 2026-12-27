@@ -26,6 +26,7 @@ from .paths import (
 )
 from .pointer import MISSING, format_pointer, get_at, key_path, remove_at, set_at
 from .schema import same
+from .spec import LayerLink
 
 DefaultLookup = Callable[[str], Any]
 """The default GeoLeaf applies at a pointer, `MISSING` when it applies none."""
@@ -70,11 +71,12 @@ class DataAsset:
 
 @dataclass(frozen=True)
 class Draft:
-    """The profile: its identifier, its JSON files and its byte files, by path."""
+    """The profile: its JSON files and its byte files by path, its ties to QGIS by layer."""
 
     id: str
     files: Mapping[str, DraftFile]
     assets: Mapping[str, DataAsset] = field(default_factory=dict)
+    links: Mapping[str, LayerLink] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not is_identifier(self.id):
@@ -215,6 +217,12 @@ def with_assets(draft: Draft, changed: Iterable[DataAsset], gone: Iterable[str] 
     assets = {p: a for p, a in draft.assets.items() if p not in dropped}
     assets.update({a.path: a for a in changed})
     return replace(draft, assets=assets)
+
+
+def with_links(draft: Draft, changed: Mapping[str, LayerLink], gone: str = "") -> Draft:
+    """The draft with ties to QGIS replaced, or one dropped."""
+    kept = {i: link for i, link in draft.links.items() if i != gone}
+    return replace(draft, links={**kept, **changed})
 
 
 def content(draft: Draft, path: str) -> Json:

@@ -23,6 +23,7 @@ from .paths import (
     layer_data_dir,
     module_path,
 )
+from .pointer import get_at
 from .source import flatgeobuf_path, is_address, plugins_required, source_families
 from .url_policy import carries_key, has_user_info, mask_url
 
@@ -200,7 +201,8 @@ def _check_styles(layer: str, config: Json, files: Files, known: set[str] | None
     return out
 
 
-def _check_style_fields(path: str, style: Json, known: set[str]) -> list[Issue]:
+def style_fields(style: Json) -> Iterator[tuple[str, Keys]]:
+    """The attributes a style reads, and where it names them."""
     named: list[tuple[Any, Keys]] = [
         (as_object(style.get("label")).get("field"), ("label", "field")),
         (as_object(style.get("classes")).get("field"), ("classes", "field")),
@@ -208,10 +210,14 @@ def _check_style_fields(path: str, style: Json, known: set[str]) -> list[Issue]:
     for i, rule in enumerate(as_list(style.get("styleRules"))):
         when = as_object(as_object(rule).get("when"))
         named.append((when.get("field"), ("styleRules", i, "when", "field")))
+    yield from ((_bare(field), keys) for field, keys in named if isinstance(field, str))
+
+
+def _check_style_fields(path: str, style: Json, known: set[str]) -> list[Issue]:
     return [
-        error("field", path, keys, field)
-        for field, keys in named
-        if isinstance(field, str) and _bare(field) not in known
+        error("field", path, keys, get_at(style, [str(k) for k in keys]))
+        for field, keys in style_fields(style)
+        if field not in known
     ]
 
 

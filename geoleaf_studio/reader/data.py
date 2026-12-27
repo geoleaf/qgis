@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Writes the features a layer shows, in degrees, as GeoJSON or FlatGeobuf.
+
+A job is prepared on the main thread, where the project may be read, and written from another: it
+holds its own copy of what it needs, never the layer. Its filter comes with the feature source.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from qgis.core import (
+    Qgis,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    QgsCoordinateTransformContext,
+    QgsCsException,
+    QgsFeature,
+    QgsFeatureRequest,
+    QgsField,
+    QgsFields,
+    QgsGeometry,
+    QgsJsonExporter,
+    QgsProject,
+    QgsRectangle,
+    QgsVectorFileWriter,
+    QgsVectorLayer,
+    QgsVectorLayerFeatureSource,
+    QgsWkbTypes,
+)
+from qgis.PyQt.QtCore import QMetaType
+
+from ..profile.draft import DataAsset
+from ..profile.json_text import Json
+from ..profile.spec import FLATGEOBUF, LayerLink
+from .layers import WGS84, data_file, to_wgs84
+
+SAMPLE = 200
+_REPORT_EVERY = 500
+_REMOTE = frozenset({"WFS", "OAPIF", "arcgisfeatureserver"})
+_BINARY = QMetaType.Type.QByteArray
+
+
+class DataWriteError(Exception):
+    """The data of a layer could not be written; `reason` comes from QGIS."""
+
+    def __init__(self, layer: str, reason: str) -> None:
+        super().__init__(f"{layer}: {reason}")
+        self.layer = layer
+        self.reason = reason
+
+
+class CancelledError(Exception):
+    """The user cancelled the export."""
+
+
+@dataclass
+class DataJob:
+    """What it takes to write the data of one layer, away from the project."""
+
+    layer_id: str
+    label: str
+    link: LayerLink
+    source: QgsVectorLayerFeatureSource
+    fields: QgsFields
+    kept: list[int]
+    transform: QgsCoordinateTransform
+    context: QgsCoordinateTransformContext
+    wkb: Qgis.WkbType
+    count: int
+
+
+@dataclass
+class _Tally:
+    """What the written file holds, counted on the way."""
+
+    count: int = 0
+    dropped: int = 0
+    box: QgsRectangle = field(default_factory=QgsRectangle)
+    types: dict[str, int] = field(default_factory=dict)
+
+    def add(self, geometry: QgsGeometry) -> None:
+        self.count += 1
+        kind = "null"
+        if not geometry.isNull():
+            kind = QgsWkbTypes.displayString(geometry.wkbType())
+            box = geometry.boundingBox()
+            if self.box.isNull():
+                self.box = QgsRectangle(box)
+            else:
+                self.box.combineExtentWith(box)
+        self.types[kind] = self.types.get(kind, 0) + 1
+
+    def summary(self, names: list[str]) -> Json:
+        box = self.box
+        corners = [box.xMinimum(), box.yMinimum(), box.xMaximum(), box.yMaximum()]
+        return {
+            "count": self.count,
+            "bbox": None if box.isNull() else corners,
+            "geometryTypes": self.types,
+            "fields": [{"name": n, "values": []} for n in names],
+            "fieldsOmitted": 0,
+        }
+
+
+def kept_fields(layer: QgsVectorLayer, link: LayerLink) -> list[int]:
+    """The indices of the attributes that go out; bytes have no place in a profile."""
+    return [
+        i
+        for i, f in enumerate(layer.fields())
+        if f.type() != _BINARY and (link.fields is None or f.name() in link.fields)
+    ]
+
+
+def prepare(layer: QgsVectorLayer, layer_id: str, link: LayerLink, project: QgsProject) -> DataJob:
+    """Takes from the project what writing needs. To call on the main thread."""
+    return DataJob(
+        layer_id,
+        layer.name(),
+        link,
+        QgsVectorLayerFeatureSource(layer),
+        QgsFields(layer.fields()),
+        kept_fields(layer, link),
+        to_wgs84(layer, project),
+        project.transformContext(),
+        layer.wkbType(),
+        max(layer.featureCount(), 0),
+    )
+
+
+def _flat(geometry: QgsGeometry, multi: bool) -> QgsGeometry:
+    """Straight segments in two dimensions, in the one kind FlatGeobuf wants or the plainest."""
+    out = QgsGeometry(geometry.constGet().segmentize()) if geometry.constGet() else geometry
+    inner = out.get()
+    if inner is not None:
+        inner.dropZValue()
+        inner.dropMValue()
+    if multi:
+        out.convertToMultiType()
+    elif out.isMultipart() and out.constGet().numGeometries() == 1:
+        out.convertToSingleType()
+    return out
+
+
+def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFeature]:
+    multi = job.link.format == FLATGEOBUF
+    request = QgsFeatureRequest().setSubsetOfAttributes(job.kept)
+    for feature in job.source.getFeatures(request):
+        geometry = feature.geometry()
+        if not geometry.isNull():
+            geometry = _flat(geometry, multi)
+            try:
+                geometry.transform(job.transform)
+            except QgsCsException:
+                tally.dropped += 1
+                continue
+        out = QgsFeature(fields)
+        out.setAttributes([feature.attribute(i) for i in job.kept])
+        out.setGeometry(geometry)
+        tally.add(geometry)
+        yield out
+
+
+def _options(job: DataJob) -> QgsVectorFileWriter.SaveVectorOptions:
+    options = QgsVectorFileWriter.SaveVectorOptions()
+    options.fileEncoding = "UTF-8"
+    options.layerName = job.layer_id
+    if job.link.format == FLATGEOBUF:
+        options.driverName = "FlatGeobuf"
+        options.layerOptions = ["SPATIAL_INDEX=YES"]
+    else:
+        options.driverName = "GeoJSON"
+        options.layerOptions = ["RFC7946=YES", f"COORDINATE_PRECISION={job.link.precision}"]
+    return options
+
+
+def write(job: DataJob, root: Path, report: Callable[[int], bool]) -> DataAsset:
+    """Writes the file under `root`. `report` gets the features done and says whether to go on."""
+    path = data_file(job.layer_id, job.link)
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fields = QgsFields()
+    for i in job.kept:
+        fields.append(QgsField(job.fields.at(i)))
+    if job.link.format == FLATGEOBUF:  # one kind for the whole file
+        wkb = QgsWkbTypes.multiType(QgsWkbTypes.flatType(QgsWkbTypes.linearType(job.wkb)))
+    else:
+        wkb = Qgis.WkbType.Unknown  # each feature keeps its own
+    crs = QgsCoordinateReferenceSystem(WGS84)
+    writer = QgsVectorFileWriter.create(str(target), fields, wkb, crs, job.context, _options(job))
+    tally = _Tally()
+    try:
+        for done, feature in enumerate(_features(job, fields, tally)):
+            if done % _REPORT_EVERY == 0 and not report(done):
+                raise CancelledError
+            if writer.hasError() or not writer.addFeature(feature):
+                break
+        writer.flushBuffer()
+        reason = writer.errorMessage() if writer.hasError() else ""
+    finally:
+        del writer  # closes the file, which Windows wants before the folder can go
+    if reason:
+        raise DataWriteError(job.label, reason)
+    summary = {**tally.summary([f.name() for f in fields]), "dropped": tally.dropped}
+    return DataAsset(path, target.stat().st_size, summary=summary)
+
+
+def estimate(layer: QgsVectorLayer, link: LayerLink, project: QgsProject) -> int | None:
+    """The likely size of the GeoJSON, from a sample; `None` where it would cost a request."""
+    count = layer.featureCount()
+    if layer.providerType() in _REMOTE or count < 0:
+        return None
+    exporter = QgsJsonExporter(None, link.precision)
+    exporter.setSourceCrs(QgsCoordinateReferenceSystem(WGS84))
+    transform, kept = to_wgs84(layer, project), kept_fields(layer, link)
+    names = [layer.fields().at(i).name() for i in kept]
+    sizes = []
+    for feature in layer.getFeatures(QgsFeatureRequest().setLimit(SAMPLE)):
+        geometry = _flat(feature.geometry(), False)
+        try:
+            geometry.transform(transform)
+        except QgsCsException:
+            continue
+        values = {n: str(feature.attribute(i)) for n, i in zip(names, kept, strict=True)}
+        shape = geometry.asJson(link.precision)
+        sizes.append(len(shape) + len(json.dumps(values, ensure_ascii=False).encode()) + 60)
+    return round(sum(sizes) / len(sizes) * count) if sizes else 0

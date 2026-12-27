@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 from .commands import grouped, put_layer, put_themes
 from .draft import Draft, empty_draft, with_files
-from .json_text import Json
+from .json_text import Json, as_object
 from .paths import PROFILE_FILE, identifier
 from .spec import LayerSpec
 
@@ -21,6 +22,13 @@ def bounds_json(bounds: Bounds) -> Json:
     """An extent as `profile.json` writes it: south-west corner, north-east corner."""
     west, south, east, north = bounds
     return {"bounds": [[south, west], [north, east]]}
+
+
+def framed(draft: Draft, bounds: Bounds) -> Draft:
+    """The draft whose starting view, as QGIS gives it, is this extent."""
+    file = draft.files[PROFILE_FILE]
+    view = {**as_object(file.base.get("map")), **bounds_json(bounds)}
+    return with_files(draft, [replace(file, base={**file.base, "map": view})])
 
 
 def main_theme(label: str, layers: Iterable[LayerSpec]) -> Json:

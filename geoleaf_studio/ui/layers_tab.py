@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The Layers tab: the tree of QGIS, a box per layer and per named style."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+from qgis.core import QgsLayerTree, QgsLayerTreeGroup
+from qgis.PyQt.QtCore import QLocale, Qt, QTimer
+from qgis.PyQt.QtWidgets import QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+
+from ..profile.spec import GEOJSON
+from ..reader.layers import is_exportable, style_names
+from .layer_panel import LayerPanel
+from .studio import Studio
+
+GROUP, LAYER, STYLE, MISSING = "group", "layer", "style", "missing"
+KIND = Qt.ItemDataRole.UserRole
+SOURCE = KIND + 1
+_STATES = Qt.CheckState
+
+
+def _state(on: int, whole: int) -> Qt.CheckState:
+    if on == 0:
+        return _STATES.Unchecked
+    return _STATES.Checked if on == whole else _STATES.PartiallyChecked
+
+
+def rows(item: QTreeWidgetItem) -> Iterator[QTreeWidgetItem]:
+    """The rows under one, at any depth."""
+    for i in range(item.childCount()):
+        yield item.child(i)
+        yield from rows(item.child(i))
+
+
+class LayersTab(QWidget):  # type: ignore[misc]
+    """The rows follow the project, the boxes follow the draft."""
+
+    def __init__(self, studio: Studio) -> None:
+        super().__init__()
+        self._studio = studio
+        self._watched: dict[str, Any] = {}
+        self.tree = QTreeWidget()
+        self.tree.setObjectName("LayersTree")
+        self.tree.setHeaderLabels([self.tr("Layer"), self.tr("Data")])
+        self.default = QPushButton(self.tr("Make this the default style"))
+        self.default.setObjectName("DefaultStyleButton")
+        self.panel = LayerPanel(studio)
+        column = QVBoxLayout(self)
+        for widget in (self.tree, self.default, self.panel):
+            column.addWidget(widget)
+        # A project changes in bursts, and never in the middle of a click on a box.
+        self._later = QTimer(self)
+        self._later.setSingleShot(True)
+        self._later.setInterval(0)
+        self._later.timeout.connect(self.rebuild)
+        self.tree.itemChanged.connect(self._ticked)
+        self.tree.currentItemChanged.connect(self._selected)
+        self.default.clicked.connect(self._make_default)
+        for signal in self._signals():
+            signal.connect(self._schedule)
+        self.rebuild()
+
+    def _signals(self) -> list[Any]:
+        project = self._studio.project
+        root = project.layerTreeRoot()
+        return [
+            project.layersAdded,
+            project.layersRemoved,
+            root.layerOrderChanged,
+            root.nameChanged,
+            root.addedChildren,
+            root.removedChildren,
+        ]
+
+    def release(self) -> None:
+        """Stops listening to the project."""
+        self._later.stop()
+        for signal in self._signals():
+            signal.disconnect(self._schedule)
+        self._watch({})
+
+    def _schedule(self, *_: Any) -> None:
+        self._later.start()
+
+    def _watch(self, layers: dict[str, Any]) -> None:
+        """Listens to the styles of these layers only; one gone took its signals with it."""
+        for source in self._watched.keys() - layers.keys():
+            if self._studio.project.mapLayer(source) is not None:
+                for signal in self._style_signals(self._watched[source]):
+                    signal.disconnect(self._schedule)
+        for source in layers.keys() - self._watched.keys():
+            for signal in self._style_signals(layers[source]):
+                signal.connect(self._schedule)
+        self._watched = layers
+
+    @staticmethod
+    def _style_signals(layer: Any) -> list[Any]:
+        manager = layer.styleManager()
+        return [manager.styleAdded, manager.styleRemoved, manager.styleRenamed]
+
+    # Rows
+
+    def rebuild(self) -> None:
+        """Lists the project again, selection and open rows kept."""
+        chosen = self._key(self.tree.currentItem())
+        shut = {self._key(r) for r in rows(self.tree.invisibleRootItem()) if not r.isExpanded()}
+        known = {self._key(r) for r in rows(self.tree.invisibleRootItem())}
+        self._studio.forget_weights()
+        self.tree.blockSignals(True)
+        self.tree.clear()
+        self._fill(self.tree.invisibleRootItem(), self._studio.project.layerTreeRoot())
+        for layer_id in self._studio.missing():
+            text = self.tr("{layer} (no longer in the project)").format(layer=layer_id)
+            self._row(self.tree.invisibleRootItem(), text, MISSING, layer_id)
+        for row in rows(self.tree.invisibleRootItem()):
+            key = self._key(row)
+            row.setExpanded(key not in shut if key in known else row.data(0, KIND) == GROUP)
+        self.tree.blockSignals(False)
+        self._watch({la.id(): la for la in self._studio.layers()})
+        again = (r for r in rows(self.tree.invisibleRootItem()) if self._key(r) == chosen)
+        self.tree.setCurrentItem(next(again, None))
+        self.sync()
+
+    @staticmethod
+    def _key(row: QTreeWidgetItem | None) -> tuple[Any, ...]:
+        return () if row is None else (row.data(0, KIND), row.data(0, SOURCE), row.text(0))
+
+    def _row(self, parent: Any, text: str, kind: str, source: str) -> QTreeWidgetItem:
+        row = QTreeWidgetItem(parent, [text])
+        row.setData(0, KIND, kind)
+        row.setData(0, SOURCE, source)
+        row.setCheckState(0, _STATES.Unchecked)
+        return row
+
+    def _fill(self, parent: Any, group: QgsLayerTreeGroup) -> None:
+        for node in group.children():
+            if QgsLayerTree.isGroup(node):
+                row = self._row(parent, node.name(), GROUP, "")
+                self._fill(row, node)
+                if not row.childCount():
+                    parent.removeChild(row)
+            elif is_exportable(node.layer()):
+                layer = node.layer()
+                row = self._row(parent, layer.name(), LAYER, layer.id())
+                for name in style_names(layer):
+                    self._row(row, name, STYLE, layer.id())
+
+    # Boxes
+
+    def sync(self, *_: Any) -> None:
+        """Sets every box from the draft; no row moves, as a click may be under way."""
+        self.tree.blockSignals(True)
+        root = self.tree.invisibleRootItem()
+        for i in range(root.childCount()):
+            self._sync(root.child(i))
+        self.tree.blockSignals(False)
+        self._selected()
+
+    def _sync(self, row: QTreeWidgetItem) -> tuple[int, int]:
+        """Sets a row and those under it; how many layers are ticked under it, out of how many."""
+        kind, source = row.data(0, KIND), row.data(0, SOURCE)
+        if kind == GROUP:
+            counts = [self._sync(row.child(i)) for i in range(row.childCount())]
+            on, whole = sum(c[0] for c in counts), sum(c[1] for c in counts)
+            row.setCheckState(0, _state(on, whole))
+            return on, whole
+        if kind == MISSING:
+            row.setCheckState(0, _STATES.Checked)
+            return 1, 1
+        held = self._studio.linked(source)
+        names = [s.name for s in held[1].styles] if held else []
+        for i in range(row.childCount()):
+            child = row.child(i)
+            child.setCheckState(0, _state(child.text(0) in names, 1))
+            child.setText(1, self.tr("default") if names[:1] == [child.text(0)] else "")
+        row.setCheckState(0, _state(len(names), max(row.childCount(), len(names))))
+        row.setText(1, self._size(source) if held else "")
+        return int(held is not None), 1
+
+    def _size(self, source: str) -> str:
+        held, size = self._studio.linked(source), self._studio.weight(source)
+        if held is None or size is None or held[1].format != GEOJSON:
+            return ""
+        return f"≈ {QLocale().formattedDataSize(size)}"
+
+    def _ticked(self, row: QTreeWidgetItem, column: int) -> None:
+        if column:
+            return
+        kind, source = row.data(0, KIND), row.data(0, SOURCE)
+        on = row.checkState(0) == _STATES.Checked
+        if kind == STYLE:
+            self._style(row, source, on)
+        elif kind == GROUP:
+            layers = [r.data(0, SOURCE) for r in rows(row) if r.data(0, KIND) == LAYER]
+            self._studio.tick(layers, on)
+        elif kind == MISSING:
+            self._studio.forget(source)
+            self._schedule()
+        else:
+            self._studio.tick([source], on)
+        self.sync()
+
+    def _style(self, row: QTreeWidgetItem, source: str, on: bool) -> None:
+        held = self._studio.linked(source)
+        names = [s.name for s in held[1].styles] if held else []
+        kept = [n for n in names if n != row.text(0)]
+        self._studio.set_styles(source, [*kept, row.text(0)] if on else kept)
+
+    # Selection
+
+    def _selected(self, *_: Any) -> None:
+        row = self.tree.currentItem()
+        kind = row.data(0, KIND) if row is not None else ""
+        self.panel.show_layer(row.data(0, SOURCE) if kind in (LAYER, STYLE) else "")
+        ticked = kind == STYLE and row.checkState(0) == _STATES.Checked
+        self.default.setEnabled(ticked and not row.text(1))
+
+    def _make_default(self, *_: Any) -> None:
+        row = self.tree.currentItem()
+        held = self._studio.linked(row.data(0, SOURCE)) if row is not None else None
+        if held:
+            others = [s.name for s in held[1].styles if s.name != row.text(0)]
+            self._studio.set_styles(row.data(0, SOURCE), [row.text(0), *others])

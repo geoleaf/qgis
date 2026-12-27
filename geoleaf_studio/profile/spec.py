@@ -7,6 +7,9 @@ from dataclasses import dataclass
 
 from .json_text import Json
 
+GEOJSON = "geojson"
+FLATGEOBUF = "flatgeobuf"
+
 
 @dataclass(frozen=True)
 class Loss:
@@ -24,6 +27,29 @@ class StyleSpec:
     label: str
     content: Json
     lost: tuple[Loss, ...] = ()
+
+
+@dataclass(frozen=True)
+class StyleLink:
+    """A named style of QGIS, and the identifier it keeps in the profile."""
+
+    name: str
+    id: str
+
+
+@dataclass(frozen=True)
+class LayerLink:
+    """What ties a layer of the profile to a layer of QGIS, and how its data is written.
+
+    `source` is the identifier QGIS gives the layer, never its address. The first style is the
+    default one; `fields` is `None` when every attribute goes out.
+    """
+
+    source: str
+    styles: tuple[StyleLink, ...]
+    fields: tuple[str, ...] | None = None
+    precision: int = 6
+    format: str = GEOJSON
 
 
 @dataclass(frozen=True)

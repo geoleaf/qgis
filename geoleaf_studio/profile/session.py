@@ -12,10 +12,12 @@ from typing import Any
 from .commands import Command
 from .draft import DataAsset, Draft, DraftError, DraftFile, alike
 from .json_text import Json, JsonError, parse_object, stringify
-from .paths import PROFILE_FILE, Kind, file_kind, is_safe_path
+from .paths import PROFILE_FILE, Kind, file_kind, is_identifier, is_safe_path
 from .pointer import PointerError, key_path
+from .spec import FLATGEOBUF, GEOJSON, LayerLink, StyleLink
 
 HISTORY = 100
+MAX_PRECISION = 15
 SNAPSHOT_VERSION = 1
 Entry = DraftFile | DataAsset
 _OWN_DEPTH = 10  # what a snapshot nests a document in
@@ -70,6 +72,10 @@ class Session:
         past = (*self.past, Step(self.draft, step.command))
         return replace(self, draft=step.draft, past=past, future=self.future[1:])
 
+    def rebased(self, draft: Draft) -> Session:
+        """The same history on a draft whose QGIS side was read again: no gesture of the user."""
+        return replace(self, draft=draft)
+
     def modified(self) -> set[str]:
         """The paths added, removed or changed since the draft was opened."""
         before: dict[str, Entry] = {**self.origin.files, **self.origin.assets}
@@ -96,6 +102,7 @@ def to_snapshot(draft: Draft) -> str:
                 {"path": a.path, "size": a.size, "digest": a.digest, "summary": a.summary}
                 for a in draft.assets.values()
             ],
+            "links": {i: _link_json(link) for i, link in draft.links.items()},
         }
     )
 
@@ -105,6 +112,35 @@ def _held[T](raw: Any, kind: type[T]) -> T:
     if not isinstance(raw, kind) or (isinstance(raw, bool) and kind is not bool):
         raise SnapshotError(f"{kind.__name__} expected")
     return raw
+
+
+def _link_json(link: LayerLink) -> Json:
+    return {
+        "source": link.source,
+        "styles": [[s.name, s.id] for s in link.styles],
+        "fields": None if link.fields is None else list(link.fields),
+        "precision": link.precision,
+        "format": link.format,
+    }
+
+
+def _style(raw: Any) -> StyleLink:
+    name, style = _held(raw, list)
+    if not is_identifier(style):
+        raise SnapshotError("style")
+    return StyleLink(_held(name, str), style)
+
+
+def _link(layer: str, raw: Json) -> LayerLink:
+    styles = tuple(map(_style, _held(raw.get("styles"), list)))
+    fields, precision = raw.get("fields"), _held(raw.get("precision"), int)
+    distinct = len({s.id for s in styles}) == len(styles) > 0
+    if not is_identifier(layer) or not distinct or raw.get("format") not in (GEOJSON, FLATGEOBUF):
+        raise SnapshotError(layer[:200])
+    if not 0 <= precision <= MAX_PRECISION:
+        raise SnapshotError("precision")
+    names = None if fields is None else tuple(_held(f, str) for f in _held(fields, list))
+    return LayerLink(_held(raw.get("source"), str), styles, names, precision, raw["format"])
 
 
 def _file(raw: Json) -> DraftFile:
@@ -149,7 +185,8 @@ def from_snapshot(text: str) -> Draft:
         paths = [f.path for f in files] + [a.path for a in assets]
         if len(set(paths)) != len(paths) or PROFILE_FILE not in paths:
             raise SnapshotError("a file twice, or no profile")
+        links = {i: _link(i, _held(v, dict)) for i, v in _held(raw.get("links"), dict).items()}
         by_path = {f.path: f for f in files}
-        return Draft(_held(raw.get("id"), str), by_path, {a.path: a for a in assets})
+        return Draft(_held(raw.get("id"), str), by_path, {a.path: a for a in assets}, links)
     except (JsonError, PointerError, DraftError, TypeError, ValueError) as error:
         raise SnapshotError(str(error)) from error
