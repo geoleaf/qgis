@@ -1,6 +1,6 @@
 [project]
 name = "geoleaf-qgis"
-version = "0.9.4"
+version = "0.9.5"
 description = "GeoLeaf Studio for QGIS: a GeoLeaf profile from a QGIS project"
 requires-python = ">=3.12"
 license = "GPL-2.0-or-later"

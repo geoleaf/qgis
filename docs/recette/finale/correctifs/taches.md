@@ -42,3 +42,7 @@ Un écart = une tâche = un test qui échoue avant et passe après. Ordre : P1, 
 
 - [x] **C16 (P3)** « Enregistrer sous » après un export rattachait les profils au nouveau projet : seul un projet encore sans nom les adopte.
 - [x] **C17 (P3)** Un README gardé était dit remplacé, puis sa note partait sans avis à l'export suivant : l'annonce est juste, et la note reste signalée.
+
+## Cinquième tour : constat de la vérification finale (0.9.4), repris dans la 0.9.5
+
+- [x] **C18 (P3)** Le même message faux restait pour un profil réexporté ailleurs qu'à son origine : les deux README sont comparés.
