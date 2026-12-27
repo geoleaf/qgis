@@ -20,7 +20,14 @@ from qgis.core import (
     QgsVectorLayer,
 )
 
-from ..profile.build import MAIN_THEME, Bounds, ProjectSpec, Section, ThemeSpec
+from ..profile.build import (
+    MAIN_THEME,
+    RESERVED_SECTIONS,
+    Bounds,
+    ProjectSpec,
+    Section,
+    ThemeSpec,
+)
 from ..profile.json_text import Json
 from ..profile.paths import identifier
 from ..profile.spec import BASEMAP, IMAGE, LayerLink, Loss
@@ -56,7 +63,7 @@ def sections_of(project: QgsProject, links: Links, unnamed: str) -> dict[str, Se
         groups = _groups(_node(project, links[layer]))
         title = " / ".join(g.name() for g in groups)
         if title not in made:
-            taken = [s.id for s in made.values()]
+            taken = [*RESERVED_SECTIONS, *(s.id for s in made.values())]
             opened = all(g.isExpanded() for g in groups)
             named = Section(identifier(title, taken), title, opened) if title else None
             made[title] = named or Section(DEFAULT_SECTION, unnamed)

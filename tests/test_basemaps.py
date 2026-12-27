@@ -5,13 +5,13 @@ import json
 
 import pytest
 
-from geoleaf_studio.profile.build import ProjectSpec, put_project
+from geoleaf_studio.profile.build import ProjectSpec, Section, put_project
 from geoleaf_studio.profile.commands import put_layer, put_link, remove_layer, set_value
 from geoleaf_studio.profile.compile import validate_draft
 from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import Draft, content, empty_draft
 from geoleaf_studio.profile.json_text import Json
-from geoleaf_studio.profile.paths import BASEMAPS_FILE, layer_config_path
+from geoleaf_studio.profile.paths import BASEMAPS_FILE, UI_FILE, layer_config_path
 from geoleaf_studio.profile.session import SnapshotError, from_snapshot, to_snapshot
 from geoleaf_studio.profile.spec import BASEMAP, GEOJSON, IMAGE, LayerLink, LayerSpec, StyleLink
 
@@ -67,3 +67,37 @@ def test_a_link_that_does_not_hold_together_is_refused(form: str, styles: list[l
     raw["links"]["i"] |= {"format": form, "styles": styles}
     with pytest.raises(SnapshotError):
         from_snapshot(json.dumps(raw))
+
+
+def _listed(draft: Draft) -> list[str]:
+    manager = content(draft, UI_FILE).get("layerManagerConfig", {})
+    return [s["id"] for s in manager.get("sections", [])]
+
+
+def test_the_basemap_is_chosen_in_the_layer_list_and_not_over_the_map() -> None:
+    """GeoLeaf adds the choice to a list of sections only when the list names it."""
+    spec = ProjectSpec(language="fr", sections=(Section("g", "Groupe"),), basemaps=(_entry("a"),))
+    draft = put_project(spec).apply(empty_draft("c"))
+    ui = content(draft, UI_FILE)
+    assert ui["ui"] == {"language": "fr", "showBaseLayerControls": False}
+    assert ui["layerManagerConfig"]["sections"][1:] == [
+        {"id": "basemap", "label": "Fond de carte", "order": 2, "collapsedByDefault": True}
+    ]
+    assert validate_draft(draft, load_descriptor()).issues == ()
+    assert put_project(spec).apply(draft) == draft, "relire QGIS ne la double pas"
+    alone = put_project(ProjectSpec(basemaps=(_entry("a"),))).apply(empty_draft("c"))
+    assert _listed(alone) == ["basemap"]
+    none = put_project(ProjectSpec(sections=(Section("g", "Groupe"),))).apply(empty_draft("c"))
+    assert _listed(none) == ["g"], "rien à choisir"
+
+
+def test_a_list_the_user_edited_gains_the_basemap_once() -> None:
+    held = put_project(ProjectSpec(sections=(Section("g", "Groupe"),))).apply(empty_draft("c"))
+    mine = [{"id": "g", "label": "À moi"}]
+    held = set_value(UI_FILE, "/layerManagerConfig/sections", mine).apply(held)
+    spec = ProjectSpec(sections=(Section("g", "Groupe"),), basemaps=(_entry("a"),))
+    after = put_project(spec).apply(held)
+    assert _listed(after) == ["g", "basemap"]
+    assert content(after, UI_FILE)["layerManagerConfig"]["sections"][0]["label"] == "À moi"
+    without = set_value(UI_FILE, "/layerManagerConfig/sections", mine).apply(after)
+    assert _listed(put_project(spec).apply(without)) == ["g"], "un retrait de l'utilisateur tient"

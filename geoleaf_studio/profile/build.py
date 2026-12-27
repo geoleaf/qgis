@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from .commands import Command, entries, grouped, is_theirs, put_layer, set_list
-from .draft import Draft, DraftFile, alike, content, empty_draft, with_files
+from .draft import Draft, DraftFile, alike, content, empty_draft, with_files, with_value
 from .json_text import Json, as_list, as_object
 from .paths import (
     BASEMAPS_FILE,
@@ -29,6 +29,17 @@ Bounds = tuple[float, float, float, float]
 """West, south, east, north, in degrees."""
 
 MAIN_THEME = "projet"
+BASEMAP_SECTION = "basemap"
+RESERVED_SECTIONS = (BASEMAP_SECTION, "poi", "route")
+"""The sections GeoLeaf keeps for itself: it does not list the layers put in them."""
+_BASEMAP_LABELS = {  # the words of GeoLeaf, `ui.layer_manager.basemap_section`
+    "de": "Hintergrundkarte",
+    "en": "Basemap",
+    "es": "Mapa base",
+    "fr": "Fond de carte",
+    "it": "Mappa di base",
+    "pt": "Mapa base",
+}
 
 
 @dataclass(frozen=True)
@@ -150,19 +161,49 @@ def put_project(spec: ProjectSpec) -> Command:
             given["description"] = spec.description or None
         if spec.bounds:
             given["map"] = {**as_object(root.get("map")), **bounds_json(spec.bounds)}
-        out = _given(draft, PROFILE_FILE, given)
-        ui = as_object(out.files[UI_FILE].base if UI_FILE in out.files else {})
-        look: Json = {}
-        if spec.language:
-            look["ui"] = {**as_object(ui.get("ui")), "language": spec.language}
-        if spec.sections:
-            manager = as_object(ui.get("layerManagerConfig"))
-            look["layerManagerConfig"] = {**manager, "sections": _sections(spec.sections)}
-        out = _with_own_sections(_given(out, UI_FILE, look), spec.sections)
-        out = _with_basemaps(out, spec.basemaps)
-        return _with_themes(out, spec.themes)
+        out = _with_basemaps(_given(draft, PROFILE_FILE, given), spec.basemaps)
+        return _with_themes(_with_own_sections(_with_look(out, spec), spec.sections), spec.themes)
 
     return Command("project", apply)
+
+
+def _with_look(draft: Draft, spec: ProjectSpec) -> Draft:
+    """The language, the groups of the layer list and, under them, the choice of the basemap, which
+    GeoLeaf would otherwise put over the map."""
+    held = draft.files.get(UI_FILE) or DraftFile(UI_FILE, {})
+    if held.opened:
+        return draft
+    ui, manager = (as_object(held.base.get(key)) for key in ("ui", "layerManagerConfig"))
+    language = spec.language or str(ui.get("language", ""))
+    before = as_list(manager.get("sections"))
+    groups = [s for s in before if s.get("id") != BASEMAP_SECTION]
+    groups = _sections(spec.sections) or groups
+    choice = _basemap_choice(draft, language, len(groups) + 1)
+    look: Json = {
+        "ui": {**ui, "showBaseLayerControls": False, **({"language": language} if language else {})}
+    }
+    if before or groups or choice:
+        look["layerManagerConfig"] = {**manager, "sections": [*groups, *choice]}
+    after = _given(draft, UI_FILE, look)
+    known = any(s.get("id") == BASEMAP_SECTION for s in before)  # then taken away by the user
+    return after if known else _gained(after, choice)
+
+
+def _basemap_choice(draft: Draft, language: str, rank: int) -> list[Json]:
+    """The section where the basemap is chosen, folded as in the profiles of GeoLeaf."""
+    if not content(draft, BASEMAPS_FILE).get("basemaps"):
+        return []
+    label = _BASEMAP_LABELS.get(language, _BASEMAP_LABELS["en"])
+    return [{"id": BASEMAP_SECTION, "label": label, "order": rank, "collapsedByDefault": True}]
+
+
+def _gained(draft: Draft, choice: list[Json]) -> Draft:
+    """The list the user has edited with the choice of the basemap."""
+    shown = as_list(as_object(content(draft, UI_FILE).get("layerManagerConfig")).get("sections"))
+    if not choice or any(as_object(s).get("id") == BASEMAP_SECTION for s in shown):
+        return draft
+    file = with_value(draft.files[UI_FILE], "/layerManagerConfig/sections", [*shown, *choice])
+    return with_files(draft, [file])
 
 
 def _with_own_sections(draft: Draft, sections: tuple[Section, ...]) -> Draft:
