@@ -196,7 +196,7 @@
    "type": "observation",
    "priorite": "P3",
    "titre": "GeoLeaf : au téléphone, la barre des thèmes est une pastille vide",
-   "detail": "C'est l'interface de GeoLeaf, pas le profil. Le recouvrement du choix du fond, d'abord attribué à GeoLeaf, venait du plugin : voir A16.",
+   "detail": "C'est l'interface de GeoLeaf, pas le profil. Le recouvrement du choix du fond, d'abord attribué à GeoLeaf, venait du plugin : voir A16. Décision de Mattieu (27/12/2026) : la pastille est vide quand le thème n'a ni emoji ni symbole ; au backlog, B-655.",
    "preuve": "Capture 035",
    "suite": "à décider"
   },
@@ -205,7 +205,7 @@
    "type": "observation",
    "priorite": "P3",
    "titre": "Mémoire à l'ouverture d'une archive construite pour nuire",
-   "detail": "Sous les plafonds permis, une archive de 173 Mo peut prendre 4 Go. Ces plafonds sont ceux du studio de GeoLeaf-JS.",
+   "detail": "Sous les plafonds permis, une archive de 173 Mo peut prendre 4 Go. Ces plafonds sont ceux du studio de GeoLeaf-JS. Décision de Mattieu (27/12/2026) : au backlog, B-656.",
    "preuve": "Reproduit",
    "suite": "à décider"
   },
@@ -739,5 +739,6 @@
    ]
   }
  ],
- "page": "https://claude.ai/artifact/CgNVL2fvWSSXFGzpzVWRBa"
+ "page": "https://claude.ai/artifact/CgNVL2fvWSSXFGzpzVWRBa",
+ "reserves_acceptees": "2026-12-27"
 }
