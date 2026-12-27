@@ -107,11 +107,11 @@ class ExportTab(QWidget):  # type: ignore[misc]
         try:
             to = self._destination(Path(self.folder.filePath()))
             if to is None:
-                self.report.setText(self._explain(CancelledError()))
+                self.report.setText(self.explain(CancelledError()))
                 return
             task = self._studio.export(to, title, self._done)
         except (NothingTickedError, LayerMissingError, TargetError, OpenRefusedError) as error:
-            self.report.setText(self._explain(error))
+            self.report.setText(self.explain(error))
             return
         self.report.setText(self.tr("Export under way…"))
         self._running(True)
@@ -160,7 +160,7 @@ class ExportTab(QWidget):  # type: ignore[misc]
         if isinstance(error, ProfileInvalidError):
             self.checked.emit(error.validation, True)
         if result is None:
-            self.report.setText(self._explain(error or CancelledError()))
+            self.report.setText(self.explain(error or CancelledError()))
             return
         found = result.profile.validation
         self.checked.emit(found, False)
@@ -187,7 +187,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
                 lines.append(text.format(file=asset.path))
         self.report.setText("\n".join([*lines, *self._losses(self._studio.specs, result)]))
 
-    def _explain(self, error: Exception) -> str:
+    def explain(self, error: Exception) -> str:
+        """Why nothing was written, in words."""
         if isinstance(error, ProfileInvalidError):
             text = self.tr("Nothing was written: {count} error(s), listed in the Validation tab.")
             return str(text).format(count=len(error.validation.errors))

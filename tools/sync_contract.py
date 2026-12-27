@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Copies the contract of GeoLeaf-JS into the plugin: schemas, descriptor, reference styles.
+"""Copies the contract of GeoLeaf-JS into the plugin: schemas, descriptor, page, reference styles.
 
 Reads a COMMIT, never the working tree: a contract taken from unfinished work could not be
 rebuilt. The files are copied byte for byte and never edited here; `contract.json` says which
@@ -22,6 +22,9 @@ SCHEMAS = "profiles/schemas"
 DESCRIPTOR = "packages/libs/profile-kit/src/generated/descriptor.json"
 QML = "packages/plugins/studio/fixtures/qml-oracle"
 APP_ONLY = "geoleaf-config.schema.json"
+PAGE = "apps/geoleaf-app"
+PAGE_FILES = ("index.html", "init.js", "boot-guard.js", "src/assets/icons/fav.png")
+"""The page that starts GeoLeaf: no npm package holds it, and the preview serves it."""
 
 Files = dict[Path, bytes]
 
@@ -49,7 +52,9 @@ def contract(source: Path, commit: str) -> Files:
     origin = json.dumps({"core": core["version"], "commit": commit}, indent=4) + "\n"
     schemas = tree(source, f"{commit}:{SCHEMAS}", (".schema.json",))
     pairs = tree(source, f"{commit}:{QML}", (".qml", ".json"))
+    page = {Path(n).name: git(source, "show", f"{commit}:{PAGE}/{n}") for n in PAGE_FILES}
     return {
+        **{CONTRACT / "app" / name: content for name, content in page.items()},
         **{CONTRACT / "schemas" / name: content for name, content in schemas.items()},
         **{ORACLE / name: content for name, content in pairs.items()},
         CONTRACT / "descriptor.json": git(source, "show", f"{commit}:{DESCRIPTOR}"),
@@ -59,7 +64,7 @@ def contract(source: Path, commit: str) -> Files:
 
 
 def write(files: Files) -> None:
-    for folder in (CONTRACT / "schemas", ORACLE):
+    for folder in (CONTRACT / "app", CONTRACT / "schemas", ORACLE):
         shutil.rmtree(folder, ignore_errors=True)
     for path, content in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)

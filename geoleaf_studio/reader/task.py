@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import shutil
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -45,15 +47,24 @@ _PAUSE = 0.02
 
 
 @dataclass(frozen=True)
+class Kept:
+    """The data of a layer as it was written before, and still is."""
+
+    asset: DataAsset
+    file: Path
+
+
+@dataclass(frozen=True)
 class Work:
-    """What an export has to write: the draft, the data of its layers, its icons; and what was
-    noticed on the way there."""
+    """What an export has to write: the draft, the data of its layers, its icons; what was
+    noticed on the way there, and the data that needs no second writing, by layer."""
 
     draft: Draft
     jobs: Sequence[DataJob]
     words: ReadmeWords
     sprite: str = ""
     noticed: tuple[Issue, ...] = ()
+    kept: Mapping[str, Kept] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -89,7 +100,9 @@ def export(work: Work, to: Destination, report: Callable[[float], bool]) -> Expo
         folder, before = stage / draft.id, 0
         folder.mkdir()
         for job in jobs:
-            asset = write(job, folder, _share(report, before, total))
+            kept = work.kept.get(job.layer_id)
+            share = _share(report, before, total)
+            asset = _again(kept, folder) if kept else write(job, folder, share)
             draft = put_data(job.layer_id, asset).apply(draft)
             before += job.count
         profile = released(compile_profile(draft, load_descriptor()))
@@ -108,6 +121,17 @@ def export(work: Work, to: Destination, report: Callable[[float], bool]) -> Expo
         _deliver(stage, folder, to, lambda: report(99))
     lost = {(job.layer_id, c.style): c.lost() for job in jobs for c in job.computed if c.lost()}
     return Exported(to.path, profile, lost)
+
+
+def _again(kept: Kept, folder: Path) -> DataAsset:
+    """Puts back data written before, without a copy where the disk allows it."""
+    target = folder / kept.asset.path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(kept.file, target)
+    except OSError:
+        shutil.copyfile(kept.file, target)
+    return kept.asset
 
 
 def _sealed(assets: Mapping[str, DataAsset], folder: Path) -> dict[str, DataAsset]:
@@ -178,10 +202,14 @@ class ExportTask(QgsTask):  # type: ignore[misc]
         self.setProgress(share)
         return not self.isCanceled()
 
-    def abandon(self) -> None:
-        """Stops the work and forgets who asked: the plugin is going away."""
+    def forget(self) -> None:
+        """Stops the work without waiting; nobody hears of its end."""
         self._done = lambda *_: None
         self.cancel()
+
+    def abandon(self) -> None:
+        """Stops the work and forgets who asked: the plugin is going away."""
+        self.forget()
         end = monotonic() + _LAST_WAIT
         while self._started.is_set() and not self._ended.wait(_PAUSE) and monotonic() < end:
             # An expression that reads another layer waits for this thread: it must live on.

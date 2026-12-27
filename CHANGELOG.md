@@ -45,3 +45,6 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
   and a change made on both sides keeps yours and says so.
 - Before a profile is replaced, the changes are summed up, with a warning when it was changed
   elsewhere in the meantime.
+- Preview the map in the browser, with the very GeoLeaf that will show it: the page follows your
+  changes, stays where you were, and what it finds wrong comes back to the window. GeoLeaf is
+  downloaded once, if you agree; the preview answers this computer only and closes with QGIS.
