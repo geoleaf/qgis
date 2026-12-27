@@ -53,6 +53,15 @@ class LossText(QObject):  # type: ignore[misc]
             "marker-shape": self.tr("Marker “{0}”: drawn as a disc"),
         }
 
+    def _layers(self) -> dict[str, str]:
+        return {
+            "field-name": self.tr("Attribute “{0}”: not shown, GeoLeaf cannot read a dotted name"),
+            "value-map": self.tr("Attribute “{0}”: the stored code shows, not its label"),
+            "title-expression": self.tr("Title worked out by an expression: features have none"),
+            "theme-classes": self.tr("Map theme “{0}”: its own choice of classes is not taken"),
+            "theme-style": self.tr("Map theme “{0}”: a style it uses is not ticked"),
+        }
+
     def _icons(self) -> dict[str, str]:
         return {
             "icons-one-style": self.tr(
@@ -93,7 +102,13 @@ class LossText(QObject):  # type: ignore[misc]
         }
 
     def known(self) -> dict[str, str]:
-        return {**self._classes(), **self._symbols(), **self._icons(), **self._labels()}
+        return {
+            **self._layers(),
+            **self._classes(),
+            **self._symbols(),
+            **self._icons(),
+            **self._labels(),
+        }
 
     def of(self, losses: Iterable[Loss]) -> list[str]:
         """One line for each, without repeating one."""

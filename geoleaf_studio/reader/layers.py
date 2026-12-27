@@ -28,6 +28,7 @@ from ..profile.json_text import Json
 from ..profile.paths import identifier, layer_data_dir
 from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, Loss, StyleLink, StyleSpec
 from .computed import Computed
+from .form import attributes_of, credits_of
 from .style import Reading, read_style
 
 WGS84 = "EPSG:4326"
@@ -127,10 +128,12 @@ def data_file(layer_id: str, link: LayerLink) -> str:
 
 @dataclass(frozen=True)
 class Place:
-    """Where a layer goes: its rank in the stack, and whether the profile can take its icons."""
+    """Where a layer goes: its rank in the stack, whether the profile can take its icons, and its
+    section in the list of layers."""
 
     rank: int = 1
     icons: bool = True
+    section: str = ""
 
 
 @dataclass(frozen=True)
@@ -150,13 +153,27 @@ def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, place: Place
         config: Json = {"plugin": "flatgeobuf", "data": {"url": path, **limit}}
     else:
         config = {"data": {"directory": "data", "file": path.rsplit("/", 1)[-1]}}
+    config["data"].update(credits_of(layer))
+    attributes, lost = attributes_of(layer, link.fields)
+    if attributes:
+        config["attributes"] = attributes
     read = read_styles(layer, link.styles, place.icons)
     icons = read[0][1].icons
     if icons:
         config["showIconsOnMap"] = True
     styles = tuple(StyleSpec(s.id, s.name, r.content, r.lost) for s, r in read)
     geometry = _GEOMETRY[layer.geometryType()]
-    spec = LayerSpec(layer_id, layer.name(), geometry, styles, config, place.rank, icons)
+    spec = LayerSpec(
+        layer_id,
+        layer.name(),
+        geometry,
+        styles,
+        config,
+        place.rank,
+        icons,
+        place.section,
+        tuple(lost),
+    )
     return Described(spec, tuple(c for _, reading in read for c in reading.computed))
 
 
@@ -179,7 +196,10 @@ def extent_of(layers: Iterable[QgsMapLayer], project: QgsProject) -> Bounds | No
             whole = QgsRectangle(box)
         else:
             whole.combineExtentWith(box)
-    if whole.isNull():
-        return None
-    west, east = max(whole.xMinimum(), -180.0), min(whole.xMaximum(), 180.0)
-    return west, max(whole.yMinimum(), -85.0), east, min(whole.yMaximum(), 85.0)
+    return None if whole.isNull() else clamped(whole)
+
+
+def clamped(box: QgsRectangle) -> Bounds:
+    """An extent in degrees, kept to what a web map can show."""
+    west, east = max(box.xMinimum(), -180.0), min(box.xMaximum(), 180.0)
+    return west, max(box.yMinimum(), -85.0), east, min(box.yMaximum(), 85.0)

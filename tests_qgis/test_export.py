@@ -13,6 +13,7 @@ from qgis.core import QgsFeature, QgsGeometry, QgsProject, QgsVectorLayer
 from demo.build import DemoError, build
 from geoleaf_studio.profile.spec import FLATGEOBUF
 from geoleaf_studio.reader.data import CancelledError
+from geoleaf_studio.reader.task import Destination
 from tests_qgis.support import cities, export, studio_of, wait
 
 HEAVY = 120_000
@@ -157,7 +158,9 @@ def test_a_heavy_export_is_cancelled_without_a_trace_then_done() -> None:
     with tempfile.TemporaryDirectory() as folder:
         for share in (0, 20, 60):
             out: list[object] = []
-            task = studio.export(Path(folder), "essai", lambda *found, o=out: o.extend(found))
+            task = studio.export(
+                Destination(Path(folder) / "lourd"), "essai", lambda *found, o=out: o.extend(found)
+            )
             wait(lambda t=task, s=share: t.progress() >= s)
             assert not out, "fini avant d'être annulé"
             studio.cancel()

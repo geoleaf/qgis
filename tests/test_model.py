@@ -286,12 +286,12 @@ def test_a_dead_default_style_is_repaired_and_an_unknown_key_outlives_qgis() -> 
     held = draft.files[path]
     draft = Draft(
         "carte",
-        {**draft.files, path: DraftFile(path, {**held.base, "attributes": {"a": 1}})},
+        {**draft.files, path: DraftFile(path, {**held.base, "clustering": {"a": 1}})},
         draft.assets,
     )
     draft = cmd.set_value(path, "/styles/default", "autre.json").apply(draft)
     after = content(cmd.put_layer(layer("base")).apply(draft), path)
-    assert after["styles"]["default"] == "base.json" and after["attributes"] == {"a": 1}
+    assert after["styles"]["default"] == "base.json" and after["clustering"] == {"a": 1}
 
 
 def test_reading_qgis_again_without_change_keeps_the_redo() -> None:

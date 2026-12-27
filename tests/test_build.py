@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 from pathlib import Path
 
-import pytest
-
-from geoleaf_studio.output.folder import (
-    FolderMissingError,
-    TargetExistsError,
-    settle,
-    staging,
-    write_documents,
+from geoleaf_studio.output.folder import write_documents
+from geoleaf_studio.profile.build import (
+    ProjectSpec,
+    Section,
+    ThemeSpec,
+    first_draft,
+    put_project,
 )
-from geoleaf_studio.profile.build import first_draft
+from geoleaf_studio.profile.commands import remove_module, set_value
 from geoleaf_studio.profile.compile import Compiled, compile_profile, validate_draft
 from geoleaf_studio.profile.descriptor import load_descriptor
+from geoleaf_studio.profile.draft import content, empty_draft
 from geoleaf_studio.profile.json_text import parse_object
+from geoleaf_studio.profile.paths import THEMES_FILE, UI_FILE, module_path
 from geoleaf_studio.profile.spec import LayerSpec, StyleSpec
 
 
@@ -34,18 +35,25 @@ def test_a_first_profile_has_its_name_its_extent_and_its_theme(tmp_path: Path) -
     assert bundle["themes"]["themes"][0]["layers"][0]["style"] == "base"
 
 
-def test_a_failure_leaves_nothing(tmp_path: Path) -> None:
-    with pytest.raises(OSError, match="plein"), staging(tmp_path) as folder:
-        write_documents(folder, profile())
-        raise OSError("disque plein")
-    assert list(tmp_path.iterdir()) == []
-    with pytest.raises(FolderMissingError), staging(tmp_path / "absent"):
-        pass
-
-
-def test_an_existing_folder_is_never_replaced(tmp_path: Path) -> None:
-    (tmp_path / "carte").mkdir()
-    (tmp_path / "carte" / "mine.txt").write_text("x")
-    with pytest.raises(TargetExistsError), staging(tmp_path) as folder:
-        settle(folder, tmp_path / "carte")
-    assert (tmp_path / "carte" / "mine.txt").exists() and len(list(tmp_path.iterdir())) == 1
+def test_the_settings_of_the_user_outlive_a_new_reading() -> None:
+    """A list the user has edited is theirs; until then QGIS has the last word."""
+    themes = (ThemeSpec("projet", "Carte", (("a", True, "s"),)), ThemeSpec("nuit", "Nuit", ()))
+    held = put_project(ProjectSpec(themes=themes, sections=(Section("g", "Groupe"),))).apply(
+        empty_draft("carte")
+    )
+    assert [t["id"] for t in content(held, THEMES_FILE)["themes"]] == ["projet", "nuit"]
+    assert content(held, UI_FILE)["layerManagerConfig"]["sections"][0]["label"] == "Groupe"
+    bar = module_path("theme-selector")
+    assert content(held, bar) == {"enabled": True}, "GeoLeaf n'offre les thèmes que si on le dit"
+    without = put_project(ProjectSpec(themes=themes)).apply(
+        remove_module("theme-selector").apply(held)
+    )
+    assert bar not in without.files, "un retrait de l'utilisateur tient"
+    fewer = put_project(ProjectSpec(themes=themes[:1])).apply(held)
+    assert content(fewer, bar) == {"enabled": False}
+    assert [t["id"] for t in content(fewer, THEMES_FILE)["themes"]] == ["projet"]
+    mine = [{"id": "moi", "type": "primary", "layers": []}]
+    held = set_value(THEMES_FILE, "/themes", mine).apply(held)
+    after = content(put_project(ProjectSpec(themes=themes)).apply(held), THEMES_FILE)["themes"]
+    assert [t["id"] for t in after] == ["moi"]
+    assert after[0]["layers"] == [{"id": "a", "visible": True, "style": "s"}], "couche neuve vue"

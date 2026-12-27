@@ -60,14 +60,15 @@ class Classes:
 
 
 def plain_field(text: str, fields: QgsFields) -> QgsField | None:
-    """The attribute an expression is nothing more than, `None` for any other."""
+    """The attribute an expression is nothing more than, `None` for any other. One with a dot in
+    its name does not count: GeoLeaf would look for an attribute inside another."""
     if fields.indexOf(text) >= 0:
-        return fields.at(fields.indexOf(text))
+        return None if "." in text else fields.at(fields.indexOf(text))
     expression = QgsExpression(text)
     if not expression.isField():
         return None
     index = fields.indexOf(next(iter(expression.referencedColumns()), ""))
-    return fields.at(index) if index >= 0 else None
+    return fields.at(index) if index >= 0 and "." not in fields.at(index).name() else None
 
 
 def classes_of(

@@ -7,34 +7,38 @@ changes something in the window: reading, showing or exporting never touches the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 from qgis.core import QgsApplication, QgsProject, QgsVectorLayer
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
-from ..profile.build import MAIN_THEME, first_draft, framed
+from ..profile.advice import judged
+from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
 from ..profile.checks import style_fields
 from ..profile.commands import (
     Command,
     grouped,
+    put_data,
     put_layer,
     remove_layer,
     rename,
-    show_in_theme,
 )
-from ..profile.draft import Draft, content
+from ..profile.descriptor import load_descriptor
+from ..profile.draft import DataAsset, Draft, content
 from ..profile.icons import is_ours, put_icons, sprite_of
 from ..profile.paths import identifier, layer_style_path
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
 from ..profile.spec import LayerLink, LayerSpec, Loss
+from ..profile.validate import Validation
 from ..reader.data import DataJob, Going, estimate, prepare
+from ..reader.form import attributes_of
 from ..reader.layers import (
     Described,
     LayerMissingError,
     Place,
+    data_file,
     describe,
     extent_of,
     is_exportable,
@@ -42,7 +46,9 @@ from ..reader.layers import (
     style_links,
     style_names,
 )
-from ..reader.task import Exported, ExportTask, Work, export
+from ..reader.project import project_of, sections_of
+from ..reader.task import Destination, Exported, ExportTask, Work, export
+from .readme_words import ReadmeText
 
 SCOPE, KEY = "GeoLeafStudio", "/draft"
 _WORLD = (-180.0, -60.0, 180.0, 75.0)
@@ -64,6 +70,7 @@ class Studio(QObject):  # type: ignore[misc]
         self.project = project
         self.unreadable = False
         self.specs: list[LayerSpec] = []
+        self.lost: tuple[Loss, ...] = ()
         self._weights: dict[tuple[str, LayerLink], int | None] = {}
         self._task: ExportTask | None = None
         self.session = self._opened()
@@ -147,18 +154,26 @@ class Studio(QObject):  # type: ignore[misc]
         order = self.layers()
         return len(order) - order.index(layer)
 
-    def _read(self, layer: QgsVectorLayer, layer_id: str, link: LayerLink) -> Described:
-        place = Place(self._rank(layer), is_ours(self.draft))
-        return describe(layer, layer_id, link, place)
-
-    def _theme(self, sources: Mapping[str, str]) -> Command:
-        """The main theme with these layers, given with their QGIS one, as QGIS stacks them."""
+    def _stacked(self, links: Mapping[str, LayerLink]) -> dict[str, LayerLink]:
+        """These links, top layer first as in QGIS."""
         place = {la.id(): rank for rank, la in enumerate(self.layers())}
-        ids = sorted(sources, key=lambda i: place.get(sources[i], len(place)))
-        return show_in_theme(MAIN_THEME, ids)
+        return dict(sorted(links.items(), key=lambda li: place.get(li[1].source, len(place))))
 
-    def _sources(self) -> dict[str, str]:
-        return {i: link.source for i, link in self.draft.links.items()}
+    def _read(self, links: Mapping[str, LayerLink], only: Iterable[str]) -> dict[str, Described]:
+        """Some of the layers as QGIS has them, `links` being all those of the profile."""
+        sections = sections_of(self.project, links, self.tr("Other layers"))
+        icons, out = is_ours(self.draft), {}
+        for i in only:
+            layer = self.project.mapLayer(links[i].source)
+            place = Place(self._rank(layer), icons, sections[i].id)
+            out[i] = describe(layer, i, links[i], place)
+        return out
+
+    def _around(self, links: Mapping[str, LayerLink]) -> tuple[ProjectSpec, Command]:
+        """What the project says around these layers, and the change that takes it."""
+        held = self._stacked(links)
+        spec = project_of(self.project, held, self.label(), self.tr("Other layers"))
+        return spec, grouped("project", [order_layers(list(held)), put_project(spec)])
 
     def tick(self, sources: Sequence[str], on: bool) -> None:
         """Takes layers in or out, as one gesture. A layer comes in with all its styles."""
@@ -168,18 +183,21 @@ class Studio(QObject):  # type: ignore[misc]
             return
         held = [found[0] for found in map(self.linked, sources) if found]
         if held:
-            self.execute(grouped("untick", [remove_layer(i) for i in held]))
+            left = {i: link for i, link in self.draft.links.items() if i not in held}
+            around = self._around(left)[1]
+            self.execute(grouped("untick", [*map(remove_layer, held), around]))
 
     def _add(self, layers: Mapping[str, Any], names: Sequence[str] = ()) -> None:
-        after, commands = self._sources(), []
+        fresh: dict[str, LayerLink] = {}
         for source, layer in layers.items():
             if is_exportable(layer):
-                new = identifier(layer.name(), after)
-                after[new] = source
-                link = LayerLink(source, style_links(names or style_names(layer)))
-                commands.append(put_layer(self._read(layer, new, link).spec, link))
-        if commands:
-            self.execute(grouped("tick", [*commands, self._theme(after)]))
+                new = identifier(layer.name(), [*self.draft.links, *fresh])
+                fresh[new] = LayerLink(source, style_links(names or style_names(layer)))
+        if fresh:
+            after = {**self.draft.links, **fresh}
+            read = self._read(after, fresh)
+            added = [put_layer(found.spec, fresh[i]) for i, found in read.items()]
+            self.execute(grouped("tick", [*added, self._around(after)[1]]))
 
     def forget(self, layer_id: str) -> None:
         """Takes out a layer that has left the project."""
@@ -189,7 +207,9 @@ class Studio(QObject):  # type: ignore[misc]
         """Changes how a ticked layer goes out."""
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held and layer is not None and link != held[1]:
-            self.execute(put_layer(self._read(layer, held[0], link).spec, link))
+            after = {**self.draft.links, held[0]: link}
+            change = put_layer(self._read(after, [held[0]])[held[0]].spec, link)
+            self.execute(grouped("put-layer", [change, self._around(after)[1]]))
 
     def set_styles(self, source: str, names: Sequence[str]) -> None:
         """The named styles that go out, the default one first; none takes the layer out."""
@@ -229,12 +249,14 @@ class Studio(QObject):  # type: ignore[misc]
         return self._weights[key]
 
     def losses(self, source: str) -> dict[str, tuple[Loss, ...]]:
-        """What each style of a ticked layer leaves behind, by its name in QGIS."""
+        """What a ticked layer leaves behind: under no name what is its own, then by style."""
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held is None or layer is None:
             return {}
         icons = is_ours(self.draft)
-        return {link.name: r.lost for link, r in read_styles(layer, held[1].styles, icons)}
+        own = tuple(attributes_of(layer, held[1].fields)[1])
+        read = read_styles(layer, held[1].styles, icons)
+        return {"": own, **{link.name: r.lost for link, r in read}}
 
     def forget_weights(self) -> None:
         self._weights.clear()
@@ -250,19 +272,43 @@ class Studio(QObject):  # type: ignore[misc]
         for i, layer in layers.items():
             if not is_exportable(layer):
                 raise LayerMissingError(i)
-        read = {i: self._read(layer, i, links[i]) for i, layer in layers.items()}
+        read = self._read(links, self._stacked(links))
         specs = [found.spec for found in read.values()]
-        theme = self._theme(self._sources())
-        draft = grouped("read", [*map(put_layer, specs), put_icons(specs), theme]).apply(self.draft)
-        bounds = extent_of(layers.values(), self.project)
-        self.specs = specs
+        around, change = self._around(links)
+        steps = [*map(put_layer, specs), put_icons(specs), change]
+        if around.bounds is None:
+            whole = ProjectSpec(bounds=extent_of(layers.values(), self.project))
+            steps.append(put_project(whole))
+        draft = grouped("read", steps).apply(self.draft)
+        self.specs, self.lost = specs, around.lost
         jobs = [
             prepare(layer, Going(i, self._going(i, draft), read[i].computed), self.project)
             for i, layer in layers.items()
         ]
-        return framed(draft, bounds) if bounds else draft, jobs
+        return draft, jobs
 
-    def export(self, parent: Path, title: str, done: Done) -> ExportTask:
+    def check(self) -> Validation:
+        """Every finding on what an export would write now. The data is not written for that: what
+        QGIS says of it stands in, with what the last export found."""
+        draft, jobs = self._read_again()
+        for job in jobs:
+            draft = put_data(job.layer_id, self._foreseen(job, draft)).apply(draft)
+        return judged(draft, load_descriptor())
+
+    def _foreseen(self, job: DataJob, draft: Draft) -> DataAsset:
+        path = data_file(job.layer_id, job.link)
+        measured = draft.assets.get(path)
+        names = [*(job.fields.at(i).name() for i in job.kept), *(c.name for c in job.computed)]
+        summary = {
+            **((measured.summary if measured else None) or {}),
+            "count": job.count,
+            "fields": [{"name": name, "values": []} for name in names],
+            "fieldsOmitted": 0,
+        }
+        size = measured.size if measured else self.weight(job.link.source) or 0
+        return DataAsset(path, size, summary=summary)
+
+    def export(self, to: Destination, title: str, done: Done) -> ExportTask:
         """Starts the export in the background; `done` is called on the main thread."""
         held = self.draft
         draft, jobs = self._read_again()
@@ -273,10 +319,10 @@ class Studio(QObject):  # type: ignore[misc]
                 self._keep(held, draft, result)
             done(result, error)
 
-        sprite = sprite_of(self.specs)
+        held_work = Work(draft, jobs, ReadmeText().words(), sprite_of(self.specs))
 
         def work(report: Callable[[float], bool]) -> Exported:
-            return export(Work(draft, jobs, sprite), parent, report)
+            return export(held_work, to, report)
 
         task = ExportTask(title, work, finished)
         self._task = task

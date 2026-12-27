@@ -12,12 +12,25 @@ from time import monotonic
 from qgis.core import QgsTask
 from qgis.PyQt.QtCore import QCoreApplication, QEventLoop
 
-from ..output.folder import settle, staging, write_documents, write_text
+from ..output.archive import pack
+from ..output.folder import (
+    Held,
+    TargetBusyError,
+    TargetExistsError,
+    look_at_file,
+    settle,
+    staging,
+    write_documents,
+    write_text,
+)
+from ..profile.advice import released
 from ..profile.commands import put_data
 from ..profile.compile import Compiled, compile_profile
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import Draft
 from ..profile.icons import SPRITE
+from ..profile.paths import README_FILE
+from ..profile.readme import ReadmeWords, readme
 from ..profile.spec import Loss
 from .data import CancelledError, DataJob, write
 
@@ -31,7 +44,18 @@ class Work:
 
     draft: Draft
     jobs: Sequence[DataJob]
+    words: ReadmeWords
     sprite: str = ""
+
+
+@dataclass(frozen=True)
+class Destination:
+    """Where the profile goes: a folder, or an archive. `agreed` is what the user accepted to
+    replace there."""
+
+    path: Path
+    zipped: bool = False
+    agreed: Held | None = None
 
 
 @dataclass(frozen=True)
@@ -49,25 +73,44 @@ def _share(report: Callable[[float], bool], start: int, total: int) -> Callable[
     return lambda done: report(min((start + done) / total, 1) * 95)
 
 
-def export(work: Work, parent: Path, report: Callable[[float], bool]) -> Exported:
-    """Writes the profile in a new folder of `parent`. `report` gets the share done, 0 to 100."""
+def export(work: Work, to: Destination, report: Callable[[float], bool]) -> Exported:
+    """Writes the profile at its destination. `report` gets the share done, 0 to 100."""
     draft, jobs = work.draft, work.jobs
     total = sum(job.count for job in jobs) or 1
-    with staging(parent) as folder:
-        before = 0
+    with staging(to.path.parent) as stage:
+        folder, before = stage / draft.id, 0
+        folder.mkdir()
         for job in jobs:
             asset = write(job, folder, _share(report, before, total))
             draft = put_data(job.layer_id, asset).apply(draft)
             before += job.count
-        profile = compile_profile(draft, load_descriptor())
+        profile = released(compile_profile(draft, load_descriptor()))
         write_documents(folder, profile)
+        write_text((stage if to.zipped else folder) / README_FILE, readme(profile, work.words))
         if work.sprite and SPRITE in profile.assets:
             write_text(folder / SPRITE, work.sprite)
-        if not report(99):
-            raise CancelledError
-        settle(folder, parent / draft.id)
+        _deliver(stage, folder, to, lambda: report(99))
     lost = {(job.layer_id, c.style): c.lost() for job in jobs for c in job.computed if c.lost()}
-    return Exported(parent / draft.id, profile, lost)
+    return Exported(to.path, profile, lost)
+
+
+def _deliver(stage: Path, folder: Path, to: Destination, go_on: Callable[[], bool]) -> None:
+    """The last step, all or nothing."""
+    if not go_on():
+        raise CancelledError
+    if not to.zipped:
+        settle(folder, to.path, to.agreed)
+        return
+    with staging(to.path.parent) as beside:
+        archive = beside / to.path.name
+        if not pack(stage, archive, go_on):
+            raise CancelledError
+        if look_at_file(to.path) != to.agreed:
+            raise TargetExistsError(to.path)
+        try:
+            archive.replace(to.path)
+        except OSError as error:
+            raise TargetBusyError(to.path) from error
 
 
 class ExportTask(QgsTask):  # type: ignore[misc]

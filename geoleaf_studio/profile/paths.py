@@ -24,6 +24,7 @@ LAYERS_DIR = "layers"
 STYLES_DIR = "styles"
 LAYERS_FILE = f"{CORE_DIR}/layers.json"
 THEMES_FILE = f"{CORE_DIR}/themes.json"
+UI_FILE = f"{CORE_DIR}/ui.json"
 BASEMAPS_FILE = f"{CORE_DIR}/basemaps.json"
 
 _ID_LENGTH = 64

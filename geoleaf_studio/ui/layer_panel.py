@@ -109,8 +109,8 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
     def _lost(self, only: str) -> str:
         texts, lines = LossText(self), []
         for style, losses in self._studio.losses(self._source).items():
-            found = texts.of(losses) if only in ("", style) else []
-            lines += [f"{style}:"] if found and not only else []
+            found = texts.of(losses) if style in ("", only) or not only else []
+            lines += [f"{style}:"] if found and style and not only else []
             lines += [f"• {text}" for text in found]
         return "\n".join(lines) or str(self.tr("Everything is carried over."))
 

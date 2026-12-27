@@ -41,7 +41,7 @@ from .pointer import key_path
 from .spec import LayerLink, LayerSpec
 
 _FROM_QGIS = frozenset(
-    {"id", "label", "zIndex", "geometry", "data", "plugin", "styles"}  # a layer
+    {"id", "label", "zIndex", "geometry", "data", "plugin", "styles", "attributes"}  # a layer
     | {"showIconsOnMap"}
     | {"style", "styleRules", "legend", "label", "labelScale", "scaleConfig"}  # a style
 )
@@ -127,9 +127,13 @@ def entries(draft: Draft, path: str, key: str) -> list[Json]:
     return [e for e in as_list(content(draft, path).get(key)) if isinstance(e, dict)]
 
 
-def _with_list(draft: Draft, path: str, key: str, values: list[Json]) -> Draft:
+def set_list(draft: Draft, path: str, key: str, values: list[Json]) -> Draft:
+    """The draft with a top-level list replaced where it is held: among the settings of the user
+    once they have edited it, in what QGIS gives until then."""
     file = draft.files.get(path) or DraftFile(path, {})
-    return with_files(draft, [with_value(file, f"/{key}", values)])
+    if f"/{key}" in file.overrides:
+        return with_files(draft, [with_value(file, f"/{key}", values)])
+    return with_files(draft, [replace(file, base={**file.base, key: values})])
 
 
 def themes_of(draft: Draft, layer: str) -> list[str]:
@@ -188,13 +192,25 @@ def put_layer(spec: LayerSpec, link: LayerLink | None = None) -> Command:
         out = draft if same else with_files(draft, files, gone)
         if link and draft.links.get(spec.id) != link:
             out = with_links(out, {spec.id: link})
-        if known:
-            return _restyled(out, spec)
-        entry = {"id": spec.id, "configFile": layer_config_path(spec.id)}
-        registry = [e for e in entries(out, LAYERS_FILE, "layers") if e.get("id") != spec.id]
-        return _with_list(out, LAYERS_FILE, "layers", [*registry, entry])
+        out = _registered(out, spec)
+        return _restyled(out, spec) if known else out
 
     return Command("put-layer", apply, {"name": spec.label})
+
+
+def _registered(draft: Draft, spec: LayerSpec) -> Draft:
+    """The list of layers with this one, in the section QGIS gives it unless the user has edited
+    the list."""
+    held = entries(draft, LAYERS_FILE, "layers")
+    there = any(e.get("id") == spec.id for e in held)
+    if there and "/layers" in draft.files[LAYERS_FILE].overrides:
+        return draft
+    entry: Json = {"id": spec.id, "configFile": layer_config_path(spec.id)}
+    if spec.section:
+        entry["layerManagerId"] = spec.section
+    after = [{**e, **entry} if e.get("id") == spec.id else e for e in held]
+    after = after if there else [*after, entry]
+    return set_list(draft, LAYERS_FILE, "layers", after) if after != held else draft
 
 
 def _restyled(draft: Draft, spec: LayerSpec) -> Draft:
@@ -211,7 +227,7 @@ def _restyled(draft: Draft, spec: LayerSpec) -> Draft:
         {**t, "layers": [repaired(e) for e in as_list(t.get("layers"))]} if "layers" in t else t
         for t in themes
     ]
-    return _with_list(draft, THEMES_FILE, "themes", after) if after != themes else draft
+    return set_list(draft, THEMES_FILE, "themes", after) if after != themes else draft
 
 
 def remove_layer(layer: str) -> Command:
@@ -226,9 +242,9 @@ def remove_layer(layer: str) -> Command:
         registry = entries(out, LAYERS_FILE, "layers")
         kept = [e for e in registry if e.get("id") != layer]
         if len(kept) != len(registry):
-            out = _with_list(out, LAYERS_FILE, "layers", kept)
+            out = set_list(out, LAYERS_FILE, "layers", kept)
         if themes_of(out, layer):
-            out = _with_list(out, THEMES_FILE, "themes", _themes_without(out, layer))
+            out = set_list(out, THEMES_FILE, "themes", _themes_without(out, layer))
         return out
 
     return Command("remove-layer", apply, {"name": layer})
@@ -244,21 +260,6 @@ def _themes_without(draft: Draft, layer: str) -> list[Json]:
         else theme
         for theme in entries(draft, THEMES_FILE, "themes")
     ]
-
-
-def show_in_theme(theme: str, layers: list[str]) -> Command:
-    """Makes a theme list these layers in this order; what it said of each is kept."""
-
-    def shown(held: Json) -> Json:
-        known = {e.get("id"): e for e in map(as_object, as_list(held.get("layers")))}
-        return {**held, "layers": [known.get(i, {"id": i, "visible": True}) for i in layers]}
-
-    def apply(draft: Draft) -> Draft:
-        before = entries(draft, THEMES_FILE, "themes")
-        after = [shown(t) if t.get("id") == theme else t for t in before]
-        return _with_list(draft, THEMES_FILE, "themes", after) if after != before else draft
-
-    return Command("themes", apply)
 
 
 def put_themes(themes: list[Json], default: str) -> Command:

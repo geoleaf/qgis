@@ -16,6 +16,18 @@
         <translation>Dossier</translation>
     </message>
     <message>
+        <source>Zip archive</source>
+        <translation>Archive zip</translation>
+    </message>
+    <message>
+        <source>Write in</source>
+        <translation>Écrire dans</translation>
+    </message>
+    <message>
+        <source>As</source>
+        <translation>Sous forme de</translation>
+    </message>
+    <message>
         <source>Choose a destination folder.</source>
         <translation>Choisir un dossier de destination.</translation>
     </message>
@@ -28,8 +40,32 @@
         <translation>Export en cours…</translation>
     </message>
     <message>
+        <source>Replace the archive {path}?</source>
+        <translation>Remplacer l’archive {path} ?</translation>
+    </message>
+    <message>
+        <source>Replace the profile “{name}” in {path}? Its {count} file(s) go.</source>
+        <translation>Remplacer le profil « {name} » dans {path} ? Ses {count} fichier(s) disparaissent.</translation>
+    </message>
+    <message>
+        <source>Kept, as they are not of a profile: {files}</source>
+        <translation>Gardés, car étrangers à un profil : {files}</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Remplacer</translation>
+    </message>
+    <message>
         <source>Profile written: {folder}</source>
         <translation>Profil écrit : {folder}</translation>
+    </message>
+    <message>
+        <source>{count} warning(s), listed in the Validation tab</source>
+        <translation>{count} avertissement(s), listé(s) dans l’onglet Validation</translation>
+    </message>
+    <message>
+        <source>GeoLeaf plugins the site needs: {names}</source>
+        <translation>Plugins GeoLeaf nécessaires au site : {names}</translation>
     </message>
     <message>
         <source>{file}: {count} feature(s) left out, not placeable in degrees</source>
@@ -40,8 +76,20 @@
         <translation>{file} : plus de 50 Mo, GeoLeaf ne le chargera pas ; garder moins d&apos;attributs</translation>
     </message>
     <message>
-        <source>GeoLeaf would refuse this profile, at {where}: {reason}</source>
-        <translation>GeoLeaf refuserait ce profil, à {where} : {reason}</translation>
+        <source>Nothing was written: {count} error(s), listed in the Validation tab.</source>
+        <translation>Rien n’a été écrit : {count} erreur(s), listée(s) dans l’onglet Validation.</translation>
+    </message>
+    <message>
+        <source>{0} is not a GeoLeaf profile: it was left alone.</source>
+        <translation>{0} n’est pas un profil GeoLeaf : rien n’y a été touché.</translation>
+    </message>
+    <message>
+        <source>{0} has changed in the meantime: it was left alone.</source>
+        <translation>{0} a changé entre-temps : rien n’y a été touché.</translation>
+    </message>
+    <message>
+        <source>{0} is in use or cannot be written: it was left alone.</source>
+        <translation>{0} est utilisé ou protégé en écriture : rien n’y a été touché.</translation>
     </message>
     <message>
         <source>The data of “{layer}” could not be written: {reason}</source>
@@ -64,10 +112,6 @@
         <translation>Dossier introuvable : {0}</translation>
     </message>
     <message>
-        <source>The folder already exists: {0}</source>
-        <translation>Le dossier existe déjà : {0}</translation>
-    </message>
-    <message>
         <source>The export failed: {0}</source>
         <translation>L&apos;export a échoué : {0}</translation>
     </message>
@@ -82,6 +126,125 @@
     <message>
         <source>Not carried over:</source>
         <translation>Non repris :</translation>
+    </message>
+</context>
+<context>
+    <name>IssueText</name>
+    <message>
+        <source>Required field: {0}</source>
+        <translation>Champ obligatoire : {0}</translation>
+    </message>
+    <message>
+        <source>Unknown key: {0}</source>
+        <translation>Clé inconnue : {0}</translation>
+    </message>
+    <message>
+        <source>Expected type: {0}</source>
+        <translation>Type attendu : {0}</translation>
+    </message>
+    <message>
+        <source>Value not in the list ({0})</source>
+        <translation>Valeur hors de la liste ({0})</translation>
+    </message>
+    <message>
+        <source>Value out of bounds ({0})</source>
+        <translation>Valeur hors limites ({0})</translation>
+    </message>
+    <message>
+        <source>Referenced file missing: {0}</source>
+        <translation>Fichier référencé absent : {0}</translation>
+    </message>
+    <message>
+        <source>Two sources of data for one layer</source>
+        <translation>Deux sources de données pour une même couche</translation>
+    </message>
+    <message>
+        <source>Invalid identifier: {0}</source>
+        <translation>Identifiant invalide : {0}</translation>
+    </message>
+    <message>
+        <source>Reserved name: {0}</source>
+        <translation>Nom réservé : {0}</translation>
+    </message>
+    <message>
+        <source>Duplicate identifier: {0}</source>
+        <translation>Identifiant en double : {0}</translation>
+    </message>
+    <message>
+        <source>Attribute not in the data: {0}</source>
+        <translation>Attribut absent des données : {0}</translation>
+    </message>
+    <message>
+        <source>Address of a kind that is refused</source>
+        <translation>Adresse d’un type refusé</translation>
+    </message>
+    <message>
+        <source>Address that holds a user name or a password: {0}</source>
+        <translation>Adresse qui contient un nom d’utilisateur ou un mot de passe : {0}</translation>
+    </message>
+    <message>
+        <source>Data outside the globe ({0}): check the CRS of the layer</source>
+        <translation>Données hors du globe ({0}) : vérifiez le SCR de la couche</translation>
+    </message>
+    <message>
+        <source>Path of this computer: it would be published, and lead nowhere</source>
+        <translation>Chemin de cet ordinateur : il serait publié et ne mènerait nulle part</translation>
+    </message>
+    <message>
+        <source>Needs the GeoLeaf plugin {0}</source>
+        <translation>Demande le plugin GeoLeaf {0}</translation>
+    </message>
+    <message>
+        <source>Access key in an address: every visitor can read it ({0})</source>
+        <translation>Clé d’accès dans une adresse : tout visiteur peut la lire ({0})</translation>
+    </message>
+    <message>
+        <source>Address without encryption: {0}</source>
+        <translation>Adresse sans chiffrement : {0}</translation>
+    </message>
+    <message>
+        <source>Path from the root of the server: {0}</source>
+        <translation>Chemin depuis la racine du serveur : {0}</translation>
+    </message>
+    <message>
+        <source>Heavy file: {0}</source>
+        <translation>Fichier lourd : {0}</translation>
+    </message>
+    <message>
+        <source>Heavy profile: {0}</source>
+        <translation>Profil lourd : {0}</translation>
+    </message>
+    <message>
+        <source>No data in the view the map starts on</source>
+        <translation>Aucune donnée dans la vue de départ de la carte</translation>
+    </message>
+    <message>
+        <source>The default style is not in the list of styles: {0}</source>
+        <translation>Le style par défaut n’est pas dans la liste des styles : {0}</translation>
+    </message>
+    <message>
+        <source>The title attribute {0} is not in the list of attributes</source>
+        <translation>L’attribut de titre {0} n’est pas dans la liste des attributs</translation>
+    </message>
+    <message>
+        <source>Cluster steps ignored: each must start above the last</source>
+        <translation>Paliers de regroupement ignorés : chacun doit commencer au-dessus du précédent</translation>
+    </message>
+    <message>
+        <source>Number hard to read on a cluster ({0})</source>
+        <translation>Nombre peu lisible sur un regroupement ({0})</translation>
+    </message>
+    <message>
+        <source>{0}: nothing says where the data comes from</source>
+        <translation>{0} : rien ne dit d’où viennent les données</translation>
+    </message>
+    <message>
+        <source>{0} value(s) hold a path of this computer or a password</source>
+        <translation>{0} valeur(s) contiennent un chemin de cet ordinateur ou un mot de passe</translation>
+    </message>
+    <message>
+        <source>Refused by GeoLeaf: {0}</source>
+        <translation>Refusé par GeoLeaf : {0}</translation>
     </message>
 </context>
 <context>
@@ -273,6 +436,26 @@
         <translation>Marqueur « {0} » : dessiné en disque</translation>
     </message>
     <message>
+        <source>Attribute “{0}”: not shown, GeoLeaf cannot read a dotted name</source>
+        <translation>Attribut « {0} » : non affiché, GeoLeaf ne lit pas un nom avec un point</translation>
+    </message>
+    <message>
+        <source>Attribute “{0}”: the stored code shows, not its label</source>
+        <translation>Attribut « {0} » : le code enregistré s’affiche, pas son libellé</translation>
+    </message>
+    <message>
+        <source>Title worked out by an expression: features have none</source>
+        <translation>Titre calculé par une expression : les entités n’en ont pas</translation>
+    </message>
+    <message>
+        <source>Map theme “{0}”: its own choice of classes is not taken</source>
+        <translation>Thème de carte « {0} » : son propre choix de classes n’est pas repris</translation>
+    </message>
+    <message>
+        <source>Map theme “{0}”: a style it uses is not ticked</source>
+        <translation>Thème de carte « {0} » : un style qu’il utilise n’est pas coché</translation>
+    </message>
+    <message>
         <source>This marker can go out as an icon if a single style of the layer is ticked</source>
         <translation>Ce marqueur peut sortir en icône si un seul style de la couche est coché</translation>
     </message>
@@ -393,10 +576,57 @@
     </message>
 </context>
 <context>
+    <name>ReadmeText</name>
+    <message>
+        <source>Profile {label} ({id})</source>
+        <translation>Profil {label} ({id})</translation>
+    </message>
+    <message>
+        <source>GeoLeaf profile exported from QGIS. Its compiled bundle is `{bundle}`: the application reads it in one request.</source>
+        <translation>Profil GeoLeaf exporté depuis QGIS. Son bundle compilé est `{bundle}` : l’application le lit en une seule requête.</translation>
+    </message>
+    <message>
+        <source>Required plugins</source>
+        <translation>Plugins nécessaires</translation>
+    </message>
+    <message>
+        <source>None.</source>
+        <translation>Aucun.</translation>
+    </message>
+    <message>
+        <source>Credits</source>
+        <translation>Crédits</translation>
+    </message>
+    <message>
+        <source>Deposit the profile</source>
+        <translation>Déposer le profil</translation>
+    </message>
+    <message>
+        <source>Copy the `{id}/` folder under the application&apos;s `profiles/`, then name it in `geoleaf.config.json`:</source>
+        <translation>Copiez le dossier `{id}/` dans `profiles/` de l’application, puis nommez-le dans `geoleaf.config.json` :</translation>
+    </message>
+    <message>
+        <source>To offer it in the profile switcher, add `{id}` to `data.availableProfiles`.</source>
+        <translation>Pour le proposer dans le sélecteur de profils, ajoutez `{id}` à `data.availableProfiles`.</translation>
+    </message>
+    <message>
+        <source>Serving from another server</source>
+        <translation>Servir depuis un autre serveur</translation>
+    </message>
+    <message>
+        <source>The folder can be served by any web server: `data.profilesBasePath` gives its absolute address, and that server must allow reads from the application&apos;s origin (CORS).</source>
+        <translation>Le dossier peut être servi par n’importe quel serveur web : `data.profilesBasePath` donne son adresse absolue, et ce serveur doit autoriser la lecture depuis l’origine de l’application (CORS).</translation>
+    </message>
+</context>
+<context>
     <name>Studio</name>
     <message>
         <source>My map</source>
         <translation>Ma carte</translation>
+    </message>
+    <message>
+        <source>Other layers</source>
+        <translation>Autres couches</translation>
     </message>
 </context>
 <context>
@@ -408,6 +638,10 @@
     <message>
         <source>Layers</source>
         <translation>Couches</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Validation</translation>
     </message>
     <message>
         <source>Export</source>
@@ -440,6 +674,61 @@
     <message>
         <source>name of the profile</source>
         <translation>nom du profil</translation>
+    </message>
+</context>
+<context>
+    <name>ValidationTab</name>
+    <message>
+        <source>Check the profile</source>
+        <translation>Vérifier le profil</translation>
+    </message>
+    <message>
+        <source>Not checked yet.</source>
+        <translation>Pas encore vérifié.</translation>
+    </message>
+    <message>
+        <source>Finding</source>
+        <translation>Constat</translation>
+    </message>
+    <message>
+        <source>Where</source>
+        <translation>Où</translation>
+    </message>
+    <message>
+        <source>Show the setting</source>
+        <translation>Aller au réglage</translation>
+    </message>
+    <message>
+        <source>The layer “{0}” is no longer readable in the project.</source>
+        <translation>La couche « {0} » n’est plus lisible dans le projet.</translation>
+    </message>
+    <message>
+        <source>No layer is ticked.</source>
+        <translation>Aucune couche n’est cochée.</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Erreur</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Avertissement</translation>
+    </message>
+    <message>
+        <source>Errors: {errors}. Warnings: {warnings}.</source>
+        <translation>Erreurs : {errors}. Avertissements : {warnings}.</translation>
+    </message>
+    <message>
+        <source>The profile can go out.</source>
+        <translation>Le profil peut sortir.</translation>
+    </message>
+    <message>
+        <source>The errors block the export.</source>
+        <translation>Les erreurs bloquent l’export.</translation>
+    </message>
+    <message>
+        <source>The profile has changed since this check.</source>
+        <translation>Le profil a changé depuis cette vérification.</translation>
     </message>
 </context>
 </TS>

@@ -230,6 +230,19 @@ class LayersTab(QWidget):  # type: ignore[misc]
         ticked = kind == STYLE and row.checkState(0) == _STATES.Checked
         self.default.setEnabled(ticked and not row.text(1))
 
+    def select(self, source: str, style: str = "") -> None:
+        """Shows the row of a layer, or of one of its styles."""
+        for row in rows(self.tree.invisibleRootItem()):
+            kind, held = row.data(0, KIND), row.data(0, SOURCE)
+            if (
+                held == source
+                and kind == (STYLE if style else LAYER)
+                and style in ("", row.text(0))
+            ):
+                self.tree.setCurrentItem(row)
+                self.tree.scrollToItem(row)
+                return
+
     def _make_default(self, *_: Any) -> None:
         row = self.tree.currentItem()
         held = self._studio.linked(row.data(0, SOURCE)) if row is not None else None

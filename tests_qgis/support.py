@@ -24,6 +24,8 @@ from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QColor, QImage
 from qgis.PyQt.QtWidgets import QMainWindow
 
+from geoleaf_studio.output.folder import look_at, look_at_file, target_in
+from geoleaf_studio.reader.task import Destination
 from geoleaf_studio.ui.studio import Studio
 
 PATIENCE = 60  # seconds
@@ -102,10 +104,13 @@ def wait(until: Callable[[], bool]) -> None:
         time.sleep(0.002)
 
 
-def export(studio: Studio, parent: Path) -> tuple[Any, Any]:
-    """The result and the error of an export run to its end."""
+def export(studio: Studio, parent: Path, zipped: bool = False) -> tuple[Any, Any]:
+    """The result and the error of an export run to its end, over what is there."""
     out: list[Any] = []
-    studio.export(parent, "essai", lambda *found: out.extend(found))
+    name = studio.draft.id
+    path = parent / f"{name}.zip" if zipped else target_in(parent, name)
+    to = Destination(path, zipped, look_at_file(path) if zipped else look_at(path))
+    studio.export(to, "essai", lambda *found: out.extend(found))
     wait(lambda: bool(out))
     return out[0], out[1]
 
