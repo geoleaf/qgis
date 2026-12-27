@@ -102,6 +102,11 @@ def stand_in(layer: QgsVectorLayer, name: str) -> QgsVectorLayer:
     return copy
 
 
+def geometry_of(layer: QgsVectorLayer) -> str:
+    """The geometry of a layer as GeoLeaf names it."""
+    return _GEOMETRY.get(layer.geometryType(), "")
+
+
 def style_links(names: Iterable[str], held: Sequence[StyleLink] = ()) -> tuple[StyleLink, ...]:
     """The styles by name, in order, each keeping the identifier it already has."""
     known = {s.name: s.id for s in held}

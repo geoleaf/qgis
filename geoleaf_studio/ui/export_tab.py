@@ -34,12 +34,14 @@ from ..output.folder import (
     look_at_file,
     target_in,
 )
+from ..output.source import OpenRefusedError, OriginChangedError
 from ..profile.compile import ProfileInvalidError
 from ..profile.readme import plugins_of
 from ..profile.spec import LayerSpec
 from ..reader.data import CancelledError, DataWriteError
 from ..reader.layers import LayerMissingError
 from ..reader.task import Destination, Exported
+from .change_words import ChangeText
 from .losses import LossText
 from .studio import NothingTickedError, Studio
 
@@ -105,7 +107,7 @@ class ExportTab(QWidget):  # type: ignore[misc]
                 self.report.setText(self._explain(CancelledError()))
                 return
             task = self._studio.export(to, title, self._done)
-        except (NothingTickedError, LayerMissingError, TargetError) as error:
+        except (NothingTickedError, LayerMissingError, TargetError, OpenRefusedError) as error:
             self.report.setText(self._explain(error))
             return
         self.report.setText(self.tr("Export under way…"))
@@ -126,14 +128,17 @@ class ExportTab(QWidget):  # type: ignore[misc]
         return Destination(path, zipped, held)
 
     def _question(self, held: Held, zipped: bool) -> str:
+        changes = ChangeText(self).lines(self._studio.foresee(held.path))
         if zipped:
-            return str(self.tr("Replace the archive {path}?")).format(path=held.path)
+            text = str(self.tr("Replace the archive {path}?")).format(path=held.path)
+            return "\n\n".join([text, *changes])
         text = self.tr("Replace the profile “{name}” in {path}? Its {count} file(s) go.")
         lines = [str(text).format(name=held.label, path=held.path, count=held.files)]
         if held.foreign:
             kept = str(self.tr("Kept, as they are not of a profile: {files}"))
             shown = ", ".join(held.foreign[:_NAMED]) + (" …" if len(held.foreign) > _NAMED else "")
             lines.append(kept.format(files=shown))
+        lines += changes
         return "\n\n".join(lines)
 
     def _ask(self, question: str) -> bool:
@@ -188,6 +193,9 @@ class ExportTab(QWidget):  # type: ignore[misc]
                 layer=error.layer, reason=error.reason
             )
         known = {
+            OriginChangedError: self.tr(
+                "The opened profile has changed or is no longer there ({0}): open it again."
+            ),
             NothingTickedError: self.tr("No layer is ticked."),
             CancelledError: self.tr("Export cancelled: nothing was written."),
             LayerMissingError: self.tr("The layer “{0}” is no longer readable in the project."),

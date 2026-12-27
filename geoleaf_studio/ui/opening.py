@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Opening a profile into the draft, as one gesture that can be undone.
+
+A profile this draft wrote comes back into it: what was changed elsewhere becomes settings of the
+user. Any other takes the place of the draft, and QGIS gives it nothing until it is asked to.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from qgis.core import QgsApplication
+from qgis.PyQt.QtCore import QObject
+
+from ..output.source import OpenRefusedError, mark_of, read_profile
+from ..profile.commands import Command
+from ..profile.compile import write_out
+from ..profile.descriptor import load_descriptor
+from ..profile.open_draft import Opened, SetAside, is_of, merged_onto, opened_draft
+from ..reader.layers import LayerMissingError
+from ..reader.task import ExportTask
+from ..reader.ties import suggested
+from .studio import Studio
+
+
+@dataclass(frozen=True)
+class Welcome:
+    """What an opening did: `kept` lists the changes made elsewhere, for a profile written here."""
+
+    label: str
+    merged: bool
+    layers: int
+    tied: int
+    aside: tuple[SetAside, ...]
+    kept: tuple[tuple[str, str], ...] = ()
+
+
+Done = Callable[[Welcome | None, Exception | None], None]
+
+
+def take(studio: Studio, opened: Opened) -> Welcome:
+    """Puts an opened profile in the draft."""
+    before = studio.draft
+    kept: tuple[tuple[str, str], ...] = ()
+    merged = is_of(before, opened)
+    if merged:
+        held = write_out(before, load_descriptor())
+        try:
+            fresh = write_out(studio.again().draft, load_descriptor())
+        except LayerMissingError:
+            fresh = held
+        draft, kept = merged_onto(before, opened, held, fresh)
+    else:
+        draft = opened_draft(opened)
+        draft = replace(draft, links=suggested(studio.layers(), draft, before.links))
+    studio.remember(opened)
+    studio.execute(Command("open", lambda _: draft, {"name": opened.id}))
+    studio.marks.put(Path(opened.origin), mark_of(opened.documents))
+    ids = draft.layer_ids()
+    count = sum(i in draft.links for i in ids)
+    return Welcome(studio.label(), merged, len(ids), count, opened.aside, kept)
+
+
+def open_profile(studio: Studio, path: Path, title: str, done: Done) -> ExportTask:
+    """Reads a profile in the background, then takes it in the draft."""
+    asked = studio.draft
+
+    def finished(opened: Opened | None, error: Exception | None) -> None:
+        studio.freed()
+        if opened is None:
+            done(None, error)
+        elif studio.draft is not asked:
+            done(None, OpenRefusedError("meanwhile"))
+        else:
+            done(take(studio, opened), None)
+
+    def work(report: Callable[[float], bool]) -> Opened:
+        return read_profile(path, lambda: report(50))
+
+    task = ExportTask(title, work, finished)
+    studio.busy(task)
+    QgsApplication.taskManager().addTask(task)
+    return task
+
+
+class OpeningText(QObject):  # type: ignore[misc]
+    """What the window says of an opening."""
+
+    def refused(self, error: Exception | None) -> str:
+        known = {
+            "missing": self.tr("it is no longer there"),
+            "no-profile": self.tr("it holds no profile.json"),
+            "several-profiles": self.tr("it holds several profiles: open one of them"),
+            "not-a-zip": self.tr("this is not a zip archive"),
+            "too-many-entries": self.tr("it holds too many files"),
+            "too-large": self.tr("it is larger than GeoLeaf takes"),
+            "ratio": self.tr("a file in it unpacks out of measure"),
+            "encrypted": self.tr("it is locked by a password"),
+            "corrupt": self.tr("it is damaged"),
+            "meanwhile": self.tr("the profile was changed in the meantime"),
+        }
+        why = error.why if isinstance(error, OpenRefusedError) else ""
+        reason = known.get(why) or (str(error) if error else self.tr("cancelled"))
+        return str(self.tr("Not opened: {reason}.")).format(reason=reason)
+
+    def _aside(self, aside: tuple[SetAside, ...]) -> list[str]:
+        known = {
+            "not-in-profile": self.tr("not a file of a profile"),
+            "unsafe-path": self.tr("leads out of the profile"),
+            "link": self.tr("a link, not a file"),
+            "duplicate": self.tr("there twice"),
+            "invalid-json": self.tr("cannot be read"),
+            "not-sanitized": self.tr("an icon that does more than draw"),
+        }
+        if not aside:
+            return []
+        lines = [f"• {a.path[:200]} — {known.get(a.why, a.why)}" for a in aside[:_SHOWN]]
+        more = [f"… +{len(aside) - _SHOWN}"] if len(aside) > _SHOWN else []
+        return [str(self.tr("Left aside:")), *lines, *more]
+
+    def welcome(self, done: Welcome) -> str:
+        """What was opened, and what the user can do from there."""
+        head = str(self.tr("“{name}” opened: {count} layer(s), {tied} tied to this project."))
+        lines = [head.format(name=done.label, count=done.layers, tied=done.tied)]
+        if not done.merged:
+            lines.append(
+                str(
+                    self.tr(
+                        "Nothing in it changes until you say, in the Layers tab, what each layer "
+                        "takes from QGIS."
+                    )
+                )
+            )
+        elif done.kept:
+            text = self.tr("{count} change(s) made elsewhere are kept, as settings of yours:")
+            lines.append(str(text).format(count=len(done.kept)))
+            shown = [f"• {p} — {k.lstrip('/').replace('/', '.')}" for p, k in done.kept[:_SHOWN]]
+            more = [f"… +{len(done.kept) - _SHOWN}"] if len(done.kept) > _SHOWN else []
+            lines += [*shown, *more]
+        else:
+            lines.append(str(self.tr("Nothing was changed in it elsewhere.")))
+        return "\n".join([*lines, *self._aside(done.aside)])
+
+
+_SHOWN = 8

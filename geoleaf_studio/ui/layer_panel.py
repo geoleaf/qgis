@@ -23,7 +23,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..profile.checks import HEAVY_FILE
 from ..profile.session import MAX_PRECISION
-from ..profile.spec import BASEMAP, FLATGEOBUF, GEOJSON, IMAGE, PICTURES, SERVED
+from ..profile.spec import BASEMAP, DATA, FLATGEOBUF, GEOJSON, IMAGE, PICTURES, SERVED
 from .losses import LossText
 from .services import ServiceText
 from .studio import Studio
@@ -84,15 +84,18 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
                 self.weight.clear()
                 self.lost.clear()
                 return
-            picture = held[1].format in PICTURES
+            picture, takes = held[1].format in PICTURES, DATA in held[1].takes
+            for field in (self.fields, self.format):
+                field.setEnabled(takes)
             for field in (self.fields, self.precision):
                 self._form.setRowVisible(field, not picture)
             if not picture:
                 self._fill_fields(layer, held[1].fields, self._studio.needed(held[0]))
             self.precision.setValue(held[1].precision)
-            self.precision.setEnabled(held[1].format == GEOJSON)
+            self.precision.setEnabled(held[1].format == GEOJSON and takes)
             self._fill_formats(layer, held[1].format)
-            self.weight.setText(self._weight(held[1].format))
+            text = self._weight(held[1].format) if takes else self.tr("As in the profile")
+            self.weight.setText(text)
             self.lost.setPlainText(self._lost(style))
         finally:
             self._filling = False

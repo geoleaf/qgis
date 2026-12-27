@@ -305,10 +305,10 @@ def put_back(layer: str, documents: Mapping[str, Json], assets: Mapping[str, Dat
     return Command("put-back", apply, {"name": layer})
 
 
-def put_basemap_link(basemap: str, link: LayerLink) -> Command:
-    """Ties a basemap to its layer of QGIS; its entry comes with the project."""
-    _guarded(basemap)
-    return Command("put-layer", lambda d: with_links(d, {basemap: link}))
+def put_link(layer: str, link: LayerLink) -> Command:
+    """Ties a layer or a basemap to its layer of QGIS, and reads nothing of it."""
+    _guarded(layer)
+    return Command("put-layer", lambda d: with_links(d, {layer: link}))
 
 
 def is_theirs(draft: Draft, path: str, pointer: str) -> bool:

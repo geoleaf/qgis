@@ -20,16 +20,18 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..profile.paths import layer_config_path, layer_style_path
-from ..profile.spec import BASEMAP, GEOJSON, IMAGE, SERVED
+from ..profile.spec import BASEMAP, GEOJSON, IMAGE, SERVED, LayerLink
 from ..reader.layers import is_exportable, style_names
 from ..reader.services import why_refused
 from .file_form import FileForm
 from .layer_panel import LayerPanel
 from .services import ServiceText
 from .studio import Studio
+from .tie_panel import TiePanel
 from .validation_tab import tip
 
-GROUP, LAYER, STYLE, MISSING, REFUSED = "group", "layer", "style", "missing", "refused"
+GROUP, LAYER, STYLE = "group", "layer", "style"
+MISSING, UNTIED, REFUSED = "missing", "untied", "refused"
 KIND = Qt.ItemDataRole.UserRole
 SOURCE = KIND + 1
 _STATES = Qt.CheckState
@@ -65,10 +67,16 @@ class LayersTab(QWidget):  # type: ignore[misc]
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.default = QPushButton(self.tr("Make this the default style"))
         self.default.setObjectName("DefaultStyleButton")
-        self.panel = LayerPanel(studio)
+        self.panel, self.ties = LayerPanel(studio), TiePanel(studio)
+        self._untied: dict[str, str] = {}
         self.form = FileForm(studio)
         self.parts = QTabWidget()
-        self.parts.addTab(self.panel, self.tr("Data and losses"))
+        data, column = QWidget(), QVBoxLayout()
+        data.setLayout(column)
+        column.addWidget(self.ties)
+        column.addWidget(self.panel)
+        column.addStretch(1)
+        self.parts.addTab(data, self.tr("Data and losses"))
         self.parts.addTab(self.form, self.tr("Settings"))
         above, split = QWidget(), QSplitter(Qt.Orientation.Vertical)
         rows_of = QVBoxLayout(above)
@@ -151,6 +159,13 @@ class LayersTab(QWidget):  # type: ignore[misc]
         for layer_id in self._studio.missing():
             text = self.tr("{layer} (no longer in the project)").format(layer=layer_id)
             self._row(self.tree.invisibleRootItem(), text, MISSING, layer_id)
+        self._untied = self._studio.untied()
+        if self._untied:
+            only = self._row(
+                self.tree.invisibleRootItem(), self.tr("Only in the profile"), GROUP, ""
+            )
+            for layer_id, name in self._untied.items():
+                self._row(only, name, UNTIED, layer_id)
         for row in rows(self.tree.invisibleRootItem()):
             key = self._key(row)
             row.setExpanded(key not in shut if key in known else row.data(0, KIND) == GROUP)
@@ -200,6 +215,8 @@ class LayersTab(QWidget):  # type: ignore[misc]
         for i in range(root.childCount()):
             self._sync(root.child(i))
         self.tree.blockSignals(False)
+        if self._untied != self._studio.untied():  # a profile was opened, or a layer tied
+            self._schedule()
         self._selected()
 
     def _sync(self, row: QTreeWidgetItem) -> tuple[int, int]:
@@ -210,7 +227,7 @@ class LayersTab(QWidget):  # type: ignore[misc]
             on, whole = sum(c[0] for c in counts), sum(c[1] for c in counts)
             row.setCheckState(0, _state(on, whole))
             return on, whole
-        if kind == MISSING:
+        if kind in (MISSING, UNTIED):
             row.setCheckState(0, _STATES.Checked)
             return 1, 1
         if kind == REFUSED:
@@ -224,11 +241,14 @@ class LayersTab(QWidget):  # type: ignore[misc]
             child.setText(1, self.tr("default") if names[:1] == [child.text(0)] else "")
         whole = max(row.childCount(), len(names))
         row.setCheckState(0, _state(len(names), whole) if whole else _state(int(bool(held)), 1))
-        row.setText(1, self._how(source, held[1].format) if held else "")
+        row.setText(1, self._how(source, held[1]) if held else "")
         return int(held is not None), 1
 
-    def _how(self, source: str, form: str) -> str:
-        """What goes out of a layer: its size, or that it stays at its service."""
+    def _how(self, source: str, link: LayerLink) -> str:
+        """What goes out of a layer: its size, or that it stays at its service, or as opened."""
+        if not link.takes:
+            return str(self.tr("as in the profile"))
+        form = link.format
         served = {
             BASEMAP: self.tr("basemap"),
             IMAGE: self.tr("served image"),
@@ -249,7 +269,9 @@ class LayersTab(QWidget):  # type: ignore[misc]
         elif kind == GROUP:
             layers = [r.data(0, SOURCE) for r in rows(row) if r.data(0, KIND) == LAYER]
             self._studio.tick(layers, on)
-        elif kind == MISSING:
+            for held in [r.data(0, SOURCE) for r in rows(row) if r.data(0, KIND) == UNTIED]:
+                self._studio.forget(held)
+        elif kind in (MISSING, UNTIED):
             self._studio.forget(source)
             self._schedule()
         else:
@@ -268,6 +290,17 @@ class LayersTab(QWidget):  # type: ignore[misc]
         row = self.tree.currentItem()
         kind = row.data(0, KIND) if row is not None else ""
         source = row.data(0, SOURCE) if kind in (LAYER, STYLE) else ""
+        held = self._studio.linked(source) if source else None
+        if kind in (MISSING, UNTIED):
+            self.ties.show_layer(row.data(0, SOURCE))
+            self.panel.show_layer("")
+            self.panel.setVisible(False)
+            path = layer_config_path(row.data(0, SOURCE))
+            self.form.show_file(path if path in self._studio.draft.files else "")
+            self.default.setEnabled(False)
+            return
+        self.ties.show_layer(held[0] if held else "")
+        self.panel.setVisible(True)
         self.panel.show_layer(source, row.text(0) if kind == STYLE else "")
         self._show_settings(source, row.text(0) if kind == STYLE else "")
         ticked = kind == STYLE and row.checkState(0) == _STATES.Checked
@@ -288,6 +321,16 @@ class LayersTab(QWidget):  # type: ignore[misc]
         """Shows the setting a finding is about."""
         self.select(source, style)
         self.parts.setCurrentWidget(self.form)
+        self.form.lead_to(pointer)
+
+    def lead_to_file(self, layer_id: str, path: str, pointer: str) -> None:
+        """The same, for a layer that is only in the profile."""
+        for row in rows(self.tree.invisibleRootItem()):
+            if row.data(0, KIND) == UNTIED and row.data(0, SOURCE) == layer_id:
+                self.tree.setCurrentItem(row)
+                self.tree.scrollToItem(row)
+        self.parts.setCurrentWidget(self.form)
+        self.form.show_file(path)
         self.form.lead_to(pointer)
 
     def select(self, source: str, style: str = "") -> None:

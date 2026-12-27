@@ -3,12 +3,23 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from qgis.core import QgsProject
 from qgis.gui import QgsDockWidget
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QAction, QKeySequence
-from qgis.PyQt.QtWidgets import QLabel, QTabWidget, QToolBar, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import (
+    QFileDialog,
+    QLabel,
+    QMenu,
+    QTabWidget,
+    QToolBar,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..profile.findings import Issue
 from ..profile.paths import CORE_DIR, PLUGINS_DIR, PROFILE_FILE
@@ -16,6 +27,7 @@ from ..profile.session import Step
 from ..profile.validate import Validation
 from .export_tab import ExportTab
 from .layers_tab import LayersTab
+from .opening import OpeningText, Welcome, open_profile
 from .project_tab import ProjectTab
 from .settings_tabs import CoreTab, ModulesTab
 from .studio import Studio
@@ -40,7 +52,10 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         body, bar, self.tabs = QWidget(), QToolBar(), QTabWidget()
         self.undo = self._action(bar, QKeySequence.StandardKey.Undo, self._undo)
         self.redo = self._action(bar, QKeySequence.StandardKey.Redo, self._redo)
+        self._opener(bar)
         self.notice = QLabel()
+        self.notice.setTextFormat(Qt.TextFormat.PlainText)
+        self.notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.notice.setWordWrap(True)
         self.tabs.addTab(self.project_tab, self.tr("Project"))
         self.tabs.addTab(self.layers_tab, self.tr("Layers"))
@@ -64,6 +79,56 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         action.triggered.connect(lambda *_: run())
         bar.addAction(action)
         return action
+
+    def _opener(self, bar: QToolBar) -> None:
+        """The button that opens a profile, or starts a new one."""
+        button, menu = QToolButton(), QMenu(self)
+        button.setText(self.tr("Profile"))
+        button.setObjectName("ProfileButton")
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu.addAction(self.tr("Open a folder…")).triggered.connect(self._pick_folder)
+        menu.addAction(self.tr("Open a zip archive…")).triggered.connect(self._pick_archive)
+        menu.addAction(self.tr("Start a new one")).triggered.connect(self._start_afresh)
+        button.setMenu(menu)
+        bar.addWidget(button)
+
+    def _pick_folder(self, *_: Any) -> None:
+        chosen = QFileDialog.getExistingDirectory(self, self.tr("Folder of the profile"))
+        if chosen:
+            self.open_profile(Path(chosen))
+
+    def _pick_archive(self, *_: Any) -> None:
+        kinds = self.tr("Zip archives (*.zip)")
+        chosen, _kind = QFileDialog.getOpenFileName(
+            self, self.tr("Archive of the profile"), "", kinds
+        )
+        if chosen:
+            self.open_profile(Path(chosen))
+
+    def _start_afresh(self, *_: Any) -> None:
+        self._typed()
+        self.studio.start_afresh()
+        self._say("")
+
+    def open_profile(self, path: Path) -> None:
+        """Opens a profile; the window says how it went."""
+        self._typed()
+        if self.studio.is_busy():
+            self._say(self.tr("An export or an opening is under way."))
+            return
+        self._say(self.tr("Opening {path}…").format(path=path))
+        text = OpeningText(self)
+
+        def done(found: Welcome | None, error: Exception | None) -> None:
+            self._say(text.welcome(found) if found else text.refused(error))
+            if found:
+                self.tabs.setCurrentWidget(self.layers_tab)
+
+        open_profile(self.studio, path, self.tr("Opening a GeoLeaf profile"), done)
+
+    def _say(self, text: str) -> None:
+        self.notice.setText(text)
+        self.notice.setVisible(bool(text))
 
     def _typed(self) -> None:
         """Takes what is being typed: a toolbar button does not take the focus."""
@@ -101,6 +166,10 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
             style = styles.get(parts[-1].removesuffix(".json"), "")
             self.layers_tab.lead_to(link.source, style, issue.pointer)
             return
+        if parts[0] == "layers" and parts[1] in self.studio.untied():
+            self.tabs.setCurrentWidget(self.layers_tab)
+            self.layers_tab.lead_to_file(parts[1], issue.path, issue.pointer)
+            return
         tabs: dict[str, CoreTab | ModulesTab] = {
             CORE_DIR: self.core_tab,
             PLUGINS_DIR: self.modules_tab,
@@ -116,8 +185,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         self.validation_tab.reset()
         self.layers_tab.rebuild()
         text = self.tr("The settings kept in this project cannot be read; starting afresh.")
-        self.notice.setText(text)
-        self.notice.setVisible(self.studio.unreadable)
+        self._say(text if self.studio.unreadable else "")
         self._changed()
 
     def _changed(self) -> None:
@@ -148,6 +216,10 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
             "restore": self.tr("{key} back to its first value"),
             "add-module": self.tr("module {name} added"),
             "remove-module": self.tr("module {name} removed"),
+            "open": self.tr("profile {name} opened"),
+            "new": self.tr("new profile"),
+            "tie": self.tr("layer tied to “{name}”"),
+            "takes": self.tr("what comes from QGIS"),
             "add-file": self.tr("file added"),
         }
         given = step.command.names
