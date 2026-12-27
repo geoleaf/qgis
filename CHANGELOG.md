@@ -4,6 +4,8 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 
 - Tick the layers of a QGIS project, by group if you like, and export them as a GeoLeaf
