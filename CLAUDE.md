@@ -1,8 +1,8 @@
 # GeoLeaf Studio pour QGIS
 
 Plugin QGIS (PyQGIS, QGIS 4, Python 3.12) qui écrit un profil GeoLeaf-JS depuis un projet QGIS.
-Spécification et roadmap : dans le dépôt voisin `geoleaf-js`, `_docs_projet/vision/CDC_plugin-qgis.md`
-et `_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md`. Aucun statut de sprint ici.
+Spécification et décisions : `docs/reference/fiche-plugin.md`. Roadmap de réalisation close ; le backlog est dans le
+dépôt voisin `geoleaf-js`, `_docs_projet/registres/backlog_technique.md`. Aucun statut de sprint ici.
 
 Dépôt GitHub : `geoleaf/qgis`, privé jusqu'à la publication du plugin, puis public avec son historique.
 

@@ -7,14 +7,14 @@
 
 - Préparer un sprint → `/plan-sprint` (aucune écriture avant approbation).
 - Nouvelle fonctionnalité ou correctif → `/feature`.
-- Modifier le CDC → `/maj-cdc` ; refaire la roadmap → `/roadmap`.
+- Modifier la fiche du plugin (`docs/reference/fiche-plugin.md`) → `/maj-cdc` ; refaire la roadmap → `/roadmap`.
 - Fin de session significative (un commit qui change le comportement observable, la structure, les
   dépendances ou le contrat) → `/fin-session` ; fin de sprint → `/fin-session sprint`.
 - Fusionner et pousser → `/livrer-branche`.
 - Vérifier avant d'affirmer : une case de roadmap ou un comportement de QGIS se re-vérifie dans le code,
   par un test ou dans QGIS.
 - Décision structurante (dépendance, format, frontière entre couches, licence) : proposée à l'éditeur,
-  puis écrite dans les décisions du CDC.
+  puis écrite dans les décisions de la fiche.
 
 ## Taille et forme du code
 
