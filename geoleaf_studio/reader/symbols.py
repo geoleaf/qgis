@@ -30,6 +30,12 @@ _BRUSH: dict[str, tuple[str, int, int | None]] = {
     "f_diagonal": ("diagonal", 8, 135),
     "diagonal_x": ("x", 8, None),
 }
+# What GeoLeaf does otherwise with a kind of hatch: on the map, or in the legend.
+_HATCH_LOSS = {
+    "diagonal": Loss("hatch-diagonal"),
+    "horizontal": Loss("hatch-legend"),
+    "vertical": Loss("hatch-legend"),
+}
 _DEFAULT_RADIUS = 4
 _NOISE = 1e-6  # QGIS writes rounding noise where no offset was ever set
 _TWO = 2
@@ -202,8 +208,8 @@ def _simple_fill(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json:
     if brush in _BRUSH:
         kind, spacing, angle = _BRUSH[brush]
         out["hatch"] = _hatch(kind, spacing, angle, (*fill, 1))
-        if kind == "diagonal":
-            lost.append(Loss("hatch-diagonal"))
+        if kind in _HATCH_LOSS:
+            lost.append(_HATCH_LOSS[kind])
     elif brush not in ("solid", "no"):
         lost.append(Loss("brush", brush))
     return out
@@ -221,8 +227,9 @@ def _line_pattern(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json
     angle = layer.lineAngle() % 180
     stroke = (lines.get("color", "#000000"), lines.get("opacity", 1), lines["weight"])
     if angle in (0, 90):
+        lost.append(_HATCH_LOSS["vertical"])
         return _hatch("vertical" if angle else "horizontal", tidy(spacing), None, stroke)
-    lost.append(Loss("hatch-diagonal"))
+    lost.append(_HATCH_LOSS["diagonal"])
     return _hatch("diagonal", tidy(spacing), tidy(90 - angle), stroke)
 
 

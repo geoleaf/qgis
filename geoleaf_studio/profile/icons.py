@@ -18,6 +18,7 @@ from .paths import module_path
 from .spec import Drawing, IconSet, LayerSpec
 
 SPRITE = "icons/qgis.svg"
+_PREFIX = "qgis-"  # the legend of GeoLeaf looks for another name without one
 _TAXONOMY = module_path("taxonomy")
 _RASTER = 24  # pixels: the size GeoLeaf draws an icon at, for an `iconSize` of 1
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
@@ -32,8 +33,8 @@ def _symbol(name: str, drawing: Drawing, side: float) -> str:
     gap = (side - drawing.side) / 2
     shapes = "".join(f'<path fill="{c}" d="{_moved(d, gap)}"/>' for d, c in drawing.shapes)
     # GeoLeaf strokes a shape that does not say it has no stroke; it knows no « none ».
-    head = f'<symbol id="{name}" viewBox="0 0 {side:g} {side:g}" stroke="#00000000" fill="none">'
-    return f"{head}{shapes}</symbol>"
+    look = f'viewBox="0 0 {side:g} {side:g}" stroke="#00000000" fill="none"'
+    return f'<symbol id="{_PREFIX}{name}" {look}>{shapes}</symbol>'
 
 
 def _sets(specs: Sequence[LayerSpec]) -> dict[str, IconSet]:
@@ -72,6 +73,7 @@ def _taxonomy(profile: str, sets: dict[str, IconSet]) -> Json:
         "enabled": True,
         "icons": {
             "spriteUrl": f"../profiles/{profile}/{SPRITE}",
+            "symbolPrefix": _PREFIX,
             "iconSize": round(_side(sets) / _RASTER, 4),
         },
         "taxonomies": {

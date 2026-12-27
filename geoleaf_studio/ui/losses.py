@@ -42,6 +42,7 @@ class LossText(QObject):  # type: ignore[misc]
             "casing-by-class": self.tr("Line casing: GeoLeaf draws one for a whole layer only"),
             "brush": self.tr("Fill pattern “{0}”"),
             "hatch-diagonal": self.tr("Diagonal hatching: GeoLeaf draws it as short dashes"),
+            "hatch-legend": self.tr("Horizontal or vertical hatching: its legend box stays empty"),
             "hatch-dots": self.tr("Point pattern: drawn as small dots"),
             "hatch-background": self.tr("Fill {0} under a hatching: only the hatching is drawn"),
             "marker-shape": self.tr("Marker “{0}”: drawn as a disc"),

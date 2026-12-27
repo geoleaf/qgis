@@ -19,7 +19,7 @@ PLAIN = replace(LAYER, id="w", icons=None)
 def test_each_class_has_its_drawing_centred_in_one_common_square() -> None:
     root = ET.fromstring(sprite_of([LAYER, PLAIN]))  # noqa: S314 — written just above
     small, large = list(root)
-    assert [small.get("id"), large.get("id")] == ["v-1", "v-2"]
+    assert [small.get("id"), large.get("id")] == ["qgis-v-1", "qgis-v-2"]
     assert small.get("viewBox") == large.get("viewBox") == "0 0 24 24"
     assert small[0].get("d") == "M6 6L18 6L18 18Z"
     assert large[0].get("d") == "M0 0L24 0L24 24Z"
@@ -29,7 +29,11 @@ def test_each_class_has_its_drawing_centred_in_one_common_square() -> None:
 def test_the_taxonomy_names_the_icon_of_each_value() -> None:
     draft = put_icons([LAYER, PLAIN]).apply(empty_draft("carte"))
     held = content(draft, TAXONOMY)
-    assert held["icons"] == {"spriteUrl": f"../profiles/carte/{SPRITE}", "iconSize": 1}
+    assert held["icons"] == {
+        "spriteUrl": f"../profiles/carte/{SPRITE}",
+        "symbolPrefix": "qgis-",
+        "iconSize": 1,
+    }
     assert held["taxonomies"]["v"]["categoryField"] == "gl_class_base"
     assert held["taxonomies"]["v"]["categories"] == {
         "1": {"svgId": "v-1", "marker": False, "label": "Petit"},

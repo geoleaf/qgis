@@ -29,6 +29,8 @@ _MAX_PT = 72
 _Type = QMetaType.Type
 _AS_IS = {_Type.QString, _Type.Int, _Type.UInt, _Type.LongLong, _Type.ULongLong}
 _AROUND = {"AroundPoint", "OrderedPositionsAroundPoint"}
+# Where QGIS sets no label at all on a line, though a style may ask for it.
+_NOT_ON_LINES = {*_AROUND, "OverPoint", "Free", "OutsidePolygons"}
 _QUADRANT = {
     "AboveLeft": "top-left",
     "Above": "top",
@@ -80,12 +82,12 @@ def labels_of(layer: QgsVectorLayer, slot: Slot, radius: float) -> Labels:
         return out
     if isinstance(labeling, QgsVectorLayerSimpleLabeling):
         settings = labeling.settings()
-        if not settings.drawLabels:
+        if not _is_drawn(layer, settings):
             return out
         root, scales = single_rule(settings), _own_scales(settings)
     elif isinstance(labeling, QgsRuleBasedLabeling):
         root = labeling.rootRule()
-        shown = [(r, s) for r, s in _rules(root) if r.settings() and r.settings().drawLabels]
+        shown = [(r, s) for r, s in _rules(root) if _is_drawn(layer, r.settings())]
         if not shown:
             return out
         settings = shown[0][0].settings()
@@ -110,6 +112,13 @@ def labels_of(layer: QgsVectorLayer, slot: Slot, radius: float) -> Labels:
     if any(scales):
         out.content["labelScale"] = scales_json(scales)
     return out
+
+
+def _is_drawn(layer: QgsVectorLayer, settings: QgsPalLayerSettings | None) -> bool:
+    if settings is None or not settings.drawLabels:
+        return False
+    on_lines = layer.geometryType() == Qgis.GeometryType.Line
+    return not (on_lines and settings.placement.name in _NOT_ON_LINES)
 
 
 def _own_scales(settings: QgsPalLayerSettings) -> Scales:

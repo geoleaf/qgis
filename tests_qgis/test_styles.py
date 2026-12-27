@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from qgis.core import (
+    Qgis,
     QgsCategorizedSymbolRenderer,
     QgsClassificationRange,
     QgsExpressionContextUtils,
@@ -313,6 +314,22 @@ def test_labels_read_as_in_qgis() -> None:
             seen = " ".join(got.replace("\u00a0", " ").replace(";", " ").split())
             want = {k: v.replace(";", " ") for k, v in want.items()}  # cut when drawn
             assert seen == " ".join(want.get(feature, "").split()), f"cas {i} {seen!r} {want}"
+
+
+def test_a_label_qgis_never_sets_on_a_line_stays_out() -> None:
+    layer = QgsVectorLayer("LineString?crs=EPSG:3857&field=nom:string", "Lignes", "memory")
+    feature = QgsFeature(layer.fields())
+    feature.setAttributes(["Oyapock"])
+    feature.setGeometry(QgsGeometry.fromWkt("LINESTRING(0 0, 30 5, 60 0)"))
+    layer.dataProvider().addFeature(feature)
+    layer.updateExtents()
+    layer.setLabelsEnabled(True)
+    for placement in Qgis.LabelPlacement:
+        settings = QgsPalLayerSettings()
+        settings.fieldName, settings.placement = "nom", placement
+        layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+        reading = read_styles(layer, style_links(style_names(layer)))[0][1]
+        assert ("label" in reading.content) == bool(labelled(layer)), placement.name
 
 
 RICH: dict[str, set[str]] = {

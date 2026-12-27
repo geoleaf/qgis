@@ -237,6 +237,10 @@
         <translation>Hachure diagonale : GeoLeaf la dessine en petits tirets</translation>
     </message>
     <message>
+        <source>Horizontal or vertical hatching: its legend box stays empty</source>
+        <translation>Hachure horizontale ou verticale : sa case de légende reste vide</translation>
+    </message>
+    <message>
         <source>Point pattern: drawn as small dots</source>
         <translation>Motif de points : dessiné en petits points</translation>
     </message>

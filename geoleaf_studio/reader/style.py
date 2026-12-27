@@ -85,6 +85,8 @@ def read_style(layer: QgsVectorLayer, style: str, icons: bool = False) -> Readin
     return Reading(out, tuple(dict.fromkeys(work.lost)), tuple(work.computed), drawings, found)
 
 
+# The disc under an icon: not seen, yet clicked, and without which the legend has no entry.
+_UNDER = {"fillOpacity": 0.01, "weight": 0}
 _Drawing = tuple[Json, IconSet | None, float, tuple[float, float], bool]
 
 
@@ -111,6 +113,8 @@ def _drawn(renderer: QgsFeatureRenderer | None, work: _Work) -> _Drawing:
     for rank, look in enumerate(looks, 1):
         taken = icons is not None and any(i.value == str(rank) for i in icons.icons)
         work.lost.extend(x for x in look.lost if not (taken and x in look.spared))
+        if taken:
+            look.style.update(_UNDER)
     if classes.computed:
         work.computed.append(classes.computed)
     scales = _scales(classes.drawn, work.lost)
@@ -185,16 +189,19 @@ def _shared(styles: list[Json]) -> None:
 
 
 def _full(style: Json) -> Json:
-    """A plain fill as a hatch without gaps: beside a hatched class, a fill is not drawn."""
+    """A plain fill as a hatch without gaps: beside a hatched class, a fill is not drawn.
+
+    Upright lines as wide as their spacing: they meet without overlapping, and the legend, which
+    knows neither the angle nor the horizontal lines, fills its box with them too."""
     return {
         "enabled": True,
-        "type": "horizontal",
-        "angleDeg": None,
+        "type": "diagonal",
+        "angleDeg": 0,
         "spacingPx": 2,
         "stroke": {
             "color": style.get("fillColor", "#000000"),
             "opacity": style.get("fillOpacity", 0),
-            "widthPx": 4,
+            "widthPx": 2,
         },
         "renderMode": "pattern_only",
     }
