@@ -33,8 +33,7 @@ You need QGIS 4.
 The profile is a subfolder named after the identifier of the profile. Put it in the `profiles/` folder of your
 GeoLeaf site; its `README.md` says how to declare it and which plugins to install.
 
-The identifier follows the name while the profile is empty. Once a layer is ticked, only its own field changes it,
-in the **Project** tab: another identifier makes a new map beside the former one.
+The identifier follows the name until the profile goes out. After an export, only its own field changes it, in the **Project** tab: another identifier makes a new map beside the former one.
 
 The report lists what could not be carried over, layer by layer and style by style.
 

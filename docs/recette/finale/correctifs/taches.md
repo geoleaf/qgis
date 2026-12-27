@@ -15,3 +15,16 @@ Un écart = une tâche = un test qui échoue avant et passe après. Ordre : P1, 
 - [x] **A11 (P3)** Un chemin du poste après « = » n'est pas vu. `chemin=/home/…` ne donne ni erreur ni avertissement. Preuve : Reproduit sur `profile/advice.py`.
 - [x] **A12 (P3)** Deux erreurs ne sont pas traduites. Archive abîmée et dossier sans droit de lecture donnent un texte technique. Preuve : Reproduit.
 - [x] **A13 (P3)** Textes et accessibilité à finir. Trois listes sans nom pour un lecteur d'écran ; note de l'onglet Modules au milieu ; « Oui » près d'une case décochée ; noms internes de QGIS dans les pertes ; « Kio » en anglais ; espace manquante avant « : ». Preuve : Captures 011, 015, 022, 031, 041.
+
+## Second tour : constats de la contre-recette (0.9.1), repris dans la 0.9.2
+
+- [x] **C1 (P2)** Une note du README se perdait si le profil était ouvert avant l'export : elle est dite à l'ouverture et à l'export.
+- [x] **C2 (P2)** Un profil nommé après la coche gardait « ma_carte » : l'identifiant suit le nom jusqu'à la première sortie.
+- [x] **C3 (P2)** Un mot de passe dans un lien HTML ou entre parenthèses sortait : les adresses sont cherchées dans tout le texte.
+- [x] **C4 (P3)** A5 n'était pas un défaut : OpenSSH refuse déjà une clé d'une autre sorte. Correctif retiré, il refusait à tort des serveurs neufs.
+- [x] **C5 (P3)** Archive lue sous la forme `/vsizip/{…}` : reconnue.
+- [x] **C6 (P3)** `cle`, `pw`, `pin` ne bloquent que si leur valeur a l'allure d'une clé ; `psw`, `x_pass`, `userpass`, `;pass=` bloquent.
+- [x] **C7 (P3)** Une case oui/non dit « Oui » ou « Non » selon son état ; l'aide de `id` est à jour.
+- [x] **C8 (P3)** Chemins après « = » ou « : » vus pour tous les dossiers usuels.
+- [x] **C9 (P3)** Un identifiant refusé est remplacé par celui en vigueur, et le refus est dit.
+- [x] **C10 (P3)** Une liste de serveurs mal formée ne lève plus d'erreur ; un dossier fermé n'est plus dit étranger.

@@ -33,8 +33,8 @@ Il faut QGIS 4.
 Le profil est un sous-dossier au nom de l'identifiant du profil. Déposez-le dans le dossier `profiles/` de votre
 site GeoLeaf ; le `README.md` qu'il contient dit comment le déclarer et quels greffons installer.
 
-L'identifiant suit le nom tant que le profil est vide. Dès qu'une couche est cochée, il ne change plus que par son
-propre champ, dans l'onglet **Projet** : un autre identifiant crée une nouvelle carte à côté de l'ancienne.
+L'identifiant suit le nom tant que le profil n'est pas sorti. Après un export, il ne change plus que par son propre
+champ, dans l'onglet **Projet** : un autre identifiant crée une nouvelle carte à côté de l'ancienne.
 
 Le compte rendu liste ce qui n'a pas pu être repris, couche par couche et style par style.
 

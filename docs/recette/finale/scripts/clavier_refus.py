@@ -5,7 +5,7 @@ import zipfile
 
 from qgis.core import QgsRasterLayer
 from qgis.PyQt.QtTest import QTest
-from qgis.PyQt.QtWidgets import QApplication, QPushButton
+from qgis.PyQt.QtWidgets import QApplication, QPushButton, QWidget
 
 project = QgsProject()
 project.read(str(DEMO))
