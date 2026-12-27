@@ -12,12 +12,9 @@ from qgis.core import QgsFeature, QgsGeometry, QgsProject, QgsVectorLayer
 
 from demo.build import DemoError, build
 from geoleaf_studio.profile.spec import FLATGEOBUF
-from geoleaf_studio.profile.validate import checker
 from geoleaf_studio.reader.data import CancelledError
-from geoleaf_studio.reader.layers import read_styles, style_links, style_names
 from tests_qgis.support import cities, export, studio_of, wait
 
-ORACLE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "qml-oracle"
 HEAVY = 120_000
 
 
@@ -68,24 +65,6 @@ def test_export() -> None:
     assert before == after and not project.isDirty(), "projet modifié par l'export"
 
 
-def test_reference_styles() -> None:
-    """Every reference style reads into a file the schemas accept."""
-    judge = checker("style")
-    seen = 0
-    for path in sorted(ORACLE.glob("*/*.qml")):
-        for kind in ("Point", "LineString", "Polygon"):
-            layer = QgsVectorLayer(f"{kind}?crs=EPSG:4326", "x", "memory")
-            if layer.loadNamedStyle(str(path))[1]:
-                break
-        else:
-            raise AssertionError(f"style illisible : {path}")
-        style = read_styles(layer, style_links(style_names(layer)))[0]
-        refused = judge.check({"id": style.id, **style.content})
-        assert not refused, f"{path} : {refused}"
-        seen += 1
-    assert seen == 15
-
-
 def test_demo_project() -> None:
     """The demo project builds without network, and all its filled layers export together."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -110,11 +89,10 @@ def test_demo_project() -> None:
     styles = {layer.id: layer.styles for layer in layers}
     assert [len(styles[i]) for i in ("communes", "routes", "lieux_d_interet")] == [5, 3, 5]
     areas = {style.label: style.content["style"] for style in styles["communes"]}
-    for name in ("Population", "Dégradé (non repris)"):
-        assert areas[name]["fillOpacity"] == 0.1, f"{name} : le fond de carte est caché"
+    assert areas["Dégradé (non repris)"]["fillOpacity"] == 0.1, "le fond de carte est caché"
     assert areas["Limites"]["fillOpacity"] == 0, "un style repris ne change pas"
     lost = {loss.kind for layer in layers for style in layer.styles for loss in style.lost}
-    assert {"renderer", "extra-layers", "data-defined", "label-expression"} <= lost
+    assert {"renderer", "extra-layers", "data-defined", "rule-scale", "label-line"} <= lost
 
 
 def test_attributes_precision_and_flatgeobuf() -> None:

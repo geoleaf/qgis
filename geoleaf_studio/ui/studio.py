@@ -26,19 +26,21 @@ from ..profile.commands import (
     show_in_theme,
 )
 from ..profile.draft import Draft, content
+from ..profile.icons import put_icons, sprite_of
 from ..profile.paths import identifier, layer_style_path
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
-from ..profile.spec import LayerLink, LayerSpec
+from ..profile.spec import LayerLink, LayerSpec, Loss
 from ..reader.data import DataJob, estimate, prepare
 from ..reader.layers import (
     LayerMissingError,
     describe,
     extent_of,
     is_exportable,
+    read_styles,
     style_links,
     style_names,
 )
-from ..reader.task import Exported, ExportTask, export
+from ..reader.task import Exported, ExportTask, Work, export
 
 SCOPE, KEY = "GeoLeafStudio", "/draft"
 _WORLD = (-180.0, -60.0, 180.0, 75.0)
@@ -213,8 +215,17 @@ class Studio(QObject):  # type: ignore[misc]
         link = self._going(held[0])
         key = (source, link)
         if key not in self._weights:
-            self._weights[key] = estimate(layer, link, self.project)
+            known = {f.name() for f in layer.fields()}
+            added = len(self.needed(held[0]) - known)
+            self._weights[key] = estimate(layer, link, self.project, added)
         return self._weights[key]
+
+    def losses(self, source: str) -> dict[str, tuple[Loss, ...]]:
+        """What each style of a ticked layer leaves behind, by its name in QGIS."""
+        held, layer = self.linked(source), self.project.mapLayer(source)
+        if held is None or layer is None:
+            return {}
+        return {link.name: r.lost for link, r in read_styles(layer, held[1].styles)}
 
     def forget_weights(self) -> None:
         self._weights.clear()
@@ -231,9 +242,8 @@ class Studio(QObject):  # type: ignore[misc]
             if not is_exportable(layer):
                 raise LayerMissingError(i)
         specs = [describe(layer, i, links[i], self._rank(layer)) for i, layer in layers.items()]
-        draft = grouped("read", [*map(put_layer, specs), self._theme(self._sources())]).apply(
-            self.draft
-        )
+        theme = self._theme(self._sources())
+        draft = grouped("read", [*map(put_layer, specs), put_icons(specs), theme]).apply(self.draft)
         bounds = extent_of(layers.values(), self.project)
         self.specs = specs
         jobs = [prepare(layer, i, self._going(i), self.project) for i, layer in layers.items()]
@@ -250,7 +260,12 @@ class Studio(QObject):  # type: ignore[misc]
                 self._keep(held, draft, result)
             done(result, error)
 
-        task = ExportTask(title, lambda report: export(draft, jobs, parent, report), finished)
+        sprite = sprite_of(self.specs)
+
+        def work(report: Callable[[float], bool]) -> Exported:
+            return export(Work(draft, jobs, sprite), parent, report)
+
+        task = ExportTask(title, work, finished)
         self._task = task
         QgsApplication.taskManager().addTask(task)
         return task

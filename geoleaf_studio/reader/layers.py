@@ -25,8 +25,8 @@ from qgis.PyQt.QtXml import QDomDocument
 from ..profile.build import Bounds
 from ..profile.json_text import Json
 from ..profile.paths import identifier, layer_data_dir
-from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, StyleLink, StyleSpec
-from .style import read_style
+from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, Loss, StyleLink, StyleSpec
+from .style import Reading, read_style
 
 WGS84 = "EPSG:4326"
 FGB_FEATURES = 100_000
@@ -95,14 +95,20 @@ def style_links(names: Iterable[str], held: Sequence[StyleLink] = ()) -> tuple[S
     return tuple(out)
 
 
-def read_styles(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> tuple[StyleSpec, ...]:
-    """The chosen styles; one that QGIS no longer has is left out."""
+def read_styles(
+    layer: QgsVectorLayer, links: Sequence[StyleLink]
+) -> list[tuple[StyleLink, Reading]]:
+    """The chosen styles; one that QGIS no longer has is left out, and the current one stands for
+    them all when none is left. Icons go out for one style only: GeoLeaf ties them to the layer."""
     names = layer.styleManager().styles()
-    return tuple(
-        StyleSpec(link.id, link.name, *read_style(stand_in(layer, link.name)))
-        for link in links
-        if link.name in names
-    )
+    held = [link for link in links if link.name in names]
+    held = held or [StyleLink(layer.styleManager().currentStyle(), links[0].id)]
+    alone = len(held) == 1
+    out = [(link, read_style(stand_in(layer, link.name), link.id, alone)) for link in held]
+    for _, reading in out:
+        if reading.has_icons and not alone:
+            reading.lost = (*reading.lost, Loss("icons-one-style"))
+    return out
 
 
 def data_file(layer_id: str, link: LayerLink) -> str:
@@ -120,11 +126,13 @@ def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, rank: int) -
         config: Json = {"plugin": "flatgeobuf", "data": {"url": path, **limit}}
     else:
         config = {"data": {"directory": "data", "file": path.rsplit("/", 1)[-1]}}
-    styles = read_styles(layer, link.styles) or read_styles(
-        layer, [StyleLink(layer.styleManager().currentStyle(), link.styles[0].id)]
-    )
+    read = read_styles(layer, link.styles)
+    icons = read[0][1].icons
+    if icons:
+        config["showIconsOnMap"] = True
+    styles = tuple(StyleSpec(s.id, s.name, r.content, r.lost) for s, r in read)
     geometry = _GEOMETRY[layer.geometryType()]
-    return LayerSpec(layer_id, layer.name(), geometry, styles, config, rank)
+    return LayerSpec(layer_id, layer.name(), geometry, styles, config, rank, icons)
 
 
 def to_wgs84(layer: QgsMapLayer, project: QgsProject) -> QgsCoordinateTransform:

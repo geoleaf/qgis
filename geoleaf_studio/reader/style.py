@@ -1,218 +1,238 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Reads the style a QGIS layer currently draws, as a GeoLeaf style file.
 
-First table, for the end-to-end trial: single and categorized symbols, one simple symbol layer,
-simple labels, scale thresholds. Whatever it does not hold is reported as a `Loss`, never guessed.
+The classes come from `classes`, their looks from `symbols`, the labels from `labels`. Here they
+are put together, with what GeoLeaf takes once for the whole layer. Whatever does not go through
+is reported as a `Loss`, never guessed.
 """
 
 from __future__ import annotations
 
-import math
-import re
+from dataclasses import dataclass, field
 from typing import Any
 
 from qgis.core import (
     Qgis,
-    QgsCategorizedSymbolRenderer,
-    QgsPalLayerSettings,
+    QgsFeatureRenderer,
+    QgsNullSymbolRenderer,
+    QgsPointDistanceRenderer,
     QgsSingleSymbolRenderer,
     QgsSymbol,
     QgsVectorLayer,
-    QgsVectorLayerSimpleLabeling,
 )
+from qgis.PyQt.QtGui import QPainter
 
 from ..profile.json_text import Json
-from ..profile.spec import Loss
+from ..profile.spec import Drawing, Icon, IconSet, Loss
+from .classes import Classes, Drawn, classes_of, narrowed
+from .computed import Computed, Constant, Slot
+from .icons import drawing_of
+from .labels import common, labels_of, scales_json
+from .symbols import Look, fallback, hidden, look_of
 
-# Screen pixels per unit, at the 96 dpi CSS assumes; the names are those of the QGIS files.
-_PX = {"MM": 96 / 25.4, "Point": 96 / 72, "Pixel": 1.0}
-_PT_PER_MM = 72 / 25.4
-_DASH = {"dash": "4 2", "dot": "1 2", "dash dot": "4 2 1 2", "dash dot dot": "4 2 1 2 1 2"}
-_SIMPLE = {"SimpleFill", "SimpleLine", "SimpleMarker"}
-_PLAIN_FIELD = re.compile(r"[\w.-]+")
-_MAX_LABEL_PT = 72
-# An area whose symbol is not carried over: GeoLeaf would fill an empty style with opaque grey.
-_FALLBACK_AREA: Json = {
-    "color": "#555555",
-    "opacity": 1,
-    "weight": 1,
-    "fillColor": "#555555",
-    "fillOpacity": 0.1,
+_KIND = {
+    Qgis.GeometryType.Point: QgsSymbol.SymbolType.Marker,
+    Qgis.GeometryType.Line: QgsSymbol.SymbolType.Line,
+    Qgis.GeometryType.Polygon: QgsSymbol.SymbolType.Fill,
 }
+_ONCE = ("lineCap", "lineJoin")
+_EDGE = "circle-stroke-opacity"
 
 
-def tidy(value: float, digits: int = 2) -> float:
-    """Rounds half up as JavaScript does, and writes a whole number as one."""
-    scale = 10**digits
-    rounded = math.floor(value * scale + 0.5) / scale
-    return int(rounded) if rounded == int(rounded) else rounded
+@dataclass
+class Reading:
+    """A style as GeoLeaf takes it, the attributes to work out for it, and its icons."""
+
+    content: Json
+    lost: tuple[Loss, ...] = ()
+    computed: tuple[Computed, ...] = ()
+    icons: IconSet | None = None
+    has_icons: bool = False
+    """Whether some of its symbols could go out as icons, asked or not."""
 
 
-def _color(value: str, alpha: float) -> tuple[str, float] | None:
-    parts = value.split(",")[:4]
-    if len(parts) < 3 or not all(p.strip().isdigit() for p in parts):  # noqa: PLR2004
+@dataclass
+class _Work:
+    layer: QgsVectorLayer
+    style: str
+    icons: bool
+    lost: list[Loss] = field(default_factory=list)
+    computed: list[Computed] = field(default_factory=list)
+
+    def slot(self, role: str) -> Slot:
+        """A free name for an attribute worked out for this style."""
+        name = f"gl_{role}_{self.style}"
+        while self.layer.fields().indexOf(name) >= 0:
+            name += "_"
+        return Slot(name, self.style)
+
+
+def read_style(layer: QgsVectorLayer, style: str, icons: bool = False) -> Reading:
+    """What `layer` draws now. `style` is the identifier it gets in the profile; `icons` asks for
+    the markers that are not discs to go out as icons, which GeoLeaf ties to a whole layer."""
+    work = _Work(layer, style, icons)
+    renderer: Any = layer.renderer()
+    out, drawings, radius, scales, found = _drawn(renderer, work)
+    if layer.hasScaleBasedVisibility():
+        scales = narrowed(scales, (layer.minimumScale(), layer.maximumScale()))
+    if any(scales):
+        out["scaleConfig"] = scales_json(scales)
+    labels = labels_of(layer, work.slot("label"), radius)
+    out.update(labels.content)
+    if labels.computed:
+        work.computed.append(labels.computed)
+    work.lost.extend([*labels.lost, *_beyond(layer)])
+    return Reading(out, tuple(dict.fromkeys(work.lost)), tuple(work.computed), drawings, found)
+
+
+_Drawing = tuple[Json, IconSet | None, float, tuple[float, float], bool]
+
+
+def _drawn(renderer: QgsFeatureRenderer | None, work: _Work) -> _Drawing:
+    """The style, its icons, the radius of its discs, its scales, whether it has icons."""
+    kind = _KIND[work.layer.geometryType()]
+    if isinstance(renderer, QgsPointDistanceRenderer):
+        work.lost.append(Loss("renderer", renderer.type()))
+        renderer = renderer.embeddedRenderer()
+    if isinstance(renderer, QgsNullSymbolRenderer):
+        return {"style": hidden(kind)}, None, 0, (0, 0), False
+    classes = _classes(renderer, work)
+    if classes is None:
+        work.lost.append(Loss("renderer", renderer.type() if renderer else ""))
+        return {"style": fallback(kind)}, None, 0, (0, 0), False
+    work.lost.extend(classes.lost)
+    if not classes.drawn:
+        return {"style": hidden(kind)}, None, 0, (0, 0), False
+    looks = [look_of(d.symbol, work.layer.opacity()) for d in classes.drawn]
+    found = any(look.icon is not None for look in looks)
+    icons = None
+    if work.icons and found:
+        classes, icons = _with_icons(classes, looks, renderer, work)
+    for rank, look in enumerate(looks, 1):
+        taken = icons is not None and any(i.value == str(rank) for i in icons.icons)
+        work.lost.extend(x for x in look.lost if not (taken and x in look.spared))
+    if classes.computed:
+        work.computed.append(classes.computed)
+    scales = _scales(classes.drawn, work.lost)
+    out = _styled(classes, looks, kind, work)
+    return out, icons, max(look.style.get("radius", 0) for look in looks), scales, found
+
+
+def _classes(renderer: QgsFeatureRenderer | None, work: _Work) -> Classes | None:
+    if isinstance(renderer, QgsSingleSymbolRenderer):
+        return Classes([Drawn(work.layer.name(), renderer.symbol())], whole=True)
+    if renderer is None:
         return None
-    red, green, blue, *rest = (int(p) for p in parts)
-    own = rest[0] / 255 if rest else 1.0
-    return f"#{red:02x}{green:02x}{blue:02x}", tidy(own * alpha, 3)
+    return classes_of(renderer, work.layer.fields(), work.slot("class"))
 
 
-def _pixels(props: dict[str, str], key: str, lost: list[Loss]) -> float | None:
-    if key not in props:
-        return None
-    unit = props.get("size_unit" if key == "size" else f"{key}_unit", "MM")
-    if unit not in _PX:
-        lost.append(Loss("unit", unit))
-        return None
-    return float(props[key]) * _PX[unit]
+def _with_icons(
+    classes: Classes, looks: list[Look], renderer: QgsFeatureRenderer, work: _Work
+) -> tuple[Classes, IconSet | None]:
+    """The icons of the classes, which GeoLeaf finds by an attribute that names the class."""
+    drawings: dict[int, Drawing] = {}
+    for rank, look in enumerate(looks, 1):
+        drawing = drawing_of(look.icon, work.layer.opacity()) if look.icon else None
+        if drawing:
+            drawings[rank] = drawing
+    if not drawings:
+        return classes, None
+    slot = work.slot("class")
+    if classes.whole and len(classes.drawn) == 1:
+        classes.computed = Constant(slot)
+    elif classes.computed is None:
+        classes = classes_of(renderer, work.layer.fields(), slot, True) or classes
+    icons = tuple(Icon(str(r), classes.drawn[r - 1].label, d) for r, d in drawings.items())
+    return classes, IconSet(slot.name, icons)
 
 
-def _stroke(props: dict[str, str], prefix: str, alpha: float, lost: list[Loss]) -> Json:
-    out: Json = {}
-    drawn = props.get(f"{prefix}_style", "solid")
-    color = _color(props.get(f"{prefix}_color", ""), alpha)
-    if color:
-        out["color"], out["opacity"] = color[0], 0 if drawn == "no" else color[1]
-    width = _pixels(props, f"{prefix}_width", lost)
-    if width is not None:
-        out["weight"] = tidy(width) if width else 1  # QGIS draws zero as its thinnest line
-    if drawn in _DASH:
-        out["dashArray"] = _DASH[drawn]
-    elif drawn not in ("solid", "no"):
-        lost.append(Loss("line-style", drawn))
-    return out
+def _scales(drawn: list[Drawn], lost: list[Loss]) -> tuple[float, float]:
+    """A rule of GeoLeaf has no scale of its own: the layer gets the ones they share."""
+    ranges = [d.scales for d in drawn]
+    whole = common(ranges)
+    if len(set(ranges)) > 1:
+        lost.extend(Loss("rule-scale", d.label) for d in drawn if d.scales != whole)
+    return whole
 
 
-def _fallback(area: bool) -> Json:
-    """What stands for a symbol that is not carried over: an area must not hide the basemap."""
-    return dict(_FALLBACK_AREA) if area else {}
-
-
-def symbol_style(symbol: QgsSymbol, opacity: float, lost: list[Loss]) -> Json:
-    """The flat style of a symbol: its first simple layer."""
-    layers = [la for la in symbol.symbolLayers() if la.enabled()]
-    lost.extend(
-        Loss("symbol-layer", la.layerType()) for la in layers if la.layerType() not in _SIMPLE
-    )
-    simple = [la for la in layers if la.layerType() in _SIMPLE]
-    if not simple:
-        return _fallback(symbol.type() == QgsSymbol.SymbolType.Fill)
-    if len(simple) > 1:
-        lost.append(Loss("extra-layers", str(len(simple) - 1)))
-    layer, alpha = simple[0], symbol.opacity() * opacity
-    if layer.dataDefinedProperties().hasActiveProperties():
-        lost.append(Loss("data-defined", layer.layerType()))
-    props = layer.properties()
-    if layer.layerType() == "SimpleLine":
-        if props.get("use_custom_dash") == "1":
-            lost.append(Loss("custom-dash"))
-        return _stroke(props, "line", alpha, lost)
-    out = _filled(props, alpha, lost)
-    if layer.layerType() == "SimpleMarker":
-        out.update(_marker(props, lost))
-    return out
-
-
-def _filled(props: dict[str, str], alpha: float, lost: list[Loss]) -> Json:
-    out = _stroke(props, "outline", alpha, lost)
-    fill, brush = _color(props.get("color", ""), alpha), props.get("style", "solid")
-    if fill:
-        out["fillColor"], out["fillOpacity"] = fill[0], 0 if brush == "no" else fill[1]
-    if brush not in ("solid", "no"):
-        lost.append(Loss("brush", brush))
-    return out
-
-
-def _marker(props: dict[str, str], lost: list[Loss]) -> Json:
-    if props.get("name", "circle") != "circle":
-        lost.append(Loss("marker-shape", props["name"]))
-    size = _pixels(props, "size", lost)
-    return {} if size is None else {"radius": tidy(size / 2)}
-
-
-def _hidden(symbol: QgsSymbol | None) -> Json:
-    out: Json = {"fillOpacity": 0, "opacity": 0}
-    if symbol is not None and symbol.type() == QgsSymbol.SymbolType.Marker:
-        out["radius"] = 0
-    return out
-
-
-def _categorized(renderer: QgsCategorizedSymbolRenderer, opacity: float, lost: list[Loss]) -> Json:
-    name = renderer.classAttribute().strip('"')
-    if not _PLAIN_FIELD.fullmatch(name):
-        lost.append(Loss("expression", name))
-        return {"style": symbol_style(renderer.sourceSymbol(), opacity, lost)}
-    categories = renderer.categories()
-    others = next((c for c in categories if c.value() == ""), None)
-    hidden = _hidden(categories[0].symbol() if categories else None)
-    draws_others = others is not None and others.renderState()
-    rules: list[Json] = []
-    for category in categories:
-        if category is others:
-            continue
-        values = category.value()
-        for value in values if isinstance(values, list) else [values]:
-            when = {"field": name, "operator": "==", "value": value}
-            if category.renderState():
-                style = symbol_style(category.symbol(), opacity, lost)
-                rules.append({"when": when, "style": style, "legend": {"label": category.label()}})
-            elif draws_others:
-                rules.append({"when": when, "style": hidden})
-    base = symbol_style(others.symbol(), opacity, lost) if others and draws_others else hidden
+def _styled(classes: Classes, looks: list[Look], kind: QgsSymbol.SymbolType, work: _Work) -> Json:
+    styles = [dict(look.style) for look in looks]
+    _shared(styles)
+    if len(styles) == 1 and classes.whole:
+        return {"style": styles[0], "legend": {"label": classes.drawn[0].label}}
+    base = hidden(kind)
+    _once(base, styles, classes.whole, work.lost)
+    rules: list[Json] = [{"when": when, "style": hidden(kind)} for when in classes.guards]
+    for rank, (drawn, style) in enumerate(zip(classes.drawn, styles, strict=True), 1):
+        by_rank = {"field": work.slot("class").name, "operator": "==", "value": rank}
+        rule: Json = {"when": drawn.when or by_rank, "style": style}
+        if drawn.label:
+            rule["legend"] = {"label": drawn.label}
+        rules.append(rule)
     return {"style": base, "styleRules": rules}
 
 
-def _labels(layer: QgsVectorLayer, lost: list[Loss]) -> Json:
-    labeling = layer.labeling()
-    if not layer.labelsEnabled() or labeling is None:
-        return {}
-    if not isinstance(labeling, QgsVectorLayerSimpleLabeling):
-        lost.append(Loss("labeling", labeling.type()))
-        return {}
-    settings: QgsPalLayerSettings = labeling.settings()
-    if settings.isExpression or not _PLAIN_FIELD.fullmatch(settings.fieldName):
-        lost.append(Loss("label-expression", settings.fieldName))
-        return {}
-    text = settings.format()
-    unit = {"Points": 1.0, "Millimeters": _PT_PER_MM}.get(text.sizeUnit().name)
-    label: Json = {"enabled": True, "visibleByDefault": True, "field": settings.fieldName}
-    if unit is None:
-        lost.append(Loss("unit", text.sizeUnit().name))
-    else:
-        label["font"] = {"sizePt": min(_MAX_LABEL_PT, max(1, tidy(text.size() * unit)))}
-    label["color"] = text.color().name()
-    label["opacity"] = tidy(text.color().alphaF() * text.opacity())
-    if text.buffer().enabled():
-        label["buffer"] = {"enabled": True, "color": text.buffer().color().name()}
-        factor = {"Millimeters": _PX["MM"], "Points": _PX["Point"], "Pixels": 1.0}.get(
-            text.buffer().sizeUnit().name
-        )
-        if factor is not None:
-            label["buffer"]["sizePx"] = tidy(text.buffer().size() * factor)
-    out: Json = {"label": label}
-    if settings.scaleVisibility:
-        out["labelScale"] = _scales(settings.minimumScale, settings.maximumScale)
+def _shared(styles: list[Json]) -> None:
+    """What GeoLeaf draws for all classes as soon as one has it: a hatch, the edge of a disc."""
+    if any("hatch" in s for s in styles):
+        for style in styles:
+            if style.get("fillOpacity"):
+                style.setdefault("hatch", _full(style))
+    see_through = [s for s in styles if "radius" in s and s.get("weight") and s["opacity"] < 1]
+    if see_through:
+        for style in styles:
+            style["paint"] = {_EDGE: style.get("opacity", 1)}
+
+
+def _full(style: Json) -> Json:
+    """A plain fill as a hatch without gaps: beside a hatched class, a fill is not drawn."""
+    return {
+        "enabled": True,
+        "type": "horizontal",
+        "angleDeg": None,
+        "spacingPx": 2,
+        "stroke": {
+            "color": style.get("fillColor", "#000000"),
+            "opacity": style.get("fillOpacity", 0),
+            "widthPx": 4,
+        },
+        "renderMode": "pattern_only",
+    }
+
+
+def _once(base: Json, styles: list[Json], whole: bool, lost: list[Loss]) -> None:
+    """What GeoLeaf takes from the default style only: the ends of the lines, the casing."""
+    for key in _ONCE:
+        found = {s.get(key) for s in styles}
+        if len(found) == 1 and None not in found:
+            base[key] = styles[0][key]
+        elif len(found) > 1:
+            lost.append(Loss("line-ends"))
+    casings = [(s.get("casing"), s.get("weight")) for s in styles]
+    if not any(casing for casing, _ in casings):
+        return
+    if whole and all(c == casings[0] for c in casings):
+        base["casing"], base["weight"] = casings[0]
+        return
+    lost.append(Loss("casing-by-class"))
+    for style in styles:
+        style.pop("casing", None)
+
+
+def _beyond(layer: QgsVectorLayer) -> list[Loss]:
+    """What belongs to the layer in QGIS and has no place in a GeoLeaf style."""
+    renderer = layer.renderer()
+    plain = QPainter.CompositionMode.CompositionMode_SourceOver
+    checks = {
+        "blend-mode": layer.blendMode() != plain or layer.featureBlendMode() != plain,
+        "diagrams": layer.diagramsEnabled(),
+        "draw-order": bool(renderer and renderer.orderByEnabled()),
+        "reference-scale": bool(renderer and renderer.referenceScale() > 0),
+    }
+    out = [Loss(kind) for kind, on in checks.items() if on]
+    effect = renderer.paintEffect() if renderer else None
+    if effect is not None and effect.enabled():
+        effects = effect.effectList() if effect.type() == "effectStack" else [effect]
+        names = [e.type() for e in effects if e.enabled() and e.type() != "drawSource"]
+        out.extend(Loss("effect", name) for name in names)
     return out
-
-
-def _scales(widest: float, closest: float) -> Json:
-    """QGIS and GeoLeaf both name a scale by its denominator; zero means no limit."""
-    return {"minScale": tidy(widest) or None, "maxScale": tidy(closest) or None}
-
-
-def read_style(layer: QgsVectorLayer) -> tuple[Json, tuple[Loss, ...]]:
-    """The content of the style file of what `layer` draws now, and what it lost."""
-    lost: list[Loss] = []
-    renderer: Any = layer.renderer()
-    opacity = layer.opacity()
-    if isinstance(renderer, QgsSingleSymbolRenderer):
-        out: Json = {"style": symbol_style(renderer.symbol(), opacity, lost)}
-    elif isinstance(renderer, QgsCategorizedSymbolRenderer):
-        out = _categorized(renderer, opacity, lost)
-    else:
-        lost.append(Loss("renderer", renderer.type() if renderer else ""))
-        out = {"style": _fallback(layer.geometryType() == Qgis.GeometryType.Polygon)}
-    if layer.hasScaleBasedVisibility():
-        out["scaleConfig"] = _scales(layer.minimumScale(), layer.maximumScale())
-    out.update(_labels(layer, lost))
-    return out, tuple(dict.fromkeys(lost))

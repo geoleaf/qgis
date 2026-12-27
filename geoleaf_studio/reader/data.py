@@ -18,6 +18,8 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsCoordinateTransformContext,
     QgsCsException,
+    QgsExpressionContext,
+    QgsExpressionContextUtils,
     QgsFeature,
     QgsFeatureRequest,
     QgsField,
@@ -36,12 +38,16 @@ from qgis.PyQt.QtCore import QMetaType
 from ..profile.draft import DataAsset
 from ..profile.json_text import Json
 from ..profile.spec import FLATGEOBUF, LayerLink
-from .layers import WGS84, data_file, to_wgs84
+from .computed import Computed, Evaluation
+from .layers import WGS84, data_file, read_styles, to_wgs84
 
 SAMPLE = 200
 _REPORT_EVERY = 500
 _REMOTE = frozenset({"WFS", "OAPIF", "arcgisfeatureserver"})
 _BINARY = QMetaType.Type.QByteArray
+_WHOLE, _TEXT = QMetaType.Type.Int, QMetaType.Type.QString
+_WORKED_OUT = 40
+"""Bytes an attribute worked out by QGIS takes, on average, with its name."""
 
 
 class DataWriteError(Exception):
@@ -71,6 +77,8 @@ class DataJob:
     context: QgsCoordinateTransformContext
     wkb: Qgis.WkbType
     count: int
+    computed: tuple[Computed, ...]
+    expressions: QgsExpressionContext
 
 
 @dataclass
@@ -117,6 +125,7 @@ def kept_fields(layer: QgsVectorLayer, link: LayerLink) -> list[int]:
 
 def prepare(layer: QgsVectorLayer, layer_id: str, link: LayerLink, project: QgsProject) -> DataJob:
     """Takes from the project what writing needs. To call on the main thread."""
+    scopes = QgsExpressionContextUtils.globalProjectLayerScopes(layer)
     return DataJob(
         layer_id,
         layer.name(),
@@ -128,6 +137,8 @@ def prepare(layer: QgsVectorLayer, layer_id: str, link: LayerLink, project: QgsP
         project.transformContext(),
         layer.wkbType(),
         max(layer.featureCount(), 0),
+        tuple(c for _, reading in read_styles(layer, link.styles) for c in reading.computed),
+        QgsExpressionContext(scopes),
     )
 
 
@@ -147,8 +158,14 @@ def _flat(geometry: QgsGeometry, multi: bool) -> QgsGeometry:
 
 def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFeature]:
     multi = job.link.format == FLATGEOBUF
-    request = QgsFeatureRequest().setSubsetOfAttributes(job.kept)
+    request = QgsFeatureRequest()
+    if not job.computed:  # an expression may read any attribute
+        request.setSubsetOfAttributes(job.kept)
+    world = Evaluation(job.expressions, job.fields)
+    readers = [c.reader(world) for c in job.computed]
     for feature in job.source.getFeatures(request):
+        world.on(feature)
+        worked_out = [read(feature) for read in readers]
         geometry = feature.geometry()
         if not geometry.isNull():
             geometry = _flat(geometry, multi)
@@ -158,7 +175,7 @@ def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFea
                 tally.dropped += 1
                 continue
         out = QgsFeature(fields)
-        out.setAttributes([feature.attribute(i) for i in job.kept])
+        out.setAttributes([*(feature.attribute(i) for i in job.kept), *worked_out])
         out.setGeometry(geometry)
         tally.add(geometry)
         yield out
@@ -185,6 +202,8 @@ def write(job: DataJob, root: Path, report: Callable[[int], bool]) -> DataAsset:
     fields = QgsFields()
     for i in job.kept:
         fields.append(QgsField(job.fields.at(i)))
+    for computed in job.computed:
+        fields.append(QgsField(computed.name, _WHOLE if computed.whole else _TEXT))
     if job.link.format == FLATGEOBUF:  # one kind for the whole file
         wkb = QgsWkbTypes.multiType(QgsWkbTypes.flatType(QgsWkbTypes.linearType(job.wkb)))
     else:
@@ -208,8 +227,11 @@ def write(job: DataJob, root: Path, report: Callable[[int], bool]) -> DataAsset:
     return DataAsset(path, target.stat().st_size, summary=summary)
 
 
-def estimate(layer: QgsVectorLayer, link: LayerLink, project: QgsProject) -> int | None:
-    """The likely size of the GeoJSON, from a sample; `None` where it would cost a request."""
+def estimate(
+    layer: QgsVectorLayer, link: LayerLink, project: QgsProject, worked_out: int
+) -> int | None:
+    """The likely size of the GeoJSON, from a sample; `None` where it would cost a request.
+    `worked_out` is the number of attributes QGIS adds for the styles."""
     count = layer.featureCount()
     if layer.providerType() in _REMOTE or count < 0:
         return None
@@ -227,4 +249,5 @@ def estimate(layer: QgsVectorLayer, link: LayerLink, project: QgsProject) -> int
         values = {n: str(feature.attribute(i)) for n, i in zip(names, kept, strict=True)}
         shape = geometry.asJson(link.precision)
         sizes.append(len(shape) + len(json.dumps(values, ensure_ascii=False).encode()) + 60)
-    return round(sum(sizes) / len(sizes) * count) if sizes else 0
+    extra = worked_out * _WORKED_OUT
+    return round((sum(sizes) / len(sizes) + extra) * count) if sizes else 0

@@ -3,28 +3,41 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from qgis.core import QgsTask
 
-from ..output.folder import settle, staging, write_documents
+from ..output.folder import settle, staging, write_documents, write_text
 from ..profile.commands import put_data
 from ..profile.compile import Compiled, compile_profile
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import Draft
+from ..profile.icons import SPRITE
+from ..profile.spec import Loss
 from .data import CancelledError, DataJob, write
 
 _LAST_WAIT = 5000  # milliseconds
 
 
 @dataclass(frozen=True)
+class Work:
+    """What an export has to write: the draft, the data of its layers, its icons."""
+
+    draft: Draft
+    jobs: Sequence[DataJob]
+    sprite: str = ""
+
+
+@dataclass(frozen=True)
 class Exported:
-    """What an export wrote, and where."""
+    """What an export wrote, and where. `lost` is what only the features could tell, by layer and
+    style."""
 
     path: Path
     profile: Compiled
+    lost: Mapping[tuple[str, str], tuple[Loss, ...]] = field(default_factory=dict)
 
 
 def _share(report: Callable[[float], bool], start: int, total: int) -> Callable[[int], bool]:
@@ -32,10 +45,9 @@ def _share(report: Callable[[float], bool], start: int, total: int) -> Callable[
     return lambda done: report(min((start + done) / total, 1) * 95)
 
 
-def export(
-    draft: Draft, jobs: Sequence[DataJob], parent: Path, report: Callable[[float], bool]
-) -> Exported:
+def export(work: Work, parent: Path, report: Callable[[float], bool]) -> Exported:
     """Writes the profile in a new folder of `parent`. `report` gets the share done, 0 to 100."""
+    draft, jobs = work.draft, work.jobs
     total = sum(job.count for job in jobs) or 1
     with staging(parent) as folder:
         before = 0
@@ -45,10 +57,13 @@ def export(
             before += job.count
         profile = compile_profile(draft, load_descriptor())
         write_documents(folder, profile)
+        if work.sprite and SPRITE in profile.assets:
+            write_text(folder / SPRITE, work.sprite)
         if not report(99):
             raise CancelledError
         settle(folder, parent / draft.id)
-    return Exported(parent / draft.id, profile)
+    lost = {(job.layer_id, c.style): c.lost() for job in jobs for c in job.computed if c.lost()}
+    return Exported(parent / draft.id, profile, lost)
 
 
 class ExportTask(QgsTask):  # type: ignore[misc]
