@@ -77,6 +77,18 @@ sur trois emprises. Les deux démarrent sans retouche et passent `validate-profi
 - À petite échelle, les routes en tronçons courts paraissent en pointillé dans GeoLeaf.
 - Fond de carte : celui que GeoLeaf met par défaut ; ceux du projet attendent le sprint 6.
 
+## Relevé du 27/12/2026, sprint 3
+
+Trois profils exportés depuis QGIS ouvert, comparés à QGIS sur la même emprise à trois échelles.
+
+- **Fidèle** : gradué, expression, règles imbriquées, catégories, contours, tirets, étiquettes par expression, icônes
+  tirées des SVG, légende. Chaque entité tombe dans la classe que QGIS dessine.
+- **Annoncé et approché** : hachure diagonale en petits tirets, fond sous une hachure, seuils propres à une règle,
+  étiquettes répétées par morceau de surface et par tronçon de ligne, police.
+- **Annoncé et non repris** : dégradé, générateur de géométrie, grappes, chaleur, valeur définie par les données.
+- **Démo corrigée** : les numéros de route demandaient une place « autour du point », que QGIS ne pose jamais sur une
+  ligne. Ils suivent maintenant la ligne. Le projet déjà construit garde l'ancien réglage.
+
 ## Données et licences
 
 `sources/` est un extrait figé et simplifié, refait par `make demo-data`.

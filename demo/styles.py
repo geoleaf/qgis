@@ -213,7 +213,9 @@ def roads(layer: QgsVectorLayer) -> None:
     ]
     layer.setRenderer(QgsCategorizedSymbolRenderer("importance", categories))
     between(layer, 2_000_000)
-    label(layer, "numero", text(8, "#7f0000", "#fff7bc"), (250_000, 5_000))
+    settings = label(layer, "numero", text(8, "#7f0000", "#fff7bc"), (250_000, 5_000))
+    settings.placement = QgsPalLayerSettings.Placement.Line
+    layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
 
 
 def cased_roads(layer: QgsVectorLayer) -> None:

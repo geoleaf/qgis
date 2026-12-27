@@ -42,7 +42,8 @@ from .spec import LayerLink, LayerSpec
 
 _FROM_QGIS = frozenset(
     {"id", "label", "zIndex", "geometry", "data", "plugin", "styles"}  # a layer
-    | {"style", "styleRules", "labelScale", "scaleConfig"}  # a style
+    | {"showIconsOnMap"}
+    | {"style", "styleRules", "legend", "label", "labelScale", "scaleConfig"}  # a style
 )
 """What QGIS answers for: absent from it, such a key goes. Any other key is the profile's own."""
 

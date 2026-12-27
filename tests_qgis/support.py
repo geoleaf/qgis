@@ -21,6 +21,7 @@ from qgis.core import (
     QgsVectorLayerSimpleLabeling,
 )
 from qgis.PyQt.QtCore import QCoreApplication
+from qgis.PyQt.QtGui import QColor, QImage
 from qgis.PyQt.QtWidgets import QMainWindow
 
 from geoleaf_studio.ui.studio import Studio
@@ -115,3 +116,13 @@ def studio_of(project: QgsProject, layers: list[QgsVectorLayer], name: str) -> S
     studio.set_label(name)
     studio.tick([layer.id() for layer in layers], True)
     return studio
+
+
+def disc(color: str, **more: str) -> QgsMarkerSymbol:
+    return QgsMarkerSymbol.createSimple({"color": color, "name": "circle", **more})
+
+
+def image(size: int) -> QImage:
+    out = QImage(size, size, QImage.Format.Format_ARGB32)
+    out.fill(QColor("white"))
+    return out

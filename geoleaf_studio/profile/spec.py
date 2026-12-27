@@ -20,6 +20,34 @@ class Loss:
 
 
 @dataclass(frozen=True)
+class Drawing:
+    """An icon: a square of this side in pixels, and its filled outlines, bottom first.
+
+    `blends` says that its see-through outlines overlap: they get darker there, not in QGIS."""
+
+    side: float
+    shapes: tuple[tuple[str, str], ...]
+    blends: bool = False
+
+
+@dataclass(frozen=True)
+class Icon:
+    """The icon of a class: the value that names it, its label, its drawing."""
+
+    value: str
+    label: str
+    drawing: Drawing
+
+
+@dataclass(frozen=True)
+class IconSet:
+    """The icons of a layer, by the values of an attribute."""
+
+    field: str
+    icons: tuple[Icon, ...]
+
+
+@dataclass(frozen=True)
 class StyleSpec:
     """A style file: its identifier, its name, its content without `id`."""
 
@@ -62,3 +90,4 @@ class LayerSpec:
     styles: tuple[StyleSpec, ...]
     config: Json
     rank: int = 1
+    icons: IconSet | None = None
