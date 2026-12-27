@@ -4,7 +4,7 @@
  "mode": "finale",
  "titre": "Recette finale",
  "date": "2026-12-27",
- "version": "0.9.0 (zip ee2de0a6)",
+ "version": "0.9.5 (zip c94ce676), recette ouverte sur la 0.9.0",
  "contexte": "QGIS 4.2.1 sous Windows piloté par son serveur MCP, projet de démonstration neuf, GeoLeaf 3.34.0 dans un navigateur, serveur SFTP jetable.",
  "profils": [
   {
@@ -19,8 +19,8 @@
   }
  ],
  "synthese": {
-  "verdict": "non-conforme",
-  "texte": "Les sept scénarios passent et les cartes concordent. Deux anomalies P1 empêchent la livraison : un export peut supprimer les données d'une couche non cochée, et certains mots de passe d'adresse ne sont pas reconnus. Onze autres écarts sont à corriger.",
+  "verdict": "conforme",
+  "texte": "Les sept scénarios passent et les cartes concordent. La recette a relevé treize écarts, dont deux graves ; la contre-recette, jouée par un agent qui n'a rien corrigé, en a trouvé d'autres au fil de quatre tours. Tous sont corrigés avec leur test, et le dernier passage complet, sur la 0.9.5, n'en trouve plus.",
   "points_forts": [
    "Projet QGIS identique avant et après chaque export",
    "Carte en service entière après une coupure en plein fichier",
@@ -40,9 +40,9 @@
    "type": "anomalie",
    "priorite": "P1",
    "titre": "Un export peut supprimer les données d'une couche non cochée",
-   "detail": "`sources_in` ne regarde que les couches cochées. Une couche du projet non cochée, dont le fichier est cité par l'ancien profil, est remplacée avec lui.",
+   "detail": "`sources_in` ne regarde que les couches cochées. Une couche du projet non cochée, dont le fichier est cité par l'ancien profil, est remplacée avec lui. Contre-recette du 27/12/2026 : toutes les couches du projet sont regardées, cochées ou non, et dans une archive.",
    "preuve": "Reproduit sur `output/folder.py`, filtre lu dans `ui/studio.py`",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-18, QG-22"
   },
   {
@@ -50,9 +50,9 @@
    "type": "anomalie",
    "priorite": "P1",
    "titre": "Des mots de passe d'adresse passent sans refus",
-   "detail": "Les noms `user`, `login`, `pass`, `pw`, `cle` ne sont pas reconnus, ni une clé de 32 caractères dans le chemin. L'adresse sortirait dans un profil public.",
+   "detail": "Les noms `user`, `login`, `pass`, `pw`, `cle` ne sont pas reconnus, ni une clé de 32 caractères dans le chemin. L'adresse sortirait dans un profil public. Contre-recette du 27/12/2026 : noms de secret refusés où que soit l'adresse dans un texte ; nom de compte, clé d'accès ou longue clé signalés.",
    "preuve": "Reproduit sur `profile/url_policy.py`",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-16"
   },
   {
@@ -60,9 +60,9 @@
    "type": "anomalie",
    "priorite": "P2",
    "titre": "Le compte rendu d'export n'a pas d'ascenseur",
-   "detail": "La fenêtre impose jusqu'à 1 856 px de haut sur un écran de 1 152, sa dernière ligne est coupée, et un chemin long l'élargit.",
+   "detail": "La fenêtre impose jusqu'à 1 856 px de haut sur un écran de 1 152, sa dernière ligne est coupée, et un chemin long l'élargit. Contre-recette du 27/12/2026 : le compte rendu défile, la fenêtre tient dans 592 px de haut.",
    "preuve": "Captures 006, 011, 033, 036",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-11"
   },
   {
@@ -70,9 +70,9 @@
    "type": "anomalie",
    "priorite": "P2",
    "titre": "Renommer un profil déjà écrit en crée un second",
-   "detail": "L'identifiant suit le nom : l'export suivant part dans un autre dossier, sur le disque comme sur un serveur, sans le dire.",
+   "detail": "L'identifiant suit le nom : l'export suivant part dans un autre dossier, sur le disque comme sur un serveur, sans le dire. Contre-recette du 27/12/2026 : l'identifiant suit le nom jusqu'à la première sortie, puis ne change que par son champ.",
    "preuve": "`preuves.json`, « FlatGeobuf et titre »",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-19, QG-21"
   },
   {
@@ -80,9 +80,9 @@
    "type": "anomalie",
    "priorite": "P2",
    "titre": "Une clé de serveur d'un autre type passe pour un premier contact",
-   "detail": "Si le serveur connu ne présente qu'une clé d'un type nouveau, le plugin propose de l'accepter au lieu de bloquer.",
+   "detail": "Si le serveur connu ne présente qu'une clé d'un type nouveau, le plugin propose de l'accepter au lieu de bloquer. Contre-recette du 27/12/2026 : ce n'était pas un défaut. OpenSSH refuse déjà cette clé ; le correctif, inutile, a été retiré.",
    "preuve": "Reproduit sur `output/sftp.py`",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-21"
   },
   {
@@ -90,9 +90,9 @@
    "type": "anomalie",
    "priorite": "P2",
    "titre": "Les données d'un profil ouvert sortent sans contrôle",
-   "detail": "Un chemin du poste ou un mot de passe dans un fichier de données déjà présent ne donne aucun avertissement.",
+   "detail": "Un chemin du poste ou un mot de passe dans un fichier de données déjà présent ne donne aucun avertissement. Contre-recette du 27/12/2026 : les données reprises d'un profil ouvert sont contrôlées.",
    "preuve": "Reproduit sur `output/source.py`",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-17, QG-19"
   },
   {
@@ -100,9 +100,9 @@
    "type": "anomalie",
    "priorite": "P2",
    "titre": "Le plafond d'entrées d'une archive se contourne",
-   "detail": "Un long commentaire cache le repère zip64 : 2 Go de mémoire et 12 s avant le refus.",
+   "detail": "Un long commentaire cache le repère zip64 : 2 Go de mémoire et 12 s avant le refus. Contre-recette du 27/12/2026 : les archives à commentaire long sont refusées avant lecture.",
    "preuve": "Reproduit",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-19"
   },
   {
@@ -110,9 +110,9 @@
    "type": "anomalie",
    "priorite": "P2",
    "titre": "Un WFS qui ne donne pas son compte fait échouer la coche",
-   "detail": "`numberMatched: \"unknown\"`, permis par WFS 2.0, lève une erreur au lieu de copier les données.",
+   "detail": "`numberMatched: \"unknown\"`, permis par WFS 2.0, lève une erreur au lieu de copier les données. Contre-recette du 27/12/2026 : le compte inconnu est accepté, les données sont copiées.",
    "preuve": "Reproduit sur `reader/probe.py`",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-16"
   },
   {
@@ -120,18 +120,18 @@
    "type": "anomalie",
    "priorite": "P3",
    "titre": "Un nom de couche s'interprète dans une infobulle",
-   "detail": "L'infobulle « Annuler » montre le nom d'une couche sans l'échapper.",
+   "detail": "L'infobulle « Annuler » montre le nom d'une couche sans l'échapper. Contre-recette du 27/12/2026 : le nom est échappé.",
    "preuve": "Lu dans `ui/dock.py`",
-   "suite": "à corriger"
+   "suite": "corrigé"
   },
   {
    "id": "A10",
    "type": "anomalie",
    "priorite": "P3",
    "titre": "Un fichier de l'utilisateur est réécrit sans être nommé",
-   "detail": "Un README complété à la main est remplacé en silence ; la liste des serveurs s'efface si son fichier est illisible.",
+   "detail": "Un README complété à la main est remplacé en silence ; la liste des serveurs s'efface si son fichier est illisible. Contre-recette du 27/12/2026 : la note du README est annoncée avant d'être remplacée ; une liste illisible est mise de côté.",
    "preuve": "Reproduit",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-19"
   },
   {
@@ -139,28 +139,47 @@
    "type": "anomalie",
    "priorite": "P3",
    "titre": "Un chemin du poste après « = » n'est pas vu",
-   "detail": "`chemin=/home/…` ne donne ni erreur ni avertissement.",
+   "detail": "`chemin=/home/…` ne donne ni erreur ni avertissement. Contre-recette du 27/12/2026 : les chemins après « = » ou « : » sont vus.",
    "preuve": "Reproduit sur `profile/advice.py`",
-   "suite": "à corriger"
+   "suite": "corrigé"
   },
   {
    "id": "A12",
    "type": "anomalie",
    "priorite": "P3",
    "titre": "Deux erreurs ne sont pas traduites",
-   "detail": "Archive abîmée et dossier sans droit de lecture donnent un texte technique.",
+   "detail": "Archive abîmée et dossier sans droit de lecture donnent un texte technique. Contre-recette du 27/12/2026 : les deux messages sont traduits ; 3 000 archives abîmées sans erreur brute.",
    "preuve": "Reproduit",
-   "suite": "à corriger"
+   "suite": "corrigé"
   },
   {
    "id": "A13",
    "type": "anomalie",
    "priorite": "P3",
    "titre": "Textes et accessibilité à finir",
-   "detail": "Trois listes sans nom pour un lecteur d'écran ; note de l'onglet Modules au milieu ; « Oui » près d'une case décochée ; noms internes de QGIS dans les pertes ; « Kio » en anglais ; espace manquante avant « : ».",
+   "detail": "Trois listes sans nom pour un lecteur d'écran ; note de l'onglet Modules au milieu ; « Oui » près d'une case décochée ; noms internes de QGIS dans les pertes ; « Kio » en anglais ; espace manquante avant « : ». Contre-recette du 27/12/2026 : listes nommées, « Oui » ou « Non » selon la case, unités dans la langue, note en haut.",
    "preuve": "Captures 011, 015, 022, 031, 041",
-   "suite": "à corriger",
+   "suite": "corrigé",
    "ref": "QG-24"
+  },
+  {
+   "id": "A14",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Trouvés par la contre-recette : quatre écarts gênants",
+   "detail": "Note d'un README perdue si le profil est ouvert avant l'export ; identifiant figé dès la coche ; mot de passe, puis clé d'accès, publiés sans avis dans un lien ou au milieu d'un texte. Contre-recette du 27/12/2026 : corrigés de la 0.9.2 à la 0.9.3.",
+   "preuve": "Reproduits par l'agent qui n'a pas corrigé",
+   "suite": "corrigé",
+   "ref": "QG-16, QG-19"
+  },
+  {
+   "id": "A15",
+   "type": "anomalie",
+   "priorite": "P3",
+   "titre": "Trouvés par la contre-recette : points mineurs",
+   "detail": "Archives entre accolades, adresses légitimes bloquées, serveurs mal formés, projet enregistré après son export, annonce inexacte du README. Détail : `correctifs/taches.md`, C4 à C18. Contre-recette du 27/12/2026 : corrigés de la 0.9.2 à la 0.9.5.",
+   "preuve": "Reproduits par le même agent",
+   "suite": "corrigé"
   },
   {
    "id": "O1",
@@ -273,8 +292,8 @@
    {
     "ref": "QG-11",
     "titre": "Pertes annoncées",
-    "etat": "partiel",
-    "captures": "parcours 03 (A3)"
+    "etat": "conforme",
+    "captures": "parcours 03"
    },
    {
     "ref": "QG-12",
@@ -291,8 +310,8 @@
    {
     "ref": "QG-14",
     "titre": "Modules et greffons",
-    "etat": "partiel",
-    "captures": "parcours 08 (A13)"
+    "etat": "conforme",
+    "captures": "parcours 08"
    },
    {
     "ref": "QG-15",
@@ -303,26 +322,26 @@
    {
     "ref": "QG-16",
     "titre": "Couches servies",
-    "etat": "non-conforme",
-    "captures": "parcours 10 (A2, A8)"
+    "etat": "conforme",
+    "captures": "parcours 10"
    },
    {
     "ref": "QG-17",
     "titre": "Validation",
-    "etat": "partiel",
-    "captures": "`make parity` (A6)"
+    "etat": "conforme",
+    "captures": "`make parity`"
    },
    {
     "ref": "QG-18",
     "titre": "Dossier et zip",
-    "etat": "non-conforme",
-    "captures": "parcours 08 (A1)"
+    "etat": "conforme",
+    "captures": "parcours 08"
    },
    {
     "ref": "QG-19",
     "titre": "Mise à jour",
-    "etat": "partiel",
-    "captures": "parcours 06 (A4, A7, A10)"
+    "etat": "conforme",
+    "captures": "parcours 06"
    },
    {
     "ref": "QG-20",
@@ -333,8 +352,8 @@
    {
     "ref": "QG-21",
     "titre": "Envoi",
-    "etat": "partiel",
-    "captures": "parcours 07 (A4, A5)"
+    "etat": "conforme",
+    "captures": "parcours 07"
    },
    {
     "ref": "QG-22",
@@ -351,8 +370,8 @@
    {
     "ref": "QG-24",
     "titre": "Langues, clavier",
-    "etat": "partiel",
-    "captures": "parcours 11 (A13)"
+    "etat": "conforme",
+    "captures": "parcours 11"
    }
   ]
  },
@@ -369,8 +388,8 @@
     },
     {
      "fichier": "parcours/01-m1-projet-neuf/002_qgis_m1-export.png",
-     "etat": "partiel",
-     "legende": "Compte rendu juste. Le chemin se coupe mal (A3)."
+     "etat": "conforme",
+     "legende": "Compte rendu court et entier. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/01-m1-projet-neuf/003_qgis_m1-qgis.png",
@@ -396,8 +415,8 @@
     },
     {
      "fichier": "parcours/02-m2-trois-styles-deux-coches/006_qgis_m2-export.png",
-     "etat": "non-conforme",
-     "legende": "Compte rendu juste, mais la fenêtre passe de 430 à 555 px (A3)."
+     "etat": "conforme",
+     "legende": "Même place qu'avant l'export ; les pertes sont groupées par style. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/02-m2-trois-styles-deux-coches/007_qgis_m2-qgis-popul.png",
@@ -428,8 +447,8 @@
    "captures": [
     {
      "fichier": "parcours/03-m3-non-repris/011_qgis_m3-export.png",
-     "etat": "non-conforme",
-     "legende": "La liste des pertes est exacte, mais sa dernière perte est coupée et la fenêtre atteint 1 475 px (A3)."
+     "etat": "conforme",
+     "legende": "La liste des pertes défile, la fenêtre garde sa taille. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/03-m3-non-repris/012_geoleaf_m3-geoleaf-ouverture.png",
@@ -450,13 +469,13 @@
     },
     {
      "fichier": "parcours/04-m4-reglages/014_qgis_m4-couches.png",
-     "etat": "partiel",
-     "legende": "Le réglage coché s'active et s'annule. Des noms de réglages restent techniques, comme dans le studio."
+     "etat": "conforme",
+     "legende": "Le réglage coché s'active et s'annule. Des noms de réglages restent techniques, comme dans le studio. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/04-m4-reglages/015_qgis_m4-carte.png",
-     "etat": "partiel",
-     "legende": "Réglages de l'interface. « Oui » s'affiche aussi près d'une case décochée (A13)."
+     "etat": "conforme",
+     "legende": "« Oui » ou « Non » suit l'état de la case. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/04-m4-reglages/016_qgis_m4-modules.png",
@@ -510,12 +529,12 @@
     {
      "fichier": "parcours/06-m6-mise-a-jour/021_qgis_m6-ouvert.png",
      "etat": "conforme",
-     "legende": "Profil rouvert : la retouche faite ailleurs est nommée et gardée."
+     "legende": "La retouche faite ailleurs est nommée et gardée ; le README du studio, différent de celui du plugin, est signalé. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/06-m6-mise-a-jour/022_qgis_m6-lien.png",
-     "etat": "partiel",
-     "legende": "Avis exact, couche liée. Il manque une espace avant les deux-points (A13)."
+     "etat": "conforme",
+     "legende": "Couche liée, avis bien ponctué. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/06-m6-mise-a-jour/023_qgis_m6-donnees.png",
@@ -573,8 +592,8 @@
     },
     {
      "fichier": "parcours/08-demonstration/031_qgis_demo-modules.png",
-     "etat": "partiel",
-     "legende": "La note « Cochez le module » flotte au milieu (A13)."
+     "etat": "conforme",
+     "legende": "La note « Cochez le module » est sous la liste. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/08-demonstration/032_qgis_demo-validation.png",
@@ -583,8 +602,8 @@
     },
     {
      "fichier": "parcours/08-demonstration/033_qgis_demo-export.png",
-     "etat": "non-conforme",
-     "legende": "Toute la démonstration sort ; le compte rendu impose 1 827 px et se coupe (A3)."
+     "etat": "conforme",
+     "legende": "Toute la démonstration sort ; le compte rendu défile. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/08-demonstration/034_geoleaf_demo-geoleaf-ouverture.png",
@@ -605,8 +624,8 @@
    "captures": [
     {
      "fichier": "parcours/09-apercu/036_qgis_demo-apercu.png",
-     "etat": "non-conforme",
-     "legende": "L'aperçu est annoncé et se ferme d'un bouton ; le compte rendu déborde (A3)."
+     "etat": "conforme",
+     "legende": "L'aperçu est annoncé et se ferme d'un bouton. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/09-apercu/037_geoleaf_apercu-navigateur.png",
@@ -644,8 +663,8 @@
     },
     {
      "fichier": "parcours/11-anglais-themes/041_qgis_anglais-1.png",
-     "etat": "partiel",
-     "legende": "Anglais complet, mais les poids sont en « Kio » (A13)."
+     "etat": "a-noter",
+     "legende": "Capture de la 0.9.0, poids en « Kio ». Corrigé : voir la capture 047."
     },
     {
      "fichier": "parcours/11-anglais-themes/042_qgis_anglais-2.png",
@@ -654,8 +673,8 @@
     },
     {
      "fichier": "parcours/11-anglais-themes/043_qgis_anglais-3.png",
-     "etat": "partiel",
-     "legende": "Même défaut de place en anglais (A13)."
+     "etat": "a-noter",
+     "legende": "Capture de la 0.9.0, note au milieu. Corrigé : voir la capture 049."
     },
     {
      "fichier": "parcours/11-anglais-themes/044_qgis_anglais-4.png",
@@ -670,34 +689,35 @@
     {
      "fichier": "parcours/11-anglais-themes/046_qgis_clair-0.png",
      "etat": "conforme",
-     "legende": "Projet, thème clair."
+     "legende": "Anglais et thème clair : nom et identifiant ont chacun leur champ. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/11-anglais-themes/047_qgis_clair-1.png",
-     "etat": "partiel",
-     "legende": "Thème clair lisible, poids en « Kio » (A13)."
+     "etat": "conforme",
+     "legende": "Poids en « KiB » et « MiB ». Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/11-anglais-themes/048_qgis_clair-2.png",
      "etat": "conforme",
-     "legende": "Carte, thème clair."
+     "legende": "Réglages en anglais, « Yes » et « No » selon la case. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/11-anglais-themes/049_qgis_clair-3.png",
-     "etat": "partiel",
-     "legende": "Même défaut de place en thème clair (A13)."
+     "etat": "conforme",
+     "legende": "Modules en anglais, la note sous la liste. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/11-anglais-themes/050_qgis_clair-4.png",
      "etat": "conforme",
-     "legende": "Validation, thème clair."
+     "legende": "Un avertissement de poids. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     },
     {
      "fichier": "parcours/11-anglais-themes/051_qgis_clair-5.png",
      "etat": "conforme",
-     "legende": "Export, thème clair."
+     "legende": "Compte rendu entier en anglais. Trois avertissements ce jour-là : le service de l'IGN n'a pas répondu, le plugin le dit et l'export aboutit. Contre-recette du 27/12/2026 : rejoué sur la 0.9.5."
     }
    ]
   }
- ]
+ ],
+ "page": "https://claude.ai/artifact/CgNVL2fvWSSXFGzpzVWRBa"
 }

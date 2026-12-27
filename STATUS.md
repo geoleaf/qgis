@@ -5,9 +5,9 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Un profil GeoLeaf vérifié sort de QGIS, se rouvre, se met à jour, se voit avant l'export et part sur un serveur sans casser la carte."
-next_action: "Rejouer la contre-recette sur le paquet 0.9.5"
-waiting_on: ai
-gate: "Recette finale et contre-recette sans anomalie ouverte, puis validation de Mattieu"
+next_action: "Valider la recette finale sur la page de revue"
+waiting_on: me
+gate: "Validation de la recette par Mattieu (contre-recette conforme sur la 0.9.5)"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -37,5 +37,5 @@ links:
 
 ## Ensuite
 
-1. Contre-recette, puis validation par Mattieu.
+1. Validation par Mattieu, puis clôture (tâche 11.5) et suppression de la recette.
 2. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
