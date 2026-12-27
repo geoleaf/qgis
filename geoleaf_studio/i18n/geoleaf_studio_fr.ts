@@ -1069,6 +1069,10 @@
         <translation>« {name} » ouvert : {count} couche(s), dont {tied} liée(s) à ce projet.</translation>
     </message>
     <message>
+        <source>Its README.md was edited: the next export writes it without this.</source>
+        <translation>Son README.md a été modifié : le prochain export le réécrit sans ces ajouts.</translation>
+    </message>
+    <message>
         <source>Nothing in it changes until you say, in the Layers tab, what each layer takes from QGIS.</source>
         <translation>Rien n’y change tant que vous ne dites pas, dans l’onglet Couches, ce que chaque couche prend dans QGIS.</translation>
     </message>
@@ -1142,16 +1146,16 @@
         <translation>Le dossier du profil, ici et sur un serveur. Un autre identifiant crée une nouvelle carte.</translation>
     </message>
     <message>
-        <source>Lower-case letters without accents, digits, “-” and “_”.</source>
-        <translation>Lettres minuscules sans accent, chiffres, « - » et « _ ».</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>Nom</translation>
     </message>
     <message>
         <source>Identifier</source>
         <translation>Identifiant</translation>
+    </message>
+    <message>
+        <source>“{name}” was not taken: lower-case letters without accents, digits, “-” and “_”.</source>
+        <translation>« {name} » n’a pas été pris : lettres minuscules sans accent, chiffres, « - » et « _ ».</translation>
     </message>
 </context>
 <context>
@@ -1676,6 +1680,10 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
         <source>Yes</source>
         <translation>Oui</translation>
     </message>
+    <message>
+        <source>No</source>
+        <translation>Non</translation>
+    </message>
 </context>
 <context>
     <name>TagsEditor</name>
@@ -1793,8 +1801,8 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
 <context>
     <name>Words</name>
     <message>
-        <source>Set by the name of the profile, above.</source>
-        <translation>Fixé par le nom du profil, au-dessus.</translation>
+        <source>Set above, with the name of the profile.</source>
+        <translation>Se règle plus haut, avec le nom du profil.</translation>
     </message>
     <message>
         <source>Written by the plugin.</source>

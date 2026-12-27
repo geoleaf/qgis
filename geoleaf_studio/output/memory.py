@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..profile.changes import compare
@@ -113,6 +113,18 @@ def see(path: Path, profile: str, project: str, digests: Mapping[str, str]) -> S
     """A profile just written or opened, to be remembered."""
     held = {README_FILE: digest_at(path, README_FILE), **digests}
     return Seen(str(path), profile, project, documents_at(path), held, stamps_at(path))
+
+
+def reopened(now: Seen, before: Seen | None) -> tuple[Seen, bool]:
+    """A profile just opened, and whether its README was edited since it was last seen. An opening
+    does not take that file: what was added to it is still to be told at the next export."""
+    if before is None or README_FILE not in before.stamps:
+        return now, False
+    then = before.digests.get(README_FILE, "")
+    edited = README_FILE in now.stamps and now.digests.get(README_FILE) != then
+    stamps = {**now.stamps, README_FILE: before.stamps[README_FILE]}
+    kept = replace(now, digests={**now.digests, README_FILE: then}, stamps=stamps)
+    return (kept, True) if edited else (now, False)
 
 
 def moved(seen: Seen, documents: Mapping[str, Json]) -> tuple[str, ...]:

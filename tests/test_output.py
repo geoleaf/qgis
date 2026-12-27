@@ -2,6 +2,7 @@
 """Where a profile goes: a folder or an archive, never over what the user has not agreed to."""
 
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -179,6 +180,17 @@ def test_a_folder_that_cannot_be_read_is_busy(
     monkeypatch.setattr(Path, "exists", closed)
     with pytest.raises(TargetBusyError):
         look_at(tmp_path / "carte")
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="droits POSIX")
+def test_a_profile_closed_to_the_user_is_busy_not_foreign(tmp_path: Path) -> None:
+    deliver(tmp_path)
+    (tmp_path / "carte").chmod(0)
+    try:
+        with pytest.raises(TargetBusyError):
+            look_at(tmp_path / "carte")
+    finally:
+        (tmp_path / "carte").chmod(0o755)
 
 
 def test_our_readme_goes_with_the_profile(tmp_path: Path) -> None:

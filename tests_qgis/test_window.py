@@ -21,7 +21,7 @@ from geoleaf_studio.plugin import GeoLeafStudio, StudioDock
 from geoleaf_studio.profile.spec import Loss
 from geoleaf_studio.ui.layers_tab import rows
 from geoleaf_studio.ui.losses import LossText
-from tests_qgis.support import FakeIface, cities, wait
+from tests_qgis.support import FakeIface, cities, export, wait
 
 ON, OFF, PARTLY = (
     Qt.CheckState.Checked,
@@ -143,26 +143,42 @@ def test_a_long_report_never_sets_the_size_of_the_window() -> None:
     assert dock.export_tab.report.text().count("\n") == 299
 
 
-def test_a_new_name_keeps_the_folder_of_a_profile() -> None:
-    """The identifier follows the name of an empty profile, then only a gesture of its own."""
+def test_a_new_name_keeps_the_folder_of_a_profile_that_went_out() -> None:
+    """The identifier follows the name until the profile goes out, then only its own field."""
     project = QgsProject()
     layer = cities(project)
     dock = StudioDock(project)
     tab, studio = dock.project_tab, dock.studio
-    studio.set_label("Mes villes")
-    assert studio.draft.id == "mes_villes"
     studio.tick([layer.id()], True)
+    studio.set_label("Mes villes")
+    assert studio.draft.id == "mes_villes", "coché, pas encore écrit"
+    with tempfile.TemporaryDirectory() as folder:
+        assert export(studio, Path(folder))[1] is None
     studio.set_label("Villes de France")
     assert studio.draft.id == "mes_villes" and studio.label() == "Villes de France"
-    tab.identifier.setText("Pas Bon")
+    tab.identifier.setText("../Pas Bon")
     tab.identifier.editingFinished.emit()
-    assert studio.draft.id == "mes_villes" and not tab.said.isHidden()
+    assert studio.draft.id == tab.identifier.text() == "mes_villes" and not tab.said.isHidden()
+    assert "../Pas Bon" in tab.said.text()
     tab.identifier.setText("villes-2027")
     tab.identifier.editingFinished.emit()
     assert studio.draft.id == "villes-2027" and studio.label() == "Villes de France"
     assert tab.said.isHidden()
-    dock.undo.trigger()
-    assert studio.draft.id == "mes_villes"
+    studio.set_label("Encore")
+    assert studio.draft.id == "villes-2027", "choisi par l'utilisateur"
+
+
+def test_a_named_draft_that_comes_with_the_project_keeps_its_folder() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    first = StudioDock(project).studio
+    first.tick([layer.id()], True)
+    late = StudioDock(project).studio
+    late.set_label("Sentiers")
+    assert late.draft.id == "sentiers", "jamais nommé, jamais écrit"
+    other = StudioDock(project).studio
+    other.set_label("Risques")
+    assert other.draft.id == "sentiers"
 
 
 def test_every_list_has_a_name_and_the_undo_tip_shows_a_name_as_it_is() -> None:

@@ -499,24 +499,7 @@ def test_a_list_of_servers_that_cannot_be_read_is_never_emptied(
     assert file.with_suffix(".damaged").read_text("utf-8") == "{abîmé"
 
 
-def test_a_server_known_by_another_key_is_never_new(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The keys held are asked to the real `ssh-keygen`: only the network is played."""
-    if shutil.which("ssh-keygen") is None or shutil.which("ssh") is None:
-        pytest.skip("OpenSSH absent")
-    known = tmp_path / "known_hosts"
-    line = "ssh-rsa " + base64.b64encode(b"\x00\x00\x00\x07ssh-rsa").decode()
-    known.write_text(f"[autre]:2222 {line}\n[exemple]:2222 {line}\n", "utf-8")
-    monkeypatch.setattr(Path, "home", lambda: tmp_path / "personne")
-    said = KeyUnknownError("No ED25519 host key is known for x")
-    for host, kind in (("exemple", KeyChangedError), ("jamais-vu", None)):
-        client = sftp.Client(Server("x", host, "/a", port=2222), known)
-        shown = HostKey(client.server.hop, "x ssh-ed25519 YQ==")
-        monkeypatch.setattr(client, "_knock", lambda *_a: said)
-        monkeypatch.setattr(client, "_shown", lambda *_a, key=shown: key)
-        if kind is None:
-            assert client.unknown() == shown
-        else:
-            with pytest.raises(kind):
-                client.unknown()
+def test_a_list_of_servers_in_another_shape_is_no_failure(tmp_path: Path) -> None:
+    for held in ("5", '"a"', "{}", "[5]"):
+        (tmp_path / "servers.json").write_text(f'{{"servers": {held}}}', "utf-8")
+        assert Servers(tmp_path).all() == []

@@ -287,3 +287,19 @@ def test_no_export_starts_while_a_profile_opens() -> None:
         wait(lambda: not dock.studio.is_busy())
         assert dock.studio.draft.layer_ids() == [ID]
         dock.release()
+
+
+def test_a_note_in_the_readme_is_told_at_the_opening_and_at_the_export() -> None:
+    with _exported() as (_, _, studio, path):
+        clean, _ = _open(studio, path)
+        assert clean is not None and not clean.readme
+        readme = path / "README.md"
+        readme.write_text(readme.read_text("utf-8") + "\nmes notes\n", "utf-8")
+        found, _ = _open(studio, path)
+        words = OpeningText()
+        assert found is not None and found.readme and "README.md" in words.welcome(found)
+        assert studio.foresee(path).moved == ("README.md",), "l'ouverture ne la prend pas"
+        _, _, _, other = _elsewhere(path)
+        plain = words.welcome(replace(other, readme=False)).splitlines()
+        assert plain == [x for x in words.welcome(other).splitlines() if "README.md" not in x]
+        assert len(plain) == 2, "ce que fera l'export est dit dans tous les cas"

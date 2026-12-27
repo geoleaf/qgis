@@ -10,7 +10,7 @@ from contextlib import suppress
 from dataclasses import asdict, fields
 from pathlib import Path
 
-from ..profile.json_text import Json, JsonError, parse_object, source_text
+from ..profile.json_text import Json, JsonError, as_list, parse_object, source_text
 from .publish import Mark
 from .sftp import Client, Server
 
@@ -63,7 +63,7 @@ class Servers:
 
     def all(self) -> list[Server]:
         """The servers, in the order they were saved."""
-        return [s for s in map(_server, self._read().get("servers") or []) if s is not None]
+        return [s for s in map(_server, as_list(self._read().get("servers"))) if s is not None]
 
     def save(self, servers: Sequence[Server]) -> None:
         self._write({**self._held(), "servers": [asdict(s) for s in servers]})

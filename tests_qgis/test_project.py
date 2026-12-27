@@ -325,6 +325,16 @@ def test_a_folder_the_project_reads_is_never_replaced() -> None:
         tab.agrees = lambda _question: True
         tab.export()
         assert tab.button.isEnabled() and data.read_bytes() == before, "couche non cochée"
+        held = Path(folder) / "carte.zip"
+        with zipfile.ZipFile(held, "w") as archive:
+            archive.write(data, "carte/v.geojson")
+        for name in (held.as_posix(), f"{{{held.as_posix()}}}"):
+            source = f"/vsizip/{name}/carte/v.geojson"
+            packed = QgsVectorLayer(source, "Zippée", "ogr")
+            assert packed.isValid(), source
+            other.addMapLayer(packed)
+            assert tab._studio.sources_in(held) == ["Zippée"], source
+            other.removeMapLayer(packed.id())
         other.clear()
 
 

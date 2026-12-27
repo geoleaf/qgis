@@ -14,7 +14,7 @@ import pytest
 from geoleaf_studio.output import source
 from geoleaf_studio.output.archive import pack
 from geoleaf_studio.output.folder import write_documents
-from geoleaf_studio.output.memory import Memory, Seen, moved, see
+from geoleaf_studio.output.memory import Memory, Seen, moved, reopened, see
 from geoleaf_studio.output.source import (
     OpenRefusedError,
     OriginChangedError,
@@ -561,6 +561,10 @@ def test_a_note_added_to_the_readme_is_named(tmp_path: Path) -> None:
     assert kept is not None and moved(kept, documents_at(folder)) == ()
     (folder / "README.md").write_text("du profil, et mes notes", "utf-8")
     assert moved(kept, documents_at(folder)) == ("README.md",)
+    again, edited = reopened(see(folder, "carte", "p.qgz", {}), kept)
+    memory.put(again)
+    held = memory.at(folder)
+    assert edited and held is not None and "README.md" in moved(held, documents_at(folder))
 
 
 def test_names_apart_by_case_only_and_files_beside_the_folder(tmp_path: Path) -> None:

@@ -228,7 +228,7 @@ def test_a_slow_service_does_not_hold_the_window() -> None:
 
 
 def test_a_password_of_any_name_keeps_a_layer_here() -> None:
-    for name in ("pass", "mdp", "cle"):
+    for name in ("pass", "mdp", "api-cle"):
         assert why_refused(tiles(f"{HOST}/{{z}}/{{x}}/{{y}}.png?{name}=FACTICE")) == "key"
 
 

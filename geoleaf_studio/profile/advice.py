@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
+from html import unescape
 from typing import Any
 
 from .compile import Compiled, ProfileInvalidError, validate_draft, write_out
@@ -27,10 +28,11 @@ _LOCAL = re.compile(
     r"|%[A-Za-z_]{4,}%[\\/]"
     r"|(?<![\w./])~/\w"
     r"|(?<![\w.:/~=-])/(?:home|Users|mnt/[a-z])/[^/\s]+/"
-    r"|(?<![\w?&-])[\w-]+=/(?:home|Users|mnt/[a-z])/[^/\s]+/"  # path=/home/…, not in an address
+    r"|(?<![\w?&/.-])[\w-]+[=:]/(?:home|Users|mnt/[a-z])/[^/\s]+/"  # path=/home/…, no address
 )
 _LIKELY = re.compile(
     r"(?<![\w.:/~=-])/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
+    r"|(?<![\w?&/.-])[\w-]+[=:]/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
     r"|(?<![\w:/])//[\w$-]+/[^/\s]"  # //server/share, never //cdn.example.com
 )
 """What may as well be a path on the web server: said, never refused."""
@@ -42,6 +44,7 @@ _PASSWORD = re.compile(
 PRIVATE = "private"
 """Where the summary of a data file counts the values that should not go out, by attribute; under
 no name for a file that is a text as a whole."""
+_ADDRESS = re.compile(r"\b(?:https?|wss?)://[^\s\"'<>]+", re.IGNORECASE)
 _PACKED = re.compile(
     rb"[A-Za-z]:[\\/]Users[\\/]|/(?:home|Users)/[\w.-]+/|\b(?:password|passwd|pwd)\s*=\s*['\"]?[^\s'\"&;]"
     rb"|\bhttps?://[^\s/@:]{1,64}:[^\s/@]{1,64}@",
@@ -59,7 +62,8 @@ def is_private(text: str) -> bool:
 
 
 def _addresses(text: str) -> list[str]:
-    return [w for w in text.split() if "://" in w] if "://" in text else []
+    """The addresses in a text, those of a link in HTML included."""
+    return _ADDRESS.findall(unescape(text)) if "://" in text else []
 
 
 def private_in(collection: Json) -> dict[str, int]:

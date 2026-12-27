@@ -224,6 +224,8 @@ def look_at(target: Path) -> Held | None:
         if not target.exists() and not target.is_symlink():
             return None
         linked = target.is_symlink() or target.is_junction()
+        if target.is_dir() and not linked:
+            os.scandir(target).close()  # a folder closed to the user is no foreign one
         root = None if linked else _document(target / PROFILE_FILE)
         label = root and (root.get("label") or root.get("id"))
         if not isinstance(label, str):

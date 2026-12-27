@@ -15,13 +15,12 @@ from typing import Any
 from qgis.core import (
     QgsApplication,
     QgsProject,
-    QgsProviderRegistry,
     QgsRasterLayer,
     QgsVectorLayer,
 )
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
-from ..output.memory import Memory, Seen, moved, see
+from ..output.memory import Memory, Seen, moved, reopened, see
 from ..output.source import documents_at, read_profile
 from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
@@ -86,7 +85,7 @@ from ..reader.layers import (
     styles_held,
 )
 from ..reader.probe import Probe
-from ..reader.project import project_of, sections_of
+from ..reader.project import project_of, read_from, sections_of
 from ..reader.services import basemap_entry, image_config, role_of_image
 from ..reader.task import Destination, Exported, ExportTask, Shipping, Work, export, ship
 from ..reader.ties import fits, tied
@@ -143,6 +142,8 @@ class Studio(QObject):  # type: ignore[misc]
         self._weights: dict[tuple[str, LayerLink], int | None] = {}
         self._task: ExportTask | None = None
         self._profile: Opened | None = None
+        self._out: set[str] = set()  # the identifiers that went out since the project was opened
+        self._came = False  # whether the draft came with the project
         self.session = self._opened()
         project.readProject.connect(self._reopen)
         project.cleared.connect(self._reopen)
@@ -159,10 +160,13 @@ class Studio(QObject):  # type: ignore[misc]
 
     def _opened(self) -> Session:
         text, found = self.project.readEntry(SCOPE, KEY)
-        self.unreadable = False
+        self.unreadable, self._came = False, False
+        self._out.clear()
         if found and text:
             try:
-                return Session.start(from_snapshot(text))
+                draft = from_snapshot(text)
+                self._came = bool(draft.layer_ids())
+                return Session.start(draft)
             except SnapshotError:
                 self.unreadable = True
         return Session.start(self._new())
@@ -207,11 +211,24 @@ class Studio(QObject):  # type: ignore[misc]
         return str(file.overrides.get("/label", file.base.get("label", "")))
 
     def set_label(self, label: str) -> None:
-        """Names the profile. Its identifier follows as long as the profile is empty; later it
-        may name a folder already written, here or on a server."""
-        name, empty = label.strip(), not self.draft.links and not self.draft.layer_ids()
+        """Names the profile. Its identifier follows, unless it is the user's own or may name a
+        folder already written, here or on a server."""
+        name = label.strip()
         if name and name != self.label():
-            self.execute(rename(name, identifier(name) if empty else self.draft.id))
+            self.execute(rename(name, self.draft.id if self._is_settled() else identifier(name)))
+
+    def _is_settled(self) -> bool:
+        """Whether the profile may already be known by its identifier. A draft that came with the
+        project may have gone out from another computer: a name given to it is the sign."""
+        draft, label = self.draft, self.label()
+        named = "/label" in draft.files[PROFILE_FILE].overrides
+        return (
+            bool(draft.origin)
+            or draft.id in self._out
+            or draft.id != identifier(label)
+            or (self._came and named)
+            or self.memory.of(Path(), draft.id, self.project.fileName()) is not None
+        )
 
     def set_id(self, profile_id: str) -> bool:
         """Changes the folder the profile goes out in; `False` for what cannot name one."""
@@ -485,16 +502,9 @@ class Studio(QObject):  # type: ignore[misc]
 
     # The export
 
-    def sources_in(self, folder: Path) -> list[str]:
-        """The layers of the project, ticked or not, that QGIS reads from a folder or an archive:
-        it cannot be replaced."""
-        found, root = [], folder.resolve()
-        for layer in self.project.mapLayers().values():
-            parts = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
-            path = parts.get("path")
-            if path and Path(path).resolve().is_relative_to(root):
-                found.append(layer.name())
-        return found
+    def sources_in(self, place: Path) -> list[str]:
+        """The layers of the project, ticked or not, that a folder or an archive holds."""
+        return read_from(self.project, place)
 
     def again(self) -> Again:
         """The draft on what QGIS holds now."""
@@ -589,6 +599,8 @@ class Studio(QObject):  # type: ignore[misc]
         def finished(found: tuple[Exported, Seen | None] | None, error: Exception | None) -> None:
             self._task = None
             result, seen = found or (None, None)
+            if result is not None or isinstance(to, Shipping):
+                self._out.add(draft.id)
             if result is not None:
                 self._keep(held, draft, result)
                 if seen is None:
@@ -631,10 +643,16 @@ class Studio(QObject):  # type: ignore[misc]
         links = {i: self.draft.links[i] for i in layer_ids if i in self.draft.links}
         self._relink({i: replace(li, takes=takes) for i, li in links.items() if self.is_opened(i)})
 
-    def recall(self, path: Path, profile: str, assets: Iterable[DataAsset]) -> None:
-        """Keeps in memory a profile just written or opened, to tell later what moved."""
-        digests = {a.path: a.digest for a in assets}
-        self.memory.put(see(path, profile, self.project.fileName(), digests))
+    def recall(
+        self, path: Path, profile: str, assets: Iterable[DataAsset], opened: bool = False
+    ) -> bool:
+        """Keeps in memory a profile just written or opened, to tell later what moved. True when
+        the README of an opened one was edited."""
+        digests, before = {a.path: a.digest for a in assets}, self.memory.at(path)
+        now = see(path, profile, self.project.fileName(), digests)
+        now, edited = reopened(now, before if opened else None)
+        self.memory.put(now)
+        return edited
 
     def remember(self, opened: Opened) -> None:
         """Keeps the profile just read: what a layer took from QGIS can go back to it."""

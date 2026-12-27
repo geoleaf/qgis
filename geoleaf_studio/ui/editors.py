@@ -187,7 +187,12 @@ class SwitchEditor(Editor):
     def __init__(self) -> None:
         self.box = QCheckBox(self.tr("Yes"))
         super().__init__(self.box)
+        self.box.toggled.connect(self._name)
         self.box.clicked.connect(lambda on: self._say(bool(on)))
+        self._name(False)
+
+    def _name(self, on: bool) -> None:
+        self.box.setText(self.tr("Yes") if on else self.tr("No"))
 
     def _show(self, value: Any) -> None:
         self.box.setChecked(value is True)

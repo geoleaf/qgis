@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QFormLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from ..profile.paths import PROFILE_FILE
@@ -27,7 +28,8 @@ class ProjectTab(QWidget):  # type: ignore[misc]
             self.tr("The folder of the profile, here and on a server. Another one makes a new map.")
         )
         self.identifier.editingFinished.connect(self._identified)
-        self.said = QLabel(self.tr("Lower-case letters without accents, digits, “-” and “_”."))
+        self.said = QLabel()
+        self.said.setTextFormat(Qt.TextFormat.PlainText)
         self.said.setWordWrap(True)
         self.said.hide()
         self.form = FileForm(studio)
@@ -51,7 +53,12 @@ class ProjectTab(QWidget):  # type: ignore[misc]
         self.sync()
 
     def _identified(self) -> None:
-        if self._studio.set_id(self.identifier.text().strip()):
-            self.sync()
-        else:
+        asked = self.identifier.text().strip()
+        taken = self._studio.set_id(asked)
+        self.sync()
+        if not taken:
+            text = self.tr(
+                "“{name}” was not taken: lower-case letters without accents, digits, “-” and “_”."
+            )
+            self.said.setText(str(text).format(name=asked))
             self.said.show()

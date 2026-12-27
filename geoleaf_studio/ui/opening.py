@@ -30,13 +30,15 @@ from .studio import Studio
 
 @dataclass(frozen=True)
 class Welcome:
-    """What an opening did: `merged` tells the two sides apart, for a profile written here."""
+    """What an opening did: `merged` tells the two sides apart, for a profile written here;
+    `readme` that its README holds more than what was written."""
 
     label: str
     layers: int
     tied: int
     aside: tuple[SetAside, ...]
     merged: Merged | None = None
+    readme: bool = False
 
 
 Done = Callable[[Welcome | None, Exception | None], None]
@@ -60,10 +62,10 @@ def take(studio: Studio, opened: Opened) -> Welcome:
         draft = replace(draft, links=suggested(studio.layers(), draft, before.links))
     studio.remember(opened)
     studio.execute(Command("open", lambda _: draft, {"name": opened.id}))
-    studio.recall(Path(opened.origin), opened.id, opened.assets)
+    readme = studio.recall(Path(opened.origin), opened.id, opened.assets, opened=True)
     ids = draft.layer_ids()
     count = sum(i in draft.links for i in ids)
-    return Welcome(studio.label(), len(ids), count, opened.aside, merged)
+    return Welcome(studio.label(), len(ids), count, opened.aside, merged, readme)
 
 
 def open_profile(studio: Studio, path: Path, title: str, done: Done) -> ExportTask:
@@ -157,6 +159,9 @@ class OpeningText(QObject):  # type: ignore[misc]
                     )
                 )
             )
+        if done.readme:
+            text = self.tr("Its README.md was edited: the next export writes it without this.")
+            lines.append(str(text))
         return "\n".join([*lines, *self._aside(done.aside)])
 
 
