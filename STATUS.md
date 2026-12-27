@@ -7,7 +7,7 @@ status: active
 summary: "Un profil GeoLeaf vérifié sort de QGIS, se rouvre, se met à jour, se voit avant l'export et part sur un serveur sans casser la carte."
 next_action: "Valider la recette finale sur la page de revue"
 waiting_on: me
-gate: "Validation de la recette par Mattieu (contre-recette conforme sur la 0.9.5)"
+gate: "Validation de la recette par Mattieu (contre-recette conforme, remarque sur le fond reprise en 0.9.6)"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -34,6 +34,7 @@ links:
 - Sprint 9 clos : envoi par SFTP, données d'abord et `profile.json` en dernier. Coupé à chaque commande, il laisse une carte entière ; clé de serveur changée refusée ; essayé sur un serveur réel. Relecture indépendante : vingt-trois constats, corrigés.
 - Sprint 11 commencé : guide en deux langues, version 0.9.0 installée dans un profil QGIS neuf, contrat passé à GeoLeaf-JS 3.34.0.
 - Recette finale jouée : sept scénarios tenus, treize écarts relevés dont deux P1, corrigés chacun avec son test ; la contre-recette en a trouvé dix de plus, puis cinq, puis trois, tous corrigés (0.9.5).
+- Remarque de Mattieu reprise (0.9.6) : le fond de carte se choisit dans le panneau de droite. Envoi rejoué sur le serveur de développement, coupure et reprise comprises.
 
 ## Ensuite
 

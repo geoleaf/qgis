@@ -46,3 +46,8 @@ Un écart = une tâche = un test qui échoue avant et passe après. Ordre : P1, 
 ## Cinquième tour : constat de la vérification finale (0.9.4), repris dans la 0.9.5
 
 - [x] **C18 (P3)** Le même message faux restait pour un profil réexporté ailleurs qu'à son origine : les deux README sont comparés.
+
+## Sixième tour : remarque de Mattieu, reprise dans la 0.9.6
+
+- [x] **A16 (P2)** Le fond de carte se choisit dans la liste des couches, à droite, et non par des boutons sur la carte.
+- [x] **C19 (P2)** Un groupe nommé « POI », « Route » ou « Basemap » prenait un nom réservé par GeoLeaf : ses couches manquaient à la liste.
