@@ -17,7 +17,7 @@ from .draft import DataAsset, Draft
 from .findings import Issue, error, warning
 from .json_text import Json, as_list, as_object
 from .paths import BASEMAPS_FILE, LAYERS_DIR
-from .url_policy import carries_key, may_hold_secret, secret_names
+from .url_policy import carries_key, mask_url, may_hold_secret, secret_names
 from .validate import Validation
 
 _LOCAL = re.compile(
@@ -28,11 +28,11 @@ _LOCAL = re.compile(
     r"|%[A-Za-z_]{4,}%[\\/]"
     r"|(?<![\w./])~/\w"
     r"|(?<![\w.:/~=-])/(?:home|Users|mnt/[a-z])/[^/\s]+/"
-    r"|(?<![\w?&/.-])[\w-]+[=:]/(?:home|Users|mnt/[a-z])/[^/\s]+/"  # path=/home/…, no address
+    r"|(?<![\w?&#/.-])[\w.-]+[=:]/(?:home|Users|mnt/[a-z])/[^/\s]+/"  # path=/home/…, no address
 )
 _LIKELY = re.compile(
     r"(?<![\w.:/~=-])/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
-    r"|(?<![\w?&/.-])[\w-]+[=:]/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
+    r"|(?<![\w?&#/.-])[\w.-]+[=:]/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
     r"|(?<![\w:/])//[\w$-]+/[^/\s]"  # //server/share, never //cdn.example.com
 )
 """What may as well be a path on the web server: said, never refused."""
@@ -63,7 +63,9 @@ def is_private(text: str) -> bool:
 
 def _addresses(text: str) -> list[str]:
     """The addresses in a text, those of a link in HTML included."""
-    return _ADDRESS.findall(unescape(text)) if "://" in text else []
+    if "://" not in text:
+        return []
+    return [a.rstrip(").,;") for a in _ADDRESS.findall(unescape(text))]
 
 
 def private_in(collection: Json) -> dict[str, int]:
@@ -114,6 +116,8 @@ def _judge(text: str, path: str, keys: tuple[Any, ...]) -> Iterator[Issue]:
         names = secret_names(address)
         if names:
             yield error("secret", path, keys, ", ".join(names))
+        elif carries_key(address) and not carries_key(text.strip()):  # else the studio says it
+            yield warning("key", path, keys, mask_url(address))
         elif may_hold_secret(address):
             yield warning("maybe-secret", path, keys)
     if holds_a_path(text):

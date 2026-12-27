@@ -11,8 +11,8 @@
 <context>
     <name>ChangeText</name>
     <message>
-        <source>README.md was edited: it is written again, without this.</source>
-        <translation>README.md a été modifié : il est réécrit, sans ces ajouts.</translation>
+        <source>README.md holds something else than the plugin writes: it is replaced.</source>
+        <translation>README.md contient autre chose que ce que le plugin écrit : il est remplacé.</translation>
     </message>
     <message>
         <source>It was changed elsewhere since it was last written or opened from here ({files}). Those changes would be lost: open it first to keep them.</source>
@@ -1069,8 +1069,8 @@
         <translation>« {name} » ouvert : {count} couche(s), dont {tied} liée(s) à ce projet.</translation>
     </message>
     <message>
-        <source>Its README.md was edited: the next export writes it without this.</source>
-        <translation>Son README.md a été modifié : le prochain export le réécrit sans ces ajouts.</translation>
+        <source>Its README.md holds something else than the plugin writes: an export replaces it.</source>
+        <translation>Son README.md contient autre chose que ce que le plugin écrit : un export le remplace.</translation>
     </message>
     <message>
         <source>Nothing in it changes until you say, in the Layers tab, what each layer takes from QGIS.</source>

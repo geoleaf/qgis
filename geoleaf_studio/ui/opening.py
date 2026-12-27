@@ -7,6 +7,7 @@ user. Any other takes the place of the draft, and QGIS gives it nothing until it
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -17,21 +18,25 @@ from qgis.PyQt.QtCore import QObject
 from ..output.source import OpenRefusedError, read_profile
 from ..profile.changes import ADDED, Change
 from ..profile.commands import Command
-from ..profile.compile import write_out
+from ..profile.compile import Compiled, bundle_of, write_out
 from ..profile.descriptor import load_descriptor
 from ..profile.merge import Merged, Sides, merged_onto
 from ..profile.open_draft import Opened, SetAside, is_of, opened_draft
+from ..profile.paths import PROFILE_FILE
+from ..profile.readme import readme
+from ..profile.validate import Validation
 from ..reader.layers import LayerMissingError
 from ..reader.task import ExportTask
 from ..reader.ties import suggested
 from .change_words import ChangeText
+from .readme_words import ReadmeText
 from .studio import Studio
 
 
 @dataclass(frozen=True)
 class Welcome:
     """What an opening did: `merged` tells the two sides apart, for a profile written here;
-    `readme` that its README holds more than what was written."""
+    `readme` that its README is not the one written here."""
 
     label: str
     layers: int
@@ -42,6 +47,16 @@ class Welcome:
 
 
 Done = Callable[[Welcome | None, Exception | None], None]
+
+
+def _own_readme(opened: Opened) -> str:
+    """The digest of the README the plugin writes for a profile as it was read."""
+    if PROFILE_FILE not in opened.documents:
+        return ""
+    bundle, _ = bundle_of(opened.id, opened.documents)
+    profile = Compiled(opened.id, opened.documents, bundle, "", {}, Validation(()))
+    text = readme(profile, ReadmeText().words())
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def take(studio: Studio, opened: Opened) -> Welcome:
@@ -62,7 +77,7 @@ def take(studio: Studio, opened: Opened) -> Welcome:
         draft = replace(draft, links=suggested(studio.layers(), draft, before.links))
     studio.remember(opened)
     studio.execute(Command("open", lambda _: draft, {"name": opened.id}))
-    readme = studio.recall(Path(opened.origin), opened.id, opened.assets, opened=True)
+    readme = studio.recall(Path(opened.origin), opened.id, opened.assets, _own_readme(opened))
     ids = draft.layer_ids()
     count = sum(i in draft.links for i in ids)
     return Welcome(studio.label(), len(ids), count, opened.aside, merged, readme)
@@ -160,7 +175,9 @@ class OpeningText(QObject):  # type: ignore[misc]
                 )
             )
         if done.readme:
-            text = self.tr("Its README.md was edited: the next export writes it without this.")
+            text = self.tr(
+                "Its README.md holds something else than the plugin writes: an export replaces it."
+            )
             lines.append(str(text))
         return "\n".join([*lines, *self._aside(done.aside)])
 

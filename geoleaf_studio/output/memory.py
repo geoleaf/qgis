@@ -9,7 +9,7 @@ the QGIS project, and nothing leaves the computer.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -88,6 +88,11 @@ class Memory:
             pass
         return None
 
+    def adopt(self, paths: Iterable[Path], project: str) -> None:
+        """Gives its name to a project that was saved after its profiles went out."""
+        for seen in filter(None, map(self.at, paths)):
+            self.put(replace(seen, project=project))
+
     def put(self, seen: Seen) -> None:
         raw: Json = {
             "path": seen.path,
@@ -115,16 +120,21 @@ def see(path: Path, profile: str, project: str, digests: Mapping[str, str]) -> S
     return Seen(str(path), profile, project, documents_at(path), held, stamps_at(path))
 
 
-def reopened(now: Seen, before: Seen | None) -> tuple[Seen, bool]:
-    """A profile just opened, and whether its README was edited since it was last seen. An opening
-    does not take that file: what was added to it is still to be told at the next export."""
-    if before is None or README_FILE not in before.stamps:
+_UNSEEN = (-1, 0)
+"""The stamp of no file."""
+
+
+def reopened(now: Seen, before: Seen | None, own: str) -> tuple[Seen, bool]:
+    """A profile just opened, and whether its README holds more than was written. An opening does
+    not take that file: what was added to it is still to be told at the next export. `own` is the
+    digest of the one the plugin writes, for a profile never seen here."""
+    known = before is not None and README_FILE in before.stamps
+    then = before.digests.get(README_FILE, "") if before is not None and known else own
+    stamp = before.stamps[README_FILE] if before is not None and known else _UNSEEN
+    if README_FILE not in now.stamps or now.digests.get(README_FILE) == then:
         return now, False
-    then = before.digests.get(README_FILE, "")
-    edited = README_FILE in now.stamps and now.digests.get(README_FILE) != then
-    stamps = {**now.stamps, README_FILE: before.stamps[README_FILE]}
-    kept = replace(now, digests={**now.digests, README_FILE: then}, stamps=stamps)
-    return (kept, True) if edited else (now, False)
+    digests, stamps = {**now.digests, README_FILE: then}, {**now.stamps, README_FILE: stamp}
+    return replace(now, digests=digests, stamps=stamps), True
 
 
 def moved(seen: Seen, documents: Mapping[str, Json]) -> tuple[str, ...]:

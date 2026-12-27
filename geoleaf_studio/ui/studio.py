@@ -143,15 +143,18 @@ class Studio(QObject):  # type: ignore[misc]
         self._task: ExportTask | None = None
         self._profile: Opened | None = None
         self._out: set[str] = set()  # the identifiers that went out since the project was opened
+        self._unnamed: set[Path] = set()  # where they went, for a project not saved yet
         self._came = False  # whether the draft came with the project
         self.session = self._opened()
         project.readProject.connect(self._reopen)
         project.cleared.connect(self._reopen)
+        project.projectSaved.connect(self._saved)
 
     def release(self) -> None:
         """Stops listening to the project, and the export under way."""
         self.project.readProject.disconnect(self._reopen)
         self.project.cleared.disconnect(self._reopen)
+        self.project.projectSaved.disconnect(self._saved)
         if self._task is not None:
             self._task.abandon()
             self._task = None
@@ -162,6 +165,7 @@ class Studio(QObject):  # type: ignore[misc]
         text, found = self.project.readEntry(SCOPE, KEY)
         self.unreadable, self._came = False, False
         self._out.clear()
+        self._unnamed.clear()
         if found and text:
             try:
                 draft = from_snapshot(text)
@@ -170,6 +174,11 @@ class Studio(QObject):  # type: ignore[misc]
             except SnapshotError:
                 self.unreadable = True
         return Session.start(self._new())
+
+    def _saved(self) -> None:
+        """The profiles that went out before the first saving are of this project."""
+        self.memory.adopt(self._unnamed, self.project.fileName())
+        self._unnamed.clear()
 
     def _new(self) -> Draft:
         label = self.project.title() or self.project.baseName() or self.tr("My map")
@@ -603,6 +612,7 @@ class Studio(QObject):  # type: ignore[misc]
                 self._out.add(draft.id)
             if result is not None:
                 self._keep(held, draft, result)
+                self._unnamed.add(Path(seen.path) if seen else result.path)
                 if seen is None:
                     self.recall(result.path, result.profile.id, result.profile.assets.values())
                 else:
@@ -644,13 +654,13 @@ class Studio(QObject):  # type: ignore[misc]
         self._relink({i: replace(li, takes=takes) for i, li in links.items() if self.is_opened(i)})
 
     def recall(
-        self, path: Path, profile: str, assets: Iterable[DataAsset], opened: bool = False
+        self, path: Path, profile: str, assets: Iterable[DataAsset], own: str | None = None
     ) -> bool:
         """Keeps in memory a profile just written or opened, to tell later what moved. True when
-        the README of an opened one was edited."""
+        the README of an opened one is not its `own`, given by its digest."""
         digests, before = {a.path: a.digest for a in assets}, self.memory.at(path)
         now = see(path, profile, self.project.fileName(), digests)
-        now, edited = reopened(now, before if opened else None)
+        now, edited = (now, False) if own is None else reopened(now, before, own)
         self.memory.put(now)
         return edited
 

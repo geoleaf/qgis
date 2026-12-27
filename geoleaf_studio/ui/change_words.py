@@ -22,7 +22,13 @@ class ChangeText(QObject):  # type: ignore[misc]
         out = []
         moved = [name for name in found.moved if name != README_FILE]
         if README_FILE in found.moved:
-            out.append(str(self.tr("README.md was edited: it is written again, without this.")))
+            out.append(
+                str(
+                    self.tr(
+                        "README.md holds something else than the plugin writes: it is replaced."
+                    )
+                )
+            )
         if moved:
             text = self.tr(
                 "It was changed elsewhere since it was last written or opened from here ({files}). "

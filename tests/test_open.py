@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Opening a profile: nothing lost, nothing trusted."""
 
+import hashlib
 import io
 import json
 import os
@@ -561,10 +562,24 @@ def test_a_note_added_to_the_readme_is_named(tmp_path: Path) -> None:
     assert kept is not None and moved(kept, documents_at(folder)) == ()
     (folder / "README.md").write_text("du profil, et mes notes", "utf-8")
     assert moved(kept, documents_at(folder)) == ("README.md",)
-    again, edited = reopened(see(folder, "carte", "p.qgz", {}), kept)
+    again, edited = reopened(see(folder, "carte", "p.qgz", {}), kept, "")
     memory.put(again)
     held = memory.at(folder)
     assert edited and held is not None and "README.md" in moved(held, documents_at(folder))
+    first, edited = reopened(see(folder, "carte", "p.qgz", {}), None, "autre")
+    assert edited and "README.md" in moved(first, documents_at(folder)), "jamais vu ici"
+    own = hashlib.sha256(b"du profil, et mes notes").hexdigest()
+    first, edited = reopened(see(folder, "carte", "p.qgz", {}), None, own)
+    assert not edited and moved(first, documents_at(folder)) == (), "celui du plugin"
+
+
+def test_a_project_saved_late_keeps_its_profiles(tmp_path: Path) -> None:
+    memory = Memory(tmp_path)
+    memory.put(Seen("/a", "ma_carte", "", {}))
+    memory.put(Seen("/b", "ma_carte", "", {}))
+    memory.adopt([Path("/a"), Path("/jamais")], "p.qgz")
+    found = memory.of(Path("/x"), "ma_carte", "p.qgz")
+    assert found is not None and found.path == "/a"
 
 
 def test_names_apart_by_case_only_and_files_beside_the_folder(tmp_path: Path) -> None:

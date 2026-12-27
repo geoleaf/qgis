@@ -46,6 +46,7 @@ def draft(label: str = "Villes", **data: str) -> Draft:
         "chemin=/home/lea/a.gpkg",
         "option-b=/mnt/c/lea/a",
         "chemin:/home/lea/a.gpkg",
+        "a.b=/home/lea/a",
     ],
 )
 def test_a_path_is_told(text: str) -> None:
@@ -75,6 +76,8 @@ def test_what_may_be_a_path_is_said_and_blocks_nothing(text: str) -> None:
         "https://a.fr/home/lea/b",
         "https://a.fr/?p=/home/lea/b",
         "https://a.fr/x?a=1&dossier=/tmp/b",
+        "https://a.fr/#p=/home/lea/a",
+        "https://a.fr/x?pass_id=12",
         "et/ou",
         "ratio 1:/2",
         "../profiles/m/icons/qgis.svg",
@@ -113,7 +116,6 @@ def test_an_access_key_in_the_data_is_told() -> None:
     [
         "pass=essai",
         "psw=essai",
-        "x_pass=essai",
         "userpass=essai",
         "a=1;pass=essai",
         "mdp=essai",
@@ -142,6 +144,9 @@ def test_a_secret_behind_an_escaped_sign_is_refused() -> None:
         "https://exemple.fr/a?user=lea",
         "https://exemple.fr/a?cle=insee",
         "https://exemple.fr/a?pw=256",
+        "https://exemple.fr/a?cle=code_insee_2024",
+        "https://exemple.fr/a?old_pass=essai",
+        "https://exemple.fr/a?boarding-pass=oui",
         "https://tuiles.exemple.fr/0123456789abcdef0123456789abcdef/{z}/{x}/{y}.png",
     ],
 )
@@ -163,6 +168,14 @@ def test_what_may_be_a_secret_is_said_and_blocks_nothing(text: str) -> None:
 )
 def test_what_is_no_secret_is_left_alone(text: str) -> None:
     assert not secret_names(text)
+
+
+@pytest.mark.parametrize("around", ["{}", '© <a href="{}">E</a>', "© E, {}", "({})", "{} puis"])
+def test_an_access_key_anywhere_in_a_text_is_said_once(around: str) -> None:
+    text = around.format("https://exemple.fr/a?token=essai9")
+    found = judged(draft(attribution=text), load_descriptor())
+    said = [i for i in found.warnings if i.key == "key"]
+    assert len(said) == 1 and not found.errors and "essai9" not in said[0].detail
 
 
 def test_a_path_in_a_document_blocks_the_output() -> None:

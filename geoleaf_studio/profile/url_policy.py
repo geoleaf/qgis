@@ -28,14 +28,14 @@ _PAGING = re.compile(r"(?:page|next|continuation|cursor|sync)token\Z")
 _SECRET_NAMES = frozenset(
     re.findall(
         r"\w+",
-        "pass psw userpass passphrase mdp motdepasse cleapi apicle clefapi cleacces cledacces "
-        "codesecret",
+        "pass psw userpass dbpass xpass passphrase mdp motdepasse cleapi apicle clefapi cleacces "
+        "cledacces codesecret",
     )
 )
 _ACCOUNT_NAMES = frozenset({"user", "username", "login", "utilisateur", "identifiant"})
 _VAGUE_NAMES = frozenset({"pw", "cle", "clé", "clef", "pin"})
 """Names of a key as well as of anything else: `cle=insee` joins two tables, so the value tells."""
-_KEY_VALUE = re.compile(r"(?=.*\d)(?=.*[a-z])[\w~=+/.-]{12,}", re.IGNORECASE)
+_KEY_VALUE = re.compile(r"(?=.*\d)(?=.*[a-z])[a-z0-9=+/]{12,}\Z", re.IGNORECASE)
 _LONG_SEGMENT = re.compile(r"/[0-9a-f]{32,64}(?=[/?#]|\Z)", re.IGNORECASE)
 _KEY_SEGMENT = re.compile(
     r"(/(api[_-]?key|access[_-]?token|key|token|secret|signature)/)"
@@ -123,9 +123,7 @@ def carries_key(url: str) -> bool:
 def _given(url: str, value: re.Pattern[str] = re.compile(r"[^{]")) -> set[str]:
     """The names of what an address gives, folded; a place to fill in gives nothing."""
     pairs = _params(url.replace(";", "&")) if _SCHEMED.match(url) else []
-    names = [n.lower() for n, v in pairs if value.match(v)]
-    whole = {re.sub(r"[-_]", "", n) for n in names}
-    return whole | {part for n in names for part in re.split(r"[-_]", n)}
+    return {re.sub(r"[-_]", "", n.lower()) for n, v in pairs if value.match(v)}
 
 
 def secret_names(url: str) -> tuple[str, ...]:
@@ -137,7 +135,9 @@ def secret_names(url: str) -> tuple[str, ...]:
 def may_hold_secret(url: str) -> bool:
     """Whether an address names an account, or has a long number where a key could be."""
     held = bool(_SCHEMED.match(url)) and bool(_LONG_SEGMENT.search(_parts(url)[0]))
-    return held or bool(_given(url) & (_ACCOUNT_NAMES | _VAGUE_NAMES))
+    names = _given(url)
+    ends = any(n.endswith(tuple(_SECRET_NAMES)) for n in names)  # `db_pass`, and `compass`
+    return held or ends or bool(names & (_ACCOUNT_NAMES | _VAGUE_NAMES))
 
 
 def has_user_info(url: str) -> bool:

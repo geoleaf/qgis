@@ -181,6 +181,21 @@ def test_a_named_draft_that_comes_with_the_project_keeps_its_folder() -> None:
     assert other.draft.id == "sentiers"
 
 
+def test_a_profile_out_before_its_project_is_saved_keeps_its_folder() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        first = StudioDock(project).studio
+        first.tick([layer.id()], True)
+        kept = first.draft.id
+        assert export(first, Path(folder))[1] is None
+        assert project.write(str(Path(folder) / "essai.qgz"))
+        late = StudioDock(project).studio
+        late.set_label("Risques")
+        assert late.draft.id == kept and late.label() == "Risques"
+        project.clear()
+
+
 def test_every_list_has_a_name_and_the_undo_tip_shows_a_name_as_it_is() -> None:
     project = QgsProject()
     layer = cities(project)

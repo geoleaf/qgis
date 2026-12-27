@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -299,7 +300,10 @@ def test_a_note_in_the_readme_is_told_at_the_opening_and_at_the_export() -> None
         words = OpeningText()
         assert found is not None and found.readme and "README.md" in words.welcome(found)
         assert studio.foresee(path).moved == ("README.md",), "l'ouverture ne la prend pas"
-        _, _, _, other = _elsewhere(path)
+        copy = path.parent / "ailleurs" / path.name
+        shutil.copytree(path, copy)
+        _, _, there, other = _elsewhere(copy)
+        assert other.readme and there.foresee(copy).moved == ("README.md",), "jamais vu ici"
         plain = words.welcome(replace(other, readme=False)).splitlines()
         assert plain == [x for x in words.welcome(other).splitlines() if "README.md" not in x]
         assert len(plain) == 2, "ce que fera l'export est dit dans tous les cas"
