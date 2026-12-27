@@ -12,7 +12,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "geoleaf_studio"
 SOURCES = sorted(
-    p for d in ("geoleaf_studio", "tests", "tests_qgis", "tools") for p in (ROOT / d).rglob("*.py")
+    p
+    for d in ("geoleaf_studio", "tests", "tests_qgis", "tools", "demo")
+    for p in (ROOT / d).rglob("*.py")
 )
 PURE = [
     p

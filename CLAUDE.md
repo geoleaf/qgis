@@ -36,6 +36,7 @@ Dépôt GitHub : `geoleaf/qgis`, privé jusqu'à la publication du plugin, puis 
 contrat change ; `make package` si le paquet ou `metadata.txt` change. Pas de CI distante ni de workflow GitHub.
 
 `tools/install.sh` copie le plugin dans le profil QGIS de Windows ; QGIS le relit après rechargement.
+`make demo` construit le projet QGIS de démonstration, support des essais de toute la roadmap (`demo/README.md`).
 Un essai dans QGIS ouvert (serveur MCP) crée son propre `QgsProject()` et ne touche pas à celui de Mattieu.
 Pour voir la carte, le profil se sert par interception de route sur un vhost de GeoLeaf-JS : aucun serveur à lancer.
 

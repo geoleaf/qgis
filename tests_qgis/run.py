@@ -31,6 +31,7 @@ from qgis.PyQt.QtCore import QCoreApplication, QEvent, QLocale
 from qgis.PyQt.QtGui import QAction
 from qgis.PyQt.QtWidgets import QMainWindow, QPushButton
 
+from demo.build import DemoError, build
 from geoleaf_studio.output.folder import export_folder
 from geoleaf_studio.plugin import GeoLeafStudio, StudioDock
 from geoleaf_studio.reader.layers import read_profile
@@ -187,11 +188,37 @@ def test_life_cycle() -> None:
         assert said == "Export the profile", "traducteur resté"
 
 
+def test_demo_project() -> None:
+    """The demo project builds without network, and all its filled layers export together."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        project = build(Path(folder) / "projet", online=False, trees=50)
+        vectors = [
+            layer
+            for layer in project.layerTreeRoot().layerOrder()
+            if isinstance(layer, QgsVectorLayer) and layer.isSpatial()
+        ]
+        assert len(vectors) == 10 and all(layer.isValid() for layer in vectors)
+        assert len(project.mapThemeCollection().mapThemes()) == 5
+        _, spec = export_folder(
+            Path(folder), lambda root: read_profile("Démo", vectors, project, root)
+        )
+        try:
+            build(Path(folder) / "projet", online=False)
+            raise AssertionError("un dossier occupé a été écrasé")
+        except DemoError:
+            pass
+        project.clear()
+    styles = {layer.id: layer.styles for layer in spec.layers}
+    assert [len(styles[i]) for i in ("communes", "routes", "lieux_d_interet")] == [5, 3, 5]
+    lost = {loss.kind for layer in spec.layers for style in layer.styles for loss in style.lost}
+    assert {"renderer", "extra-layers", "data-defined", "label-expression"} <= lost
+
+
 if __name__ == "__main__":
     app = QgsApplication([], True)
     app.initQgis()
     try:
-        for test in (test_export, test_reference_styles, test_life_cycle):
+        for test in (test_export, test_reference_styles, test_life_cycle, test_demo_project):
             test()
             print("ok", test.__name__)
     except Exception as error:

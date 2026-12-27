@@ -27,6 +27,7 @@ expérimentales comprises) et l'ouvrir par le menu Internet.
 | `make test-qgis` | Tests dans le Python de QGIS, sans fenêtre                                     |
 | `make i18n`      | Relève les textes à traduire ; échoue tant qu'il en manque                     |
 | `make package`   | Construit le zip dans `dist/` et lui applique les règles du dépôt officiel     |
+| `make demo`      | Construit le [projet QGIS de démonstration](demo/README.md) dans Documents     |
 | `make release`   | Le même, en refusant ce qui empêche une publication                            |
 | `make parity`    | Verdicts du validateur comparés à ceux d'AJV, sur des profils justes et abîmés |
 | `make contract`  | Copie les schémas, le descripteur et les styles témoins de GeoLeaf-JS          |

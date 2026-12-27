@@ -5,7 +5,7 @@ RUN = uv run --frozen
 QT = uvx --from pyside6-essentials==6.12.1
 TS = geoleaf_studio/i18n/geoleaf_studio_fr.ts
 
-.PHONY: hooks check test test-qgis i18n qm install package release contract contract-check parity
+.PHONY: hooks check test test-qgis i18n qm install package release demo demo-data contract contract-check parity
 hooks:
 	uv sync --frozen && $(RUN) pre-commit install
 check:
@@ -21,6 +21,12 @@ package: qm
 # The same, refusing what blocks a publication (e-mail, changelog, clean tree).
 release: qm
 	$(RUN) python tools/package.py --release
+# Writes Documents/GeoLeaf-demo on Windows; refuses a folder that is not empty.
+demo:
+	bash tools/qgis.sh demo/build.py
+# Freezes the open data again; seldom needed, the result is versioned.
+demo-data:
+	uvx --with shapely==2.1.2 python demo/fetch.py
 # Collects the texts, then fails while one of them waits for its translation.
 i18n:
 	mkdir -p $(dir $(TS))
