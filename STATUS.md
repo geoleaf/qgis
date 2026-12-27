@@ -17,12 +17,14 @@ links:
 
 ## Où on en est
 
-- Socle en place : dépôt local, contrat GeoLeaf embarqué, validateur Python du même avis qu'AJV.
-- Version d'essai installée dans QGIS : cases à cocher et export dans un dossier.
+- Socle en place : dépôt GitHub `geoleaf/qgis` (privé), contrat GeoLeaf embarqué, validateur Python du même avis qu'AJV.
+- Outillage de l'atelier : skills de session, hook pre-commit, règles de code et d'un plugin QGIS 4.
+- Paquet construit par `make package`, contrôlé selon les règles du dépôt officiel QGIS.
+- Version d'essai : cases à cocher et export dans un dossier, en anglais et en français.
 - Styles repris : symbole unique et catégorisé simples. Le reste est listé comme non repris.
 
 ## Ensuite
 
 1. Essayer l'export sur un projet réel et recenser ses styles.
-2. Créer le dépôt GitHub privé, sur accord.
-3. Ouvrir le modèle de profil (brouillon, écriture minimale, validation complète).
+2. Ouvrir le modèle de profil (brouillon, écriture minimale, validation complète).
+3. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
