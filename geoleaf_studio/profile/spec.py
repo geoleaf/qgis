@@ -9,6 +9,13 @@ from .json_text import Json
 
 GEOJSON = "geojson"
 FLATGEOBUF = "flatgeobuf"
+SERVED = "served"
+"""The features are read at the address of their service, not copied."""
+IMAGE = "image"
+BASEMAP = "basemap"
+FORMATS = frozenset({GEOJSON, FLATGEOBUF, SERVED, IMAGE, BASEMAP})
+PICTURES = frozenset({IMAGE, BASEMAP})
+"""How a served image goes out, as a layer or as a basemap: it has no style and no attribute."""
 
 
 @dataclass(frozen=True)
@@ -70,7 +77,7 @@ class LayerLink:
     """What ties a layer of the profile to a layer of QGIS, and how its data is written.
 
     `source` is the identifier QGIS gives the layer, never its address. The first style is the
-    default one; `fields` is `None` when every attribute goes out.
+    default one, an image has none; `fields` is `None` when every attribute goes out.
     """
 
     source: str
@@ -84,7 +91,8 @@ class LayerLink:
 class LayerSpec:
     """A layer as QGIS gives it. The first style is the default one; `config` completes it.
 
-    `section` is its group in the list of layers; `lost` is what no style is to blame for."""
+    An image has no geometry and no style. `section` is its group in the list of layers; `lost`
+    is what no style is to blame for."""
 
     id: str
     label: str

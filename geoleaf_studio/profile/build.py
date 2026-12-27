@@ -12,9 +12,17 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from .commands import Command, entries, grouped, put_layer, set_list
-from .draft import Draft, DraftFile, alike, empty_draft, with_files
+from .draft import Draft, DraftFile, alike, content, empty_draft, with_files
 from .json_text import Json, as_list, as_object
-from .paths import LAYERS_FILE, PROFILE_FILE, THEMES_FILE, UI_FILE, identifier, module_path
+from .paths import (
+    BASEMAPS_FILE,
+    LAYERS_FILE,
+    PROFILE_FILE,
+    THEMES_FILE,
+    UI_FILE,
+    identifier,
+    module_path,
+)
 from .spec import LayerSpec, Loss
 
 Bounds = tuple[float, float, float, float]
@@ -50,6 +58,7 @@ class ProjectSpec:
     language: str = ""
     sections: tuple[Section, ...] = ()
     themes: tuple[ThemeSpec, ...] = ()
+    basemaps: tuple[Json, ...] = ()
     lost: tuple[Loss, ...] = ()
 
 
@@ -72,8 +81,27 @@ def _given(draft: Draft, path: str, values: Mapping[str, Any]) -> Draft:
 
 
 def _theme(theme: ThemeSpec) -> Json:
-    layers = [{"id": i, "visible": seen, "style": style} for i, seen, style in theme.layers]
+    layers = [
+        {"id": i, "visible": seen, **({"style": style} if style else {})}
+        for i, seen, style in theme.layers
+    ]
     return {"id": theme.id, "label": theme.label, "type": "primary", "layers": layers}
+
+
+def _with_basemaps(draft: Draft, fresh: tuple[Json, ...]) -> Draft:
+    """The basemaps with those of QGIS. None is taken from an opened profile, nor its default one;
+    those the user has edited only gain the ones they do not know."""
+    held = as_object(content(draft, BASEMAPS_FILE).get("basemaps"))
+    theirs = "/basemaps" in draft.files[BASEMAPS_FILE].overrides if held else False
+    ids = {str(entry["id"]) for entry in fresh}
+    others = {key: entry for key, entry in held.items() if theirs or key not in ids}
+    chosen = any(as_object(entry).get("defaultBasemap") for entry in others.values())
+    out = dict(others)
+    for entry in fresh:
+        if entry["id"] not in others:
+            out[str(entry["id"])] = entry if chosen else {**entry, "defaultBasemap": True}
+            chosen = True
+    return set_list(draft, BASEMAPS_FILE, "basemaps", out) if out != held else draft
 
 
 def _with_theme_bar(draft: Draft, several: bool) -> Draft:
@@ -128,7 +156,8 @@ def put_project(spec: ProjectSpec) -> Command:
         if spec.sections:
             manager = as_object(ui.get("layerManagerConfig"))
             look["layerManagerConfig"] = {**manager, "sections": _sections(spec.sections)}
-        return _with_themes(_given(out, UI_FILE, look), spec.themes)
+        out = _with_basemaps(_given(out, UI_FILE, look), spec.basemaps)
+        return _with_themes(out, spec.themes)
 
     return Command("project", apply)
 
@@ -157,6 +186,6 @@ def first_draft(label: str, bounds: Bounds, layers: list[LayerSpec]) -> Draft:
     draft = empty_draft(identifier(label), bounds_json(bounds))
     root = draft.files[PROFILE_FILE]
     named = replace(root, base={**root.base, "label": label})
-    shown = tuple((la.id, True, la.styles[0].id) for la in layers)
+    shown = tuple((la.id, True, la.styles[0].id if la.styles else "") for la in layers)
     project = put_project(ProjectSpec(themes=(ThemeSpec(MAIN_THEME, label, shown),)))
     return grouped("new", [*map(put_layer, layers), project]).apply(with_files(draft, [named]))

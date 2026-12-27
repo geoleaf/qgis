@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Reads what the vector layers of a project are, and every named style they carry.
+"""Reads what the layers of a project are, and every named style they carry.
 
 The project is never touched, nor its sources opened again: a style is read on an empty layer
 that has the same attributes, so a style of a remote service costs no request.
@@ -8,7 +8,7 @@ that has the same attributes, so a style of a remote service costs no request.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from qgis.core import (
     Qgis,
@@ -17,6 +17,7 @@ from qgis.core import (
     QgsCsException,
     QgsMapLayer,
     QgsProject,
+    QgsRasterLayer,
     QgsRectangle,
     QgsVectorLayer,
     QgsWkbTypes,
@@ -26,9 +27,20 @@ from qgis.PyQt.QtXml import QDomDocument
 from ..profile.build import Bounds
 from ..profile.json_text import Json
 from ..profile.paths import identifier, layer_data_dir
-from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, Loss, StyleLink, StyleSpec
+from ..profile.spec import (
+    FLATGEOBUF,
+    GEOJSON,
+    IMAGE,
+    SERVED,
+    LayerLink,
+    LayerSpec,
+    Loss,
+    StyleLink,
+    StyleSpec,
+)
 from .computed import Computed
 from .form import attributes_of, credits_of
+from .services import RefusedError, features_of, image_config, is_served_image
 from .style import Reading, read_style
 
 WGS84 = "EPSG:4326"
@@ -50,8 +62,8 @@ class LayerMissingError(Exception):
 
 
 def is_exportable(layer: QgsMapLayer | None) -> bool:
-    """Whether a layer has features to draw on a map."""
-    return (
+    """Whether a layer can go out: features to draw on a map, or an image a service gives."""
+    return is_served_image(layer) or (
         isinstance(layer, QgsVectorLayer)
         and layer.isValid()
         and layer.geometryType() in _GEOMETRY
@@ -114,11 +126,14 @@ def styles_gone(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> list[Loss]
 
 
 def read_styles(
-    layer: QgsVectorLayer, links: Sequence[StyleLink], icons: bool = True
+    layer: QgsVectorLayer,
+    links: Sequence[StyleLink],
+    icons: bool = True,
+    why: str = "icons-taxonomy",
 ) -> list[tuple[StyleLink, Reading]]:
     """The chosen styles; one that QGIS no longer has is left out, and the current one stands for
     them all when none is left. Icons go out for one style only: GeoLeaf ties them to the layer;
-    `icons` is false for a profile that has a taxonomy of its own."""
+    `icons` is false for a profile that has a taxonomy of its own, or for the reason `why` names."""
     held = styles_held(layer, links)
     alone = len(held) == 1
     out = [
@@ -126,9 +141,22 @@ def read_styles(
     ]
     for _, reading in out:
         if reading.has_icons and not (icons and alone):
-            reason = Loss("icons-one-style") if icons else Loss("icons-taxonomy")
+            reason = Loss("icons-one-style") if icons else Loss(why)
             reading.lost = (*reading.lost, reason)
     return out
+
+
+def read_link(
+    layer: QgsVectorLayer, link: LayerLink, icons: bool
+) -> tuple[LayerLink, list[tuple[StyleLink, Reading]]]:
+    """How a layer goes out, and its styles. Features read at their service gain no attribute, so
+    no icon; they are copied when a style cannot do without a computed one."""
+    if link.format == SERVED:
+        read = read_styles(layer, link.styles, icons=False, why="icons-served")
+        if _address(layer) and not any(reading.computed for _, reading in read):
+            return link, read
+        link = replace(link, format=GEOJSON)
+    return link, read_styles(layer, link.styles, icons)
 
 
 def data_file(layer_id: str, link: LayerLink) -> str:
@@ -149,14 +177,70 @@ class Place:
 
 @dataclass(frozen=True)
 class Described:
-    """A layer as the profile will hold it, and the attributes its data has to add."""
+    """A layer as the profile will hold it, how it goes out, and the attributes its data has to
+    add."""
 
     spec: LayerSpec
+    link: LayerLink
     computed: tuple[Computed, ...] = ()
 
 
-def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, place: Place) -> Described:
+def _describe_image(
+    layer: QgsRasterLayer, layer_id: str, link: LayerLink, place: Place
+) -> Described:
+    config, lost = image_config(layer)
+    spec = LayerSpec(
+        layer_id,
+        layer.name(),
+        "",
+        (),
+        config,
+        place.rank,
+        section=place.section,
+        lost=lost,
+    )
+    return Described(spec, link)
+
+
+def describe(layer: QgsMapLayer, layer_id: str, link: LayerLink, place: Place) -> Described:
     """The layer as the profile will hold it, its data left out."""
+    if link.format == IMAGE:
+        return _describe_image(layer, layer_id, link, place)
+    link, read = read_link(layer, link, place.icons)
+    computed = tuple(c for _, reading in read for c in reading.computed)
+    attributes, lost = attributes_of(layer, link.fields)
+    config = _data(layer, layer_id, link)
+    if attributes:
+        config["attributes"] = attributes
+    icons = read[0][1].icons
+    if icons:
+        config["showIconsOnMap"] = True
+    spec = LayerSpec(
+        layer_id,
+        layer.name(),
+        _GEOMETRY[layer.geometryType()],
+        tuple(StyleSpec(s.id, s.name, r.content, r.lost) for s, r in read),
+        config,
+        place.rank,
+        icons,
+        place.section,
+        (*styles_gone(layer, link.styles), *lost),
+    )
+    return Described(spec, link, computed)
+
+
+def _address(layer: QgsVectorLayer) -> Json | None:
+    try:
+        found = features_of(layer)
+    except RefusedError:
+        return None
+    return dict(found.data) if found else None
+
+
+def _data(layer: QgsVectorLayer, layer_id: str, link: LayerLink) -> Json:
+    """Where GeoLeaf reads the features of a layer."""
+    if link.format == SERVED:
+        return {"data": _address(layer)}
     path = data_file(layer_id, link)
     if link.format == FLATGEOBUF:
         count = layer.featureCount()
@@ -165,27 +249,7 @@ def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, place: Place
     else:
         config = {"data": {"directory": "data", "file": path.rsplit("/", 1)[-1]}}
     config["data"].update(credits_of(layer))
-    attributes, lost = attributes_of(layer, link.fields)
-    if attributes:
-        config["attributes"] = attributes
-    read = read_styles(layer, link.styles, place.icons)
-    icons = read[0][1].icons
-    if icons:
-        config["showIconsOnMap"] = True
-    styles = tuple(StyleSpec(s.id, s.name, r.content, r.lost) for s, r in read)
-    geometry = _GEOMETRY[layer.geometryType()]
-    spec = LayerSpec(
-        layer_id,
-        layer.name(),
-        geometry,
-        styles,
-        config,
-        place.rank,
-        icons,
-        place.section,
-        (*styles_gone(layer, link.styles), *lost),
-    )
-    return Described(spec, tuple(c for _, reading in read for c in reading.computed))
+    return config
 
 
 def to_wgs84(layer: QgsMapLayer, project: QgsProject) -> QgsCoordinateTransform:

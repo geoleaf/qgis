@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Event
 from time import monotonic
@@ -28,10 +28,12 @@ from ..profile.commands import put_data
 from ..profile.compile import Compiled, compile_profile
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import Draft
+from ..profile.findings import Issue
 from ..profile.icons import SPRITE
 from ..profile.paths import README_FILE
 from ..profile.readme import ReadmeWords, readme
 from ..profile.spec import Loss
+from ..profile.validate import Validation
 from .data import CancelledError, DataJob, write
 
 _LAST_WAIT = 5  # seconds
@@ -40,12 +42,14 @@ _PAUSE = 0.02
 
 @dataclass(frozen=True)
 class Work:
-    """What an export has to write: the draft, the data of its layers, its icons."""
+    """What an export has to write: the draft, the data of its layers, its icons; and what was
+    noticed on the way there."""
 
     draft: Draft
     jobs: Sequence[DataJob]
     words: ReadmeWords
     sprite: str = ""
+    noticed: tuple[Issue, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,6 +89,8 @@ def export(work: Work, to: Destination, report: Callable[[float], bool]) -> Expo
             draft = put_data(job.layer_id, asset).apply(draft)
             before += job.count
         profile = released(compile_profile(draft, load_descriptor()))
+        found = Validation((*profile.validation.issues, *work.noticed))
+        profile = replace(profile, validation=found)
         write_documents(folder, profile)
         write_text((stage if to.zipped else folder) / README_FILE, readme(profile, work.words))
         if work.sprite and SPRITE in profile.assets:

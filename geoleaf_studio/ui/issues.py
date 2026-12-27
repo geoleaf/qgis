@@ -49,6 +49,11 @@ class IssueText(QObject):  # type: ignore[misc]
             "cluster-steps": self.tr("Cluster steps ignored: each must start above the last"),
             "cluster-contrast": self.tr("Number hard to read on a cluster ({0})"),
             "maybe-path": self.tr("May be a path of this computer: check it"),
+            "cors": self.tr(
+                "{0}: its service is closed to other sites (CORS), visitors may not see it"
+            ),
+            "service-silent": self.tr("{0}: its service did not answer"),
+            "service-answer": self.tr("{0}: its service did not give an image"),
             "credit": self.tr("{0}: nothing says where the data comes from"),
             "local-path-data": self.tr("{0} value(s) hold a path of this computer or a password"),
         }

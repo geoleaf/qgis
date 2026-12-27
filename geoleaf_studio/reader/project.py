@@ -19,9 +19,11 @@ from qgis.core import (
 )
 
 from ..profile.build import MAIN_THEME, Bounds, ProjectSpec, Section, ThemeSpec
+from ..profile.json_text import Json
 from ..profile.paths import identifier
-from ..profile.spec import LayerLink, Loss
+from ..profile.spec import BASEMAP, IMAGE, LayerLink, Loss
 from .layers import WGS84, clamped, stand_in
+from .services import basemap_entry
 
 DEFAULT_SECTION = "geojson-default"
 """Where GeoLeaf lists the layers that name no section."""
@@ -60,39 +62,71 @@ def sections_of(project: QgsProject, links: Links, unnamed: str) -> dict[str, Se
     return out
 
 
+def _first_style(link: LayerLink) -> str:
+    return link.styles[0].id if link.styles else ""  # an image has none
+
+
 def _style(link: LayerLink, name: str) -> str:
     """The identifier of a named style, the default one when it does not go out."""
-    return next((s.id for s in link.styles if s.name == name), link.styles[0].id)
+    return next((s.id for s in link.styles if s.name == name), _first_style(link))
 
 
-def _themes(project: QgsProject, links: Links, label: str) -> tuple[list[ThemeSpec], list[Loss]]:
+def _basemaps(project: QgsProject, links: Links) -> tuple[list[Json], list[Loss]]:
+    """The entries of the basemaps, the one the project shows first; a map theme of GeoLeaf
+    chooses none."""
+    seen = {
+        i: (node := _node(project, link)) is None or node.isVisible() for i, link in links.items()
+    }
+    entries, lost = [], []
+    for i in sorted(links, key=lambda i: not seen[i]):
+        layer = project.mapLayer(links[i].source)
+        if layer is not None:
+            entry, left = basemap_entry(i, layer)
+            entries.append(entry)
+            lost += [Loss(loss.kind, loss.detail or layer.name()) for loss in left]
+    first = links[entries[0]["id"]].source if entries else ""
+    collection, sources = project.mapThemeCollection(), {link.source for link in links.values()}
+    for name in collection.mapThemes():
+        shown = [r for r in collection.mapThemeState(name).layerRecords() if r.isVisible]
+        under = [r.layer().id() for r in shown if r.layer() and r.layer().id() in sources]
+        if under and first not in under:
+            lost.append(Loss("theme-basemap", name))
+    return entries, lost
+
+
+def _themes(
+    project: QgsProject, links: Links, basemaps: Links, label: str
+) -> tuple[list[ThemeSpec], list[Loss]]:
     """What the project shows now, then its map themes."""
     nodes = {i: _node(project, link) for i, link in links.items()}
     main = tuple(
-        (i, node is None or node.isVisible(), links[i].styles[0].id) for i, node in nodes.items()
+        (i, node is None or node.isVisible(), _first_style(links[i])) for i, node in nodes.items()
     )
     out, lost = [ThemeSpec(MAIN_THEME, label, main)], []
     collection: QgsMapThemeCollection = project.mapThemeCollection()
     by_source = {link.source: (i, link) for i, link in links.items()}
+    under = {link.source for link in basemaps.values()}
     for name in collection.mapThemes():
         shown: dict[str, str] = {}
         left = 0
         for record in collection.mapThemeState(name).layerRecords():
             layer = record.layer()
             held = by_source.get(layer.id()) if layer is not None else None
-            if layer is None or not record.isVisible:
+            if layer is None or not record.isVisible or layer.id() in under:
                 continue
             if held is None:
                 left += 1
                 continue
             shown[held[0]] = _style(held[1], record.currentStyle)
+            if held[1].format == IMAGE:
+                continue
             if record.currentStyle not in {s.name for s in held[1].styles}:
                 lost.append(Loss("theme-style", name))
             elif record.usingLegendItems and record.checkedLegendItems != _ticked(
                 stand_in(layer, record.currentStyle)
             ):
                 lost.append(Loss("theme-classes", name))
-        if left:
+        if left or not shown:
             lost.append(Loss("theme-layers" if shown else "theme-empty", name))
         if shown:
             taken = [t.id for t in out]
@@ -132,7 +166,10 @@ def _degrees(box: QgsReferencedRectangle, project: QgsProject) -> Bounds | None:
 def project_of(project: QgsProject, links: Links, label: str, unnamed: str) -> ProjectSpec:
     """The project around these layers, given top first. `label` is that of the profile. No extent
     is asked of the layers: a remote one would cost a request."""
-    themes, lost = _themes(project, links, label)
+    basemaps = {i: link for i, link in links.items() if link.format == BASEMAP}
+    links = {i: link for i, link in links.items() if i not in basemaps}
+    themes, lost = _themes(project, links, basemaps, label)
+    entries, left = _basemaps(project, basemaps)
     sections = sections_of(project, links, unnamed)
     language = QgsApplication.locale()[:2]
     return ProjectSpec(
@@ -141,5 +178,6 @@ def project_of(project: QgsProject, links: Links, label: str, unnamed: str) -> P
         language=language if language in _LANGUAGES else "en",
         sections=tuple(dict.fromkeys(sections.values())),
         themes=tuple(themes),
-        lost=tuple(dict.fromkeys(lost)),
+        basemaps=tuple(entries),
+        lost=tuple(dict.fromkeys([*lost, *left])),
     )

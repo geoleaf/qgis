@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
-from qgis.core import QgsLayerTree, QgsLayerTreeGroup
+from qgis.core import QgsLayerTree, QgsLayerTreeGroup, QgsVectorLayer
 from qgis.PyQt.QtCore import QLocale, Qt, QTimer
 from qgis.PyQt.QtWidgets import (
     QHeaderView,
@@ -20,13 +20,16 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..profile.paths import layer_config_path, layer_style_path
-from ..profile.spec import GEOJSON
+from ..profile.spec import BASEMAP, GEOJSON, IMAGE, SERVED
 from ..reader.layers import is_exportable, style_names
+from ..reader.services import why_refused
 from .file_form import FileForm
 from .layer_panel import LayerPanel
+from .services import ServiceText
 from .studio import Studio
+from .validation_tab import tip
 
-GROUP, LAYER, STYLE, MISSING = "group", "layer", "style", "missing"
+GROUP, LAYER, STYLE, MISSING, REFUSED = "group", "layer", "style", "missing", "refused"
 KIND = Qt.ItemDataRole.UserRole
 SOURCE = KIND + 1
 _STATES = Qt.CheckState
@@ -51,6 +54,7 @@ class LayersTab(QWidget):  # type: ignore[misc]
     def __init__(self, studio: Studio) -> None:
         super().__init__()
         self._studio = studio
+        self._services = ServiceText(self)
         self._watched: dict[str, Any] = {}
         self.tree = QTreeWidget()
         self.tree.setObjectName("LayersTree")
@@ -174,11 +178,18 @@ class LayersTab(QWidget):  # type: ignore[misc]
                 self._fill(row, node)
                 if not row.childCount():
                     parent.removeChild(row)
-            elif is_exportable(node.layer()):
-                layer = node.layer()
+                continue
+            layer = node.layer()
+            if is_exportable(layer):
                 row = self._row(parent, layer.name(), LAYER, layer.id())
-                for name in style_names(layer):
+                for name in style_names(layer) if isinstance(layer, QgsVectorLayer) else ():
                     self._row(row, name, STYLE, layer.id())
+            elif why_refused(layer):
+                row = self._row(parent, layer.name(), REFUSED, layer.id())
+                row.setDisabled(True)
+                row.setText(1, self.tr("cannot go out"))
+                for column in (0, 1):
+                    row.setToolTip(column, tip(self._services.refused(why_refused(layer))))
 
     # Boxes
 
@@ -202,20 +213,30 @@ class LayersTab(QWidget):  # type: ignore[misc]
         if kind == MISSING:
             row.setCheckState(0, _STATES.Checked)
             return 1, 1
+        if kind == REFUSED:
+            row.setCheckState(0, _STATES.Unchecked)
+            return 0, 0
         held = self._studio.linked(source)
         names = [s.name for s in held[1].styles] if held else []
         for i in range(row.childCount()):
             child = row.child(i)
             child.setCheckState(0, _state(child.text(0) in names, 1))
             child.setText(1, self.tr("default") if names[:1] == [child.text(0)] else "")
-        row.setCheckState(0, _state(len(names), max(row.childCount(), len(names))))
-        row.setText(1, self._size(source) if held else "")
+        whole = max(row.childCount(), len(names))
+        row.setCheckState(0, _state(len(names), whole) if whole else _state(int(bool(held)), 1))
+        row.setText(1, self._how(source, held[1].format) if held else "")
         return int(held is not None), 1
 
-    def _size(self, source: str) -> str:
-        held, size = self._studio.linked(source), self._studio.weight(source)
-        if held is None or size is None or held[1].format != GEOJSON:
-            return ""
+    def _how(self, source: str, form: str) -> str:
+        """What goes out of a layer: its size, or that it stays at its service."""
+        served = {
+            BASEMAP: self.tr("basemap"),
+            IMAGE: self.tr("served image"),
+            SERVED: self.tr("read at its service"),
+        }
+        size = self._studio.weight(source) if form == GEOJSON else None
+        if size is None:
+            return str(served.get(form, ""))
         return f"≈ {QLocale().formattedDataSize(size)}"
 
     def _ticked(self, row: QTreeWidgetItem, column: int) -> None:
@@ -255,7 +276,7 @@ class LayersTab(QWidget):  # type: ignore[misc]
     def _show_settings(self, source: str, style: str) -> None:
         """The file of the row chosen: the configuration of a layer, or one of its styles."""
         held = self._studio.linked(source) if source else None
-        path = layer_config_path(held[0]) if held else ""
+        path = layer_config_path(held[0]) if held and held[1].format != BASEMAP else ""
         if held and style:
             known = {s.name: s.id for s in held[1].styles}
             path = layer_style_path(held[0], known[style]) if style in known else ""
