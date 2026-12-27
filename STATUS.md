@@ -21,7 +21,7 @@ links:
 - Outillage de l'atelier : skills de session, hook pre-commit, règles de code et d'un plugin QGIS 4.
 - Paquet construit par `make package`, contrôlé selon les règles du dépôt officiel QGIS.
 - Version d'essai : cases à cocher et export dans un dossier, en anglais et en français.
-- Projet QGIS de démonstration (`make demo`) : Guyane, fichiers, WFS, WMS, WMTS, XYZ, API ; ses pertes sont relevées.
+- Projet QGIS de démonstration (`make demo`) : Guyane, fichiers, WFS, WMS, WMTS, XYZ, API. Son profil démarre dans GeoLeaf ; écarts relevés dans `demo/README.md`.
 - Styles repris : symbole unique et catégorisé simples. Le reste est listé comme non repris.
 
 ## Ensuite

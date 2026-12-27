@@ -55,6 +55,20 @@ fabriqueront.
 - **Non repris et non annoncé** : le placement courbe des étiquettes des cours d'eau (à traiter au sprint 3).
 - L'export des 120 000 arbres écrit 17 Mo et bloque QGIS quelques secondes.
 
+### Ouvert dans GeoLeaf
+
+Profils exportés avec et sans les arbres, chargés dans l'application servie par GeoLeaf-JS et comparés à QGIS
+sur trois emprises. Les deux démarrent sans retouche et passent `validate-profiles.cjs`.
+
+- **Fidèle** : positions, classes et couleurs des catégories, épaisseurs, texte et halo des étiquettes, seuils
+  d'échelle (routes, noms des lieux, arbres), échelle affichée à 0,4 % de celle de QGIS.
+- **Gênant** : une couche au rendu non repris (ici les communes, graduées) sort en gris opaque et cache le fond
+  de carte. La perte est annoncée, pas son effet.
+- **Étiquettes, écarts non annoncés** : posées sur le point et non à côté, renvoyées à la ligne, à plat au lieu
+  de suivre le cours d'eau, répétées sur chaque morceau d'une commune et sur chaque tronçon de route.
+- À petite échelle, les routes en tronçons courts paraissent en pointillé dans GeoLeaf.
+- Fond de carte : celui que GeoLeaf met par défaut ; ceux du projet attendent le sprint 6.
+
 ## Données et licences
 
 `sources/` est un extrait figé et simplifié, refait par `make demo-data`.
