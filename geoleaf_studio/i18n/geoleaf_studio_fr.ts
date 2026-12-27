@@ -36,6 +36,10 @@
         <translation>{file} : {count} entité(s) écartée(s), sans position possible en degrés</translation>
     </message>
     <message>
+        <source>{file}: over 50 MB, GeoLeaf will not load it; keep fewer attributes</source>
+        <translation>{file} : plus de 50 Mo, GeoLeaf ne le chargera pas ; garder moins d&apos;attributs</translation>
+    </message>
+    <message>
         <source>GeoLeaf would refuse this profile, at {where}: {reason}</source>
         <translation>GeoLeaf refuserait ce profil, à {where} : {reason}</translation>
     </message>
@@ -107,8 +111,8 @@
         <translation>Utilisé par un style</translation>
     </message>
     <message>
-        <source>Read by tiles; the site needs the “flatgeobuf” plugin of GeoLeaf.</source>
-        <translation>Lu par morceaux ; le site a besoin du greffon « flatgeobuf » de GeoLeaf.</translation>
+        <source>A lighter file; the site needs the “flatgeobuf” plugin of GeoLeaf.</source>
+        <translation>Fichier plus léger ; le site a besoin du greffon « flatgeobuf » de GeoLeaf.</translation>
     </message>
     <message>
         <source>Size unknown before the export</source>

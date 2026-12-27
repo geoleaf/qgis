@@ -23,11 +23,14 @@ from qgis.core import (
 from qgis.PyQt.QtXml import QDomDocument
 
 from ..profile.build import Bounds
+from ..profile.json_text import Json
 from ..profile.paths import identifier, layer_data_dir
 from ..profile.spec import FLATGEOBUF, LayerLink, LayerSpec, StyleLink, StyleSpec
 from .style import read_style
 
 WGS84 = "EPSG:4326"
+FGB_FEATURES = 100_000
+"""What the plugin of GeoLeaf reads of a file that sets no limit: the rest would be dropped."""
 _GEOMETRY = {
     Qgis.GeometryType.Point: "point",
     Qgis.GeometryType.Line: "polyline",
@@ -112,7 +115,9 @@ def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, rank: int) -
     """The layer as the profile will hold it, its data left out."""
     path = data_file(layer_id, link)
     if link.format == FLATGEOBUF:
-        config = {"plugin": "flatgeobuf", "data": {"url": path}}
+        count = layer.featureCount()
+        limit = {"limit": count} if count > FGB_FEATURES else {}
+        config: Json = {"plugin": "flatgeobuf", "data": {"url": path, **limit}}
     else:
         config = {"data": {"directory": "data", "file": path.rsplit("/", 1)[-1]}}
     styles = read_styles(layer, link.styles) or read_styles(

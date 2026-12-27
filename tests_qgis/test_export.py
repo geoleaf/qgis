@@ -171,6 +171,11 @@ def test_a_heavy_export_is_cancelled_without_a_trace_then_done() -> None:
             wait(lambda o=out: bool(o))
             assert out[0] is None and isinstance(out[1], CancelledError | None), out
             assert not list(Path(folder).iterdir()), "reste d'un export annulé"
+        held = next(iter(studio.draft.links.values()))
+        studio.relink(held.source, replace(held, format=FLATGEOBUF))
+        config = "layers/arbres/arbres_config.json"
+        assert studio.draft.files[config].base["data"]["limit"] == HEAVY, "GeoLeaf en couperait"
+        studio.undo()
         done, error = export(studio, Path(folder))
         assert error is None and next(iter(done.profile.assets.values())).summary["count"] == HEAVY
         assert [p.name for p in Path(folder).iterdir()] == ["lourd"]

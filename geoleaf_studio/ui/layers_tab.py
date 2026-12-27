@@ -8,7 +8,14 @@ from typing import Any
 
 from qgis.core import QgsLayerTree, QgsLayerTreeGroup
 from qgis.PyQt.QtCore import QLocale, Qt, QTimer
-from qgis.PyQt.QtWidgets import QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import (
+    QHeaderView,
+    QPushButton,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..profile.spec import GEOJSON
 from ..reader.layers import is_exportable, style_names
@@ -44,12 +51,17 @@ class LayersTab(QWidget):  # type: ignore[misc]
         self.tree = QTreeWidget()
         self.tree.setObjectName("LayersTree")
         self.tree.setHeaderLabels([self.tr("Layer"), self.tr("Data")])
+        header = self.tree.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.default = QPushButton(self.tr("Make this the default style"))
         self.default.setObjectName("DefaultStyleButton")
         self.panel = LayerPanel(studio)
         column = QVBoxLayout(self)
-        for widget in (self.tree, self.default, self.panel):
-            column.addWidget(widget)
+        column.addWidget(self.tree, 1)
+        column.addWidget(self.default)
+        column.addWidget(self.panel)
         # A project changes in bursts, and never in the middle of a click on a box.
         self._later = QTimer(self)
         self._later.setSingleShot(True)

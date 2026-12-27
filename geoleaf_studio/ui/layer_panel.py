@@ -15,6 +15,7 @@ from qgis.PyQt.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QSizePolicy,
     QSpinBox,
     QWidget,
 )
@@ -26,6 +27,7 @@ from .studio import Studio
 
 _CHECKED = Qt.CheckState.Checked
 _VISIBLE_FIELDS = 110  # pixels
+_TEXT_LINES = 3
 
 
 class LayerPanel(QGroupBox):  # type: ignore[misc]
@@ -46,6 +48,9 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         self.format.addItem("FlatGeobuf", FLATGEOBUF)
         self.weight = QLabel()
         self.weight.setWordWrap(True)
+        self.weight.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.weight.setMinimumHeight(_TEXT_LINES * self.fontMetrics().lineSpacing())
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         form = QFormLayout(self)
         form.addRow(self.tr("Attributes"), self.fields)
         form.addRow(self.tr("Decimals of the coordinates"), self.precision)
@@ -95,7 +100,9 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
     def _weight(self, form: str) -> str:
         size = self._studio.weight(self._source)
         if form == FLATGEOBUF:
-            return str(self.tr("Read by tiles; the site needs the “flatgeobuf” plugin of GeoLeaf."))
+            return str(
+                self.tr("A lighter file; the site needs the “flatgeobuf” plugin of GeoLeaf.")
+            )
         if size is None:
             return str(self.tr("Size unknown before the export"))
         text = str(self.tr("About {size}")).format(size=QLocale().formattedDataSize(size))

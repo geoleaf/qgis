@@ -26,6 +26,9 @@ from ..reader.layers import LayerMissingError
 from ..reader.task import Exported
 from .studio import NothingTickedError, Studio
 
+FGB_CEILING = 50 * 1024 * 1024
+"""What the plugin of GeoLeaf reads at most of a FlatGeobuf file."""
+
 
 class ExportTab(QWidget):  # type: ignore[misc]
     """Exports in the background: QGIS stays usable, and the export can be cancelled."""
@@ -92,6 +95,11 @@ class ExportTab(QWidget):  # type: ignore[misc]
             if dropped:
                 text = self.tr("{file}: {count} feature(s) left out, not placeable in degrees")
                 lines.append(text.format(file=asset.path, count=dropped))
+            if asset.path.endswith(".fgb") and asset.size > FGB_CEILING:
+                text = self.tr(
+                    "{file}: over 50 MB, GeoLeaf will not load it; keep fewer attributes"
+                )
+                lines.append(text.format(file=asset.path))
         self.report.setText("\n".join([*lines, *self._losses(self._studio.specs)]))
 
     def _explain(self, error: Exception) -> str:
