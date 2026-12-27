@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 
 from qgis.PyQt.QtCore import Qt, pyqtSignal
@@ -26,6 +27,11 @@ from .studio import NothingTickedError, Studio
 _ISSUE = Qt.ItemDataRole.UserRole
 
 
+def _tip(text: str) -> str:
+    """A tooltip that shows a text as it is: Qt reads as HTML what looks like it."""
+    return f"<p>{escape(text)}</p>"
+
+
 class ValidationTab(QWidget):  # type: ignore[misc]
     """Lists the findings, errors first. `opened` carries the one the user wants to act on."""
 
@@ -34,6 +40,8 @@ class ValidationTab(QWidget):  # type: ignore[misc]
     def __init__(self, studio: Studio) -> None:
         super().__init__()
         self._studio = studio
+        self._checked = False
+        studio.project.dirtySet.connect(self.outdate)
         self.button = QPushButton(self.tr("Check the profile"))
         self.button.setObjectName("CheckButton")
         self.summary = QLabel(self.tr("Not checked yet."))
@@ -85,8 +93,8 @@ class ValidationTab(QWidget):  # type: ignore[misc]
             text = texts.of(issue)
             row = QTreeWidgetItem(self.list, [text, self._where(issue)])
             row.setIcon(0, look[issue.severity])
-            row.setToolTip(0, f"{named[issue.severity]} — {text}")
-            row.setToolTip(1, f"{issue.path}{issue.pointer}")
+            row.setToolTip(0, _tip(f"{named[issue.severity]} — {text}"))
+            row.setToolTip(1, _tip(f"{issue.path}{issue.pointer}"))
             row.setData(0, _ISSUE, issue)
             row.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"{named[issue.severity]} : {text}")
         counts = self.tr("Errors: {errors}. Warnings: {warnings}.").format(
@@ -95,14 +103,23 @@ class ValidationTab(QWidget):  # type: ignore[misc]
         verdict = self.tr("The profile can go out.")
         if found.errors:
             verdict = self.tr("The errors block the export.")
-        self.summary.setText(f"{counts} {verdict}")
+        lines = [f"{counts} {verdict}"]
+        if not self._studio.draft.assets:
+            lines.append(self.tr("The values in the data are checked by the export."))
+        self.summary.setText("\n".join(lines))
+        self._checked = True
 
     def outdate(self) -> None:
         """The profile has changed since: the findings may no longer hold."""
-        if self.list.topLevelItemCount():
+        if self._checked:
             self.summary.setText(self.tr("The profile has changed since this check."))
 
+    def release(self) -> None:
+        """Stops listening to the project."""
+        self._studio.project.dirtySet.disconnect(self.outdate)
+
     def reset(self) -> None:
+        self._checked = False
         self.list.clear()
         self.summary.setText(self.tr("Not checked yet."))
 

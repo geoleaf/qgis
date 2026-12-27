@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""What the plugin looks at beyond the studio, before a profile leaves this computer: a path of its
-disk, which names its user and leads nowhere on the web, and a layer that credits no one.
+"""What the plugin looks at beyond the studio, before a profile leaves this computer: a password,
+a path of its disk, which names its user and leads nowhere on the web, a layer that credits no one.
 """
 
 from __future__ import annotations
@@ -16,14 +16,27 @@ from .draft import DataAsset, Draft
 from .findings import Issue, error, warning
 from .json_text import Json, as_object
 from .paths import LAYERS_DIR
-from .url_policy import has_user_info
+from .url_policy import carries_key
 from .validate import Validation
 
 _LOCAL = re.compile(
-    r"(?<![A-Za-z0-9])[A-Za-z]:[\\/](?!/)"  # C:\ or C:/
-    r"|(?<!\\)\\\\[\w.$-]+\\"  # \\server\
+    # A backslash is doubled in the text of a JSON value.
+    r"(?<![A-Za-z0-9])[A-Za-z]:(?:\\{1,2}|/)[^\\/\s]"  # C:\ or C:/
+    r"|(?<!\\)(?:\\\\){1,2}[\w.$-]+\\{1,2}\w"  # \\server\share
     r"|\bfile:/"
-    r"|(?<![\w.:/~-])~?/(?:home|Users|Volumes|mnt|media|root|private)/[^/\s]"
+    r"|%[A-Za-z_]{4,}%[\\/]"
+    r"|(?<![\w./])~/\w"
+    r"|(?<![\w.:/~=-])/(?:home|Users|mnt/[a-z])/[^/\s]+/"
+)
+_LIKELY = re.compile(
+    r"(?<![\w.:/~=-])/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
+    r"|(?<![\w:/])//[\w$-]+/[^/\s]"  # //server/share, never //cdn.example.com
+)
+"""What may as well be a path on the web server: said, never refused."""
+_PASSWORD = re.compile(
+    r"\b(?:password|passwd|passphrase|pwd)\s*=\s*['\"]?[^\s'\"&;]"
+    r"|\b[a-z][a-z0-9+.-]{1,20}://[^\s/@:]{1,256}:[^\s/@]{1,256}@",
+    re.IGNORECASE,
 )
 PRIVATE = "private"
 """Where the summary of a data file counts the values that should not go out, by attribute."""
@@ -32,7 +45,14 @@ _CONFIG_DEPTH = 3
 
 def is_private(text: str) -> bool:
     """Whether a value of the data says what should stay here: a path, a password."""
-    return ("/" in text and has_user_info(text.strip())) or holds_a_path(text)
+    if holds_a_path(text) or holds_a_password(text) or _LIKELY.search(text):
+        return True
+    return "://" in text and any(carries_key(word) for word in text.split())
+
+
+def holds_a_password(text: str) -> bool:
+    """Whether a text gives a password: that of a connection, or inside an address."""
+    return bool(_PASSWORD.search(text))
 
 
 def holds_a_path(text: str) -> bool:
@@ -52,13 +72,23 @@ def _strings(value: Any, keys: tuple[str | int, ...] = ()) -> Iterator[tuple[str
             yield from _strings(held, (*keys, rank))
 
 
+def _judge(text: str, path: str, keys: tuple[Any, ...]) -> Iterator[Issue]:
+    """What a text of a document says that should stay here. The text itself is never repeated."""
+    if holds_a_password(text):
+        yield error("password", path, keys)
+    if holds_a_path(text):
+        yield error("local-path", path, keys)
+    elif _LIKELY.search(text):
+        yield warning("maybe-path", path, keys)
+
+
 def check_paths(documents: Mapping[str, Json], assets: Mapping[str, DataAsset]) -> list[Issue]:
     """The paths of this computer: refused in a document, pointed out in the data."""
     found = [
-        error("local-path", path, keys)
+        issue
         for path, document in documents.items()
         for text, keys in _strings(document)
-        if holds_a_path(text)
+        for issue in _judge(text, path, keys)
     ]
     for asset in assets.values():
         counts = as_object((asset.summary or {}).get(PRIVATE))

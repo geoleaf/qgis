@@ -23,10 +23,13 @@ from qgis.PyQt.QtWidgets import (
 from ..output.folder import (
     FolderMissingError,
     Held,
+    TargetAsideError,
     TargetBusyError,
     TargetError,
     TargetExistsError,
     TargetForeignError,
+    TargetSourceError,
+    left_in,
     look_at,
     look_at_file,
     target_in,
@@ -116,6 +119,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
         name, zipped = self._studio.draft.id, bool(self.form.currentData())
         path = chosen / f"{name}.zip" if zipped else target_in(chosen, name)
         held = look_at_file(path) if zipped else look_at(path)
+        if held is not None and not zipped and self._studio.sources_in(path):
+            raise TargetSourceError(path)
         if held is not None and not self.agrees(self._question(held, zipped)):
             return None
         return Destination(path, zipped, held)
@@ -155,6 +160,9 @@ class ExportTab(QWidget):  # type: ignore[misc]
         if found.warnings:
             text = self.tr("{count} warning(s), listed in the Validation tab")
             lines.append(text.format(count=len(found.warnings)))
+        for folder in left_in(result.path.parent):
+            text = self.tr("Left by an export, to look at then delete: {folder}")
+            lines.append(text.format(folder=folder))
         plugins = plugins_of(result.profile)
         if plugins:
             text = self.tr("GeoLeaf plugins the site needs: {names}")
@@ -186,6 +194,12 @@ class ExportTab(QWidget):  # type: ignore[misc]
             FolderMissingError: self.tr("Folder not found: {0}"),
             TargetForeignError: self.tr("{0} is not a GeoLeaf profile: it was left alone."),
             TargetExistsError: self.tr("{0} has changed in the meantime: it was left alone."),
+            TargetSourceError: self.tr(
+                "A layer of the project reads its data in {0}: export elsewhere."
+            ),
+            TargetAsideError: self.tr(
+                "The former profile could not be put back: it is whole in {0}."
+            ),
             TargetBusyError: self.tr("{0} is in use or cannot be written: it was left alone."),
         }
         text = known.get(type(error), self.tr("The export failed: {0}"))

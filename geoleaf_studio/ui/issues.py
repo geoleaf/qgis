@@ -31,6 +31,7 @@ class IssueText(QObject):  # type: ignore[misc]
             "scheme": self.tr("Address of a kind that is refused"),
             "credentials": self.tr("Address that holds a user name or a password: {0}"),
             "projected": self.tr("Data outside the globe ({0}): check the CRS of the layer"),
+            "password": self.tr("Holds a password: it would be published"),
             "local-path": self.tr("Path of this computer: it would be published, and lead nowhere"),
         }
 
@@ -47,6 +48,7 @@ class IssueText(QObject):  # type: ignore[misc]
             "title-field": self.tr("The title attribute {0} is not in the list of attributes"),
             "cluster-steps": self.tr("Cluster steps ignored: each must start above the last"),
             "cluster-contrast": self.tr("Number hard to read on a cluster ({0})"),
+            "maybe-path": self.tr("May be a path of this computer: check it"),
             "credit": self.tr("{0}: nothing says where the data comes from"),
             "local-path-data": self.tr("{0} value(s) hold a path of this computer or a password"),
         }

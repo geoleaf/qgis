@@ -37,31 +37,60 @@ def draft(label: str = "Villes", **data: str) -> Draft:
         "\\\\serveur\\partage\\a",
         "file:///C:/a",
         "/home/lea/a",
-        "voir (/mnt/c/a)",
-        "~/Users/lea",
+        "voir (/mnt/c/lea/a)",
+        "~/Documents/a",
+        "%USERPROFILE%\\a",
+        '{"a": "C:\\\\Users\\\\lea"}',
+        '{"a": "\\\\\\\\nas\\\\part"}',
     ],
 )
 def test_a_path_is_told(text: str) -> None:
     assert holds_a_path(text) and is_private(text)
 
 
+@pytest.mark.parametrize("text", ["/data/a.shp", "/srv/a", "/media/photos/a.jpg", "//nas/part/a"])
+def test_what_may_be_a_path_is_said_and_blocks_nothing(text: str) -> None:
+    assert is_private(text) and not holds_a_path(text)
+    found = judged(draft(attribution=text), load_descriptor())
+    assert not found.errors and "maybe-path" in {i.key for i in found.warnings}
+
+
 @pytest.mark.parametrize(
     "text",
     [
-        "https://a.fr/home/lea",
+        "https://a.fr/home/lea/b",
+        "https://a.fr/?p=/home/lea/b",
         "et/ou",
         "ratio 1:/2",
         "../profiles/m/icons/qgis.svg",
-        "A : B",
+        "//cdn.exemple.fr/part/a",
+        "zone A:\\ nord",
         "12/05/2026",
+        "le mot password",
+        "a = b",
     ],
 )
 def test_what_is_no_path_is_left_alone(text: str) -> None:
     assert not is_private(text)
 
 
-def test_a_password_in_the_data_is_told() -> None:
-    assert is_private("https://lea:motdepasse@exemple.fr/a")  # pragma: allowlist secret
+SECRETS = [
+    "https://lea:motdepasse@exemple.fr/a",  # pragma: allowlist secret
+    "Voir https://lea:motdepasse@exemple.fr/a svp",  # pragma: allowlist secret
+    "host=db user=lea password=motdepasse",  # pragma: allowlist secret
+]
+
+
+@pytest.mark.parametrize("text", SECRETS)
+def test_a_password_blocks_a_document_and_is_counted_in_the_data(text: str) -> None:
+    assert is_private(text)
+    found = judged(draft(attribution=text), load_descriptor())
+    assert "password" in {i.key for i in found.errors}
+    assert all("motdepasse" not in f"{i.pointer}{i.detail}" for i in found.issues)
+
+
+def test_an_access_key_in_the_data_is_told() -> None:
+    assert is_private("https://exemple.fr/a?token=essai")
 
 
 def test_a_path_in_a_document_blocks_the_output() -> None:

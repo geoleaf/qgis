@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
-from qgis.core import QgsApplication, QgsProject, QgsVectorLayer
+from qgis.core import QgsApplication, QgsProject, QgsProviderRegistry, QgsVectorLayer
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
-from ..profile.advice import judged
+from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
 from ..profile.checks import style_fields
 from ..profile.commands import (
@@ -28,6 +29,7 @@ from ..profile.commands import (
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import DataAsset, Draft, content
 from ..profile.icons import is_ours, put_icons, sprite_of
+from ..profile.json_text import Json, as_object
 from ..profile.paths import identifier, layer_style_path
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
 from ..profile.spec import LayerLink, LayerSpec, Loss
@@ -45,6 +47,8 @@ from ..reader.layers import (
     read_styles,
     style_links,
     style_names,
+    styles_gone,
+    styles_held,
 )
 from ..reader.project import project_of, sections_of
 from ..reader.task import Destination, Exported, ExportTask, Work, export
@@ -172,6 +176,10 @@ class Studio(QObject):  # type: ignore[misc]
     def _around(self, links: Mapping[str, LayerLink]) -> tuple[ProjectSpec, Command]:
         """What the project says around these layers, and the change that takes it."""
         held = self._stacked(links)
+        for i, link in held.items():
+            layer = self.project.mapLayer(link.source)
+            if layer is not None:  # a theme can only name a style that goes out
+                held[i] = replace(link, styles=tuple(styles_held(layer, link.styles)))
         spec = project_of(self.project, held, self.label(), self.tr("Other layers"))
         return spec, grouped("project", [order_layers(list(held)), put_project(spec)])
 
@@ -210,6 +218,15 @@ class Studio(QObject):  # type: ignore[misc]
             after = {**self.draft.links, held[0]: link}
             change = put_layer(self._read(after, [held[0]])[held[0]].spec, link)
             self.execute(grouped("put-layer", [change, self._around(after)[1]]))
+
+    def rename_style(self, source: str, before: str, after: str) -> None:
+        """Follows a style renamed in QGIS: it is the same one, and no gesture to undo."""
+        held = self.linked(source)
+        if held is None or before not in {s.name for s in held[1].styles}:
+            return
+        styles = tuple(replace(s, name=after) if s.name == before else s for s in held[1].styles)
+        links = {**self.draft.links, held[0]: replace(held[1], styles=styles)}
+        self._move(self.session.rebased(replace(self.draft, links=links)))
 
     def set_styles(self, source: str, names: Sequence[str]) -> None:
         """The named styles that go out, the default one first; none takes the layer out."""
@@ -254,7 +271,8 @@ class Studio(QObject):  # type: ignore[misc]
         if held is None or layer is None:
             return {}
         icons = is_ours(self.draft)
-        own = tuple(attributes_of(layer, held[1].fields)[1])
+        gone = styles_gone(layer, held[1].styles)
+        own = (*gone, *attributes_of(layer, held[1].fields)[1])
         read = read_styles(layer, held[1].styles, icons)
         return {"": own, **{link.name: r.lost for link, r in read}}
 
@@ -263,8 +281,21 @@ class Studio(QObject):  # type: ignore[misc]
 
     # The export
 
-    def _read_again(self) -> tuple[Draft, list[DataJob]]:
-        """The draft on what QGIS holds now, and the data to write."""
+    def sources_in(self, folder: Path) -> list[str]:
+        """The ticked layers whose data QGIS reads from a folder: it cannot be replaced."""
+        found, root = [], folder.resolve()
+        for link in self.draft.links.values():
+            layer = self.project.mapLayer(link.source)
+            if layer is None:
+                continue
+            parts = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
+            path = parts.get("path")
+            if path and Path(path).resolve().is_relative_to(root):
+                found.append(layer.name())
+        return found
+
+    def _read_again(self) -> tuple[Draft, list[DataJob], list[LayerSpec], tuple[Loss, ...]]:
+        """The draft on what QGIS holds now, the data to write, and what is read or lost."""
         links = self.draft.links
         if not links:
             raise NothingTickedError
@@ -280,17 +311,18 @@ class Studio(QObject):  # type: ignore[misc]
             whole = ProjectSpec(bounds=extent_of(layers.values(), self.project))
             steps.append(put_project(whole))
         draft = grouped("read", steps).apply(self.draft)
-        self.specs, self.lost = specs, around.lost
         jobs = [
             prepare(layer, Going(i, self._going(i, draft), read[i].computed), self.project)
             for i, layer in layers.items()
         ]
-        return draft, jobs
+        return draft, jobs, specs, around.lost
 
     def check(self) -> Validation:
         """Every finding on what an export would write now. The data is not written for that: what
         QGIS says of it stands in, with what the last export found."""
-        draft, jobs = self._read_again()
+        draft, jobs, specs, lost = self._read_again()
+        if self._task is None:  # an export under way reports on what it read itself
+            self.specs, self.lost = specs, lost
         for job in jobs:
             draft = put_data(job.layer_id, self._foreseen(job, draft)).apply(draft)
         return judged(draft, load_descriptor())
@@ -299,19 +331,21 @@ class Studio(QObject):  # type: ignore[misc]
         path = data_file(job.layer_id, job.link)
         measured = draft.assets.get(path)
         names = [*(job.fields.at(i).name() for i in job.kept), *(c.name for c in job.computed)]
-        summary = {
+        summary: Json = {
             **((measured.summary if measured else None) or {}),
             "count": job.count,
             "fields": [{"name": name, "values": []} for name in names],
             "fieldsOmitted": 0,
         }
+        private = as_object(summary.get(PRIVATE))
+        summary[PRIVATE] = {name: count for name, count in private.items() if name in names}
         size = measured.size if measured else self.weight(job.link.source) or 0
         return DataAsset(path, size, summary=summary)
 
     def export(self, to: Destination, title: str, done: Done) -> ExportTask:
         """Starts the export in the background; `done` is called on the main thread."""
         held = self.draft
-        draft, jobs = self._read_again()
+        draft, jobs, self.specs, self.lost = self._read_again()
 
         def finished(result: Exported | None, error: Exception | None) -> None:
             self._task = None

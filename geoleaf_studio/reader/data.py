@@ -13,6 +13,7 @@ import tempfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from qgis.core import (
     Qgis,
@@ -97,8 +98,12 @@ class _Tally:
 
     def read(self, name: str, value: object) -> None:
         """Counts a value that should not leave this computer."""
-        if isinstance(value, str) and ("/" in value or "\\" in value) and is_private(value):
-            self.private[name] = self.private.get(name, 0) + 1
+        texts = value if isinstance(value, list) else [value]
+        for text in texts:
+            # Whatever is private holds one of these; most values hold none.
+            if isinstance(text, str) and any(c in text for c in "/\\=") and is_private(text):
+                self.private[name] = self.private.get(name, 0) + 1
+                return
 
     def add(self, geometry: QgsGeometry) -> None:
         self.count += 1
@@ -175,6 +180,11 @@ def _flat(geometry: QgsGeometry, multi: bool) -> QgsGeometry:
     return out
 
 
+def _plain(value: Any) -> Any:
+    """A value as a file takes it: an object becomes its JSON text."""
+    return json.dumps(value, ensure_ascii=False, default=str) if isinstance(value, dict) else value
+
+
 def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFeature]:
     multi = job.link.format == FLATGEOBUF
     request = QgsFeatureRequest()
@@ -182,7 +192,7 @@ def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFea
         request.setSubsetOfAttributes(job.kept)
     world = Evaluation(job.expressions, job.fields)
     readers = [c.reader(world) for c in job.computed]
-    texts = [i for i in job.kept if job.fields.at(i).type() == _TEXT]
+    names = [job.fields.at(i).name() for i in job.kept]
     for feature in job.source.getFeatures(request):
         world.on(feature)
         worked_out = [read(feature) for read in readers]
@@ -194,10 +204,13 @@ def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFea
             except QgsCsException:
                 tally.dropped += 1
                 continue
-        for i in texts:
-            tally.read(job.fields.at(i).name(), feature.attribute(i))
+        kept = [_plain(feature.attribute(i)) for i in job.kept]
+        for name, value in zip(
+            [*names, *(c.name for c in job.computed)], [*kept, *worked_out], strict=True
+        ):
+            tally.read(name, value)
         out = QgsFeature(fields)
-        out.setAttributes([*(feature.attribute(i) for i in job.kept), *worked_out])
+        out.setAttributes([*kept, *worked_out])
         out.setGeometry(geometry)
         tally.add(geometry)
         yield out
@@ -233,7 +246,10 @@ def _write(job: DataJob, target: Path, report: Callable[[int], bool]) -> Json:
     """Writes the file and says what it holds."""
     fields = QgsFields()
     for i in job.kept:
-        fields.append(QgsField(job.fields.at(i)))
+        field_out = QgsField(job.fields.at(i))
+        if field_out.type() == QMetaType.Type.QVariantMap:
+            field_out = QgsField(field_out.name(), _TEXT)
+        fields.append(field_out)
     for computed in job.computed:
         fields.append(QgsField(computed.name, _WHOLE if computed.whole else _TEXT))
     if job.link.format == FLATGEOBUF:  # one kind for the whole file

@@ -14,7 +14,7 @@ from geoleaf_studio.profile.compile import Compiled, compile_profile, validate_d
 from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import content, empty_draft
 from geoleaf_studio.profile.json_text import parse_object
-from geoleaf_studio.profile.paths import THEMES_FILE, UI_FILE, module_path
+from geoleaf_studio.profile.paths import PROFILE_FILE, THEMES_FILE, UI_FILE, module_path
 from geoleaf_studio.profile.spec import LayerSpec, StyleSpec
 
 
@@ -57,3 +57,13 @@ def test_the_settings_of_the_user_outlive_a_new_reading() -> None:
     after = content(put_project(ProjectSpec(themes=themes)).apply(held), THEMES_FILE)["themes"]
     assert [t["id"] for t in after] == ["moi"]
     assert after[0]["layers"] == [{"id": "a", "visible": True, "style": "s"}], "couche neuve vue"
+
+
+def test_a_text_erased_in_qgis_leaves_the_profile() -> None:
+    held = put_project(ProjectSpec(description="Ancien")).apply(empty_draft("carte"))
+    assert content(held, PROFILE_FILE)["description"] == "Ancien"
+    same = put_project(ProjectSpec(bounds=(0, 0, 1, 1))).apply(held)
+    assert content(same, PROFILE_FILE)["description"] == "Ancien", "QGIS n'en dit rien ici"
+    assert "description" not in content(
+        put_project(ProjectSpec(description="")).apply(held), PROFILE_FILE
+    )

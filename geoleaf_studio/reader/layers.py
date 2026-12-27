@@ -100,15 +100,26 @@ def style_links(names: Iterable[str], held: Sequence[StyleLink] = ()) -> tuple[S
     return tuple(out)
 
 
+def styles_held(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> list[StyleLink]:
+    """The chosen styles that QGIS still has, or the current one in the place of the first."""
+    names = layer.styleManager().styles()
+    held = [link for link in links if link.name in names]
+    return held or [StyleLink(layer.styleManager().currentStyle(), links[0].id)]
+
+
+def styles_gone(layer: QgsVectorLayer, links: Sequence[StyleLink]) -> list[Loss]:
+    """The chosen styles that QGIS no longer has."""
+    names = layer.styleManager().styles()
+    return [Loss("style-gone", link.name) for link in links if link.name not in names]
+
+
 def read_styles(
     layer: QgsVectorLayer, links: Sequence[StyleLink], icons: bool = True
 ) -> list[tuple[StyleLink, Reading]]:
     """The chosen styles; one that QGIS no longer has is left out, and the current one stands for
     them all when none is left. Icons go out for one style only: GeoLeaf ties them to the layer;
     `icons` is false for a profile that has a taxonomy of its own."""
-    names = layer.styleManager().styles()
-    held = [link for link in links if link.name in names]
-    held = held or [StyleLink(layer.styleManager().currentStyle(), links[0].id)]
+    held = styles_held(layer, links)
     alone = len(held) == 1
     out = [
         (link, read_style(stand_in(layer, link.name), link.id, icons and alone)) for link in held
@@ -172,7 +183,7 @@ def describe(layer: QgsVectorLayer, layer_id: str, link: LayerLink, place: Place
         place.rank,
         icons,
         place.section,
-        tuple(lost),
+        (*styles_gone(layer, link.styles), *lost),
     )
     return Described(spec, tuple(c for _, reading in read for c in reading.computed))
 

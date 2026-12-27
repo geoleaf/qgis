@@ -17,7 +17,13 @@ IN_POPUP = 6
 _Type = QMetaType.Type
 _DATES = {_Type.QDate, _Type.QDateTime}
 _UNREADABLE = {_Type.QByteArray, _Type.QVariantMap, _Type.QVariantList}
-_CODED = {"ValueMap": "value-map", "ValueRelation": "value-map", "RelationReference": "value-map"}
+_AS_STORED = {
+    "ValueMap": "value-map",
+    "ValueRelation": "value-map",
+    "RelationReference": "value-map",
+    "ExternalResource": "field-file",
+}
+"""The widgets of QGIS that show something else than the value the attribute holds."""
 
 
 def _kind(field: QgsField, widget: str, multiline: bool) -> tuple[str, str]:
@@ -31,6 +37,15 @@ def _kind(field: QgsField, widget: str, multiline: bool) -> tuple[str, str]:
     if field.type() in _DATES:
         return "string", "date"
     return "string", "longtext" if widget == "TextEdit" and multiline else "text"
+
+
+def _why_not(field: QgsField, hidden: bool) -> str:
+    """Why an attribute that goes out does not show; empty when it does."""
+    if field.type() in _UNREADABLE:
+        return "field-kind"
+    if hidden:
+        return "field-hidden"
+    return "field-name" if "." in field.name() else ""
 
 
 def _in_form_order(layer: QgsVectorLayer) -> Iterator[int]:
@@ -55,22 +70,21 @@ def attributes_of(layer: QgsVectorLayer, shown: tuple[str, ...] | None) -> tuple
     """The `attributes` of a layer, empty when nothing is to be shown. `shown` are the attributes
     the user kept, `None` for all; the ones worked out for a style never show."""
     fields, title, lost = layer.fields(), title_of(layer), []
-    ranks = dict.fromkeys(_in_form_order(layer))
-    if fields.indexOf(title) >= 0:  # the title comes first
-        ranks = dict.fromkeys([fields.indexOf(title), *ranks])
+    kept = [i for i, f in enumerate(fields) if shown is None or f.name() in shown]
+    ranks = [i for i in dict.fromkeys(_in_form_order(layer)) if i in kept]
+    if fields.indexOf(title) in kept:  # the title comes first
+        ranks = list(dict.fromkeys([fields.indexOf(title), *ranks]))
+    lost += [Loss("field-hidden", fields.at(i).name()) for i in kept if i not in ranks]
     out: list[Json] = []
     for i in ranks:
         field, setup = fields.at(i), layer.editorWidgetSetup(i)
         name = field.name()
-        if (shown is not None and name not in shown) or field.type() in _UNREADABLE:
+        why = _why_not(field, setup.type() == "Hidden" and name != title)
+        if why:
+            lost.append(Loss(why, name))
             continue
-        if setup.type() == "Hidden" and name != title:
-            continue
-        if "." in name:
-            lost.append(Loss("field-name", name))
-            continue
-        if setup.type() in _CODED:
-            lost.append(Loss("value-map", field.displayName()))
+        if setup.type() in _AS_STORED:
+            lost.append(Loss(_AS_STORED[setup.type()], field.displayName()))
         multiline = bool(setup.config().get("IsMultiline"))
         primitive, widget = _kind(field, setup.type(), multiline)
         surfaces = ["popup", "sidepanel"] if len(out) < IN_POPUP else ["sidepanel"]
@@ -91,7 +105,7 @@ def attributes_of(layer: QgsVectorLayer, shown: tuple[str, ...] | None) -> tuple
     names = {f["field"] for f in out}
     head: Json = {"titleField": f"properties.{title}"} if f"properties.{title}" in names else {}
     if not head and layer.displayExpression():
-        lost.append(Loss("title-expression"))
+        lost.append(Loss("title-field", title) if title else Loss("title-expression"))
     return {**head, "fields": out}, lost
 
 

@@ -76,10 +76,14 @@ def _themes(project: QgsProject, links: Links, label: str) -> tuple[list[ThemeSp
     by_source = {link.source: (i, link) for i, link in links.items()}
     for name in collection.mapThemes():
         shown: dict[str, str] = {}
+        left = 0
         for record in collection.mapThemeState(name).layerRecords():
             layer = record.layer()
             held = by_source.get(layer.id()) if layer is not None else None
-            if held is None or not record.isVisible:
+            if layer is None or not record.isVisible:
+                continue
+            if held is None:
+                left += 1
                 continue
             shown[held[0]] = _style(held[1], record.currentStyle)
             if record.currentStyle not in {s.name for s in held[1].styles}:
@@ -88,6 +92,8 @@ def _themes(project: QgsProject, links: Links, label: str) -> tuple[list[ThemeSp
                 stand_in(layer, record.currentStyle)
             ):
                 lost.append(Loss("theme-classes", name))
+        if left:
+            lost.append(Loss("theme-layers" if shown else "theme-empty", name))
         if shown:
             taken = [t.id for t in out]
             layers = tuple((i, True, shown[i]) for i in links if i in shown)

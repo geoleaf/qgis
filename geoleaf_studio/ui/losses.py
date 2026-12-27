@@ -57,6 +57,16 @@ class LossText(QObject):  # type: ignore[misc]
         return {
             "field-name": self.tr("Attribute “{0}”: not shown, GeoLeaf cannot read a dotted name"),
             "value-map": self.tr("Attribute “{0}”: the stored code shows, not its label"),
+            "field-kind": self.tr("Attribute “{0}”: not shown, GeoLeaf has no field for its kind"),
+            "field-hidden": self.tr(
+                "Attribute “{0}”: hidden by the form of QGIS, but its values go out: untick it to "
+                "keep them"
+            ),
+            "field-file": self.tr("Attribute “{0}”: a file it names stays on this computer"),
+            "title-field": self.tr("Title “{0}”: its attribute is not ticked"),
+            "style-gone": self.tr("Style “{0}”: no longer in the project"),
+            "theme-layers": self.tr("Map theme “{0}”: some of its layers do not go out"),
+            "theme-empty": self.tr("Map theme “{0}”: left out, none of its layers goes out"),
             "title-expression": self.tr("Title worked out by an expression: features have none"),
             "theme-classes": self.tr("Map theme “{0}”: its own choice of classes is not taken"),
             "theme-style": self.tr("Map theme “{0}”: a style it uses is not ticked"),

@@ -64,6 +64,10 @@
         <translation>{count} avertissement(s), listé(s) dans l’onglet Validation</translation>
     </message>
     <message>
+        <source>Left by an export, to look at then delete: {folder}</source>
+        <translation>Laissé par un export, à regarder puis supprimer : {folder}</translation>
+    </message>
+    <message>
         <source>GeoLeaf plugins the site needs: {names}</source>
         <translation>Plugins GeoLeaf nécessaires au site : {names}</translation>
     </message>
@@ -86,6 +90,14 @@
     <message>
         <source>{0} has changed in the meantime: it was left alone.</source>
         <translation>{0} a changé entre-temps : rien n’y a été touché.</translation>
+    </message>
+    <message>
+        <source>A layer of the project reads its data in {0}: export elsewhere.</source>
+        <translation>Une couche du projet lit ses données dans {0} : exportez ailleurs.</translation>
+    </message>
+    <message>
+        <source>The former profile could not be put back: it is whole in {0}.</source>
+        <translation>L’ancien profil n’a pas pu être remis en place : il est entier dans {0}.</translation>
     </message>
     <message>
         <source>{0} is in use or cannot be written: it was left alone.</source>
@@ -187,6 +199,10 @@
         <translation>Données hors du globe ({0}) : vérifiez le SCR de la couche</translation>
     </message>
     <message>
+        <source>Holds a password: it would be published</source>
+        <translation>Contient un mot de passe : il serait publié</translation>
+    </message>
+    <message>
         <source>Path of this computer: it would be published, and lead nowhere</source>
         <translation>Chemin de cet ordinateur : il serait publié et ne mènerait nulle part</translation>
     </message>
@@ -233,6 +249,10 @@
     <message>
         <source>Number hard to read on a cluster ({0})</source>
         <translation>Nombre peu lisible sur un regroupement ({0})</translation>
+    </message>
+    <message>
+        <source>May be a path of this computer: check it</source>
+        <translation>Peut être un chemin de cet ordinateur : à vérifier</translation>
     </message>
     <message>
         <source>{0}: nothing says where the data comes from</source>
@@ -442,6 +462,34 @@
     <message>
         <source>Attribute “{0}”: the stored code shows, not its label</source>
         <translation>Attribut « {0} » : le code enregistré s’affiche, pas son libellé</translation>
+    </message>
+    <message>
+        <source>Attribute “{0}”: not shown, GeoLeaf has no field for its kind</source>
+        <translation>Attribut « {0} » : non affiché, GeoLeaf n’a pas de champ pour ce type</translation>
+    </message>
+    <message>
+        <source>Attribute “{0}”: hidden by the form of QGIS, but its values go out: untick it to keep them</source>
+        <translation>Attribut « {0} » : masqué par le formulaire de QGIS, mais ses valeurs sortent : décochez-le pour les garder</translation>
+    </message>
+    <message>
+        <source>Attribute “{0}”: a file it names stays on this computer</source>
+        <translation>Attribut « {0} » : un fichier qu’il cite reste sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Title “{0}”: its attribute is not ticked</source>
+        <translation>Titre « {0} » : son attribut n’est pas coché</translation>
+    </message>
+    <message>
+        <source>Style “{0}”: no longer in the project</source>
+        <translation>Style « {0} » : absent du projet</translation>
+    </message>
+    <message>
+        <source>Map theme “{0}”: some of its layers do not go out</source>
+        <translation>Thème de carte « {0} » : certaines de ses couches ne sortent pas</translation>
+    </message>
+    <message>
+        <source>Map theme “{0}”: left out, none of its layers goes out</source>
+        <translation>Thème de carte « {0} » : non repris, aucune de ses couches ne sort</translation>
     </message>
     <message>
         <source>Title worked out by an expression: features have none</source>
@@ -725,6 +773,10 @@
     <message>
         <source>The errors block the export.</source>
         <translation>Les erreurs bloquent l’export.</translation>
+    </message>
+    <message>
+        <source>The values in the data are checked by the export.</source>
+        <translation>Les valeurs des données sont contrôlées par l’export.</translation>
     </message>
     <message>
         <source>The profile has changed since this check.</source>

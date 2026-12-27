@@ -20,6 +20,7 @@ from qgis.core import (
     QgsRectangle,
     QgsReferencedRectangle,
     QgsVectorLayer,
+    QgsVectorLayerSimpleLabeling,
 )
 
 from geoleaf_studio.profile.draft import content
@@ -191,6 +192,10 @@ def test_the_check_foresees_the_export() -> None:
     assert not found.errors, found.errors
     dock.validation_tab.check()
     assert dock.validation_tab.list.topLevelItemCount() == len(found.issues) > 0
+    before = dock.validation_tab.summary.text()
+    project.setDirty(True)
+    assert dock.validation_tab.summary.text() != before, "un changement dans QGIS périme le constat"
+    dock.validation_tab.check()
     dock.studio.set_label("Autre")
     before = dock.validation_tab.summary.text()
     dock.validation_tab.check()
@@ -233,3 +238,97 @@ def _tab(studio: Studio) -> Any:
 def _run(tab: Any) -> None:
     tab.export()
     wait(tab.button.isEnabled)
+
+
+def test_a_style_renamed_or_gone_in_qgis() -> None:
+    """The link follows a new name; a style removed is told, and no theme names it any more."""
+    project = QgsProject()
+    layer = cities(project)
+    dock = StudioDock(project)
+    dock.studio.tick([layer.id()], True)
+    manager = layer.styleManager()
+    first = manager.styles()[0]
+    ids = [s.id for s in dock.studio.linked(layer.id())[1].styles]
+    manager.renameStyle(first, "Principal")
+    assert next(s.name for s in dock.studio.linked(layer.id())[1].styles) == "Principal"
+    assert [s.id for s in dock.studio.linked(layer.id())[1].styles] == ids
+    manager.setCurrentStyle("étoiles")
+    manager.removeStyle("Principal")
+    with tempfile.TemporaryDirectory() as folder:
+        done, error = export(dock.studio, Path(folder))
+        assert error is None
+        files = done.profile.documents
+    assert ("style-gone", "Principal") in {(x.kind, x.detail) for x in dock.studio.specs[0].lost}
+    named = {e["style"] for t in files["config/core/themes.json"]["themes"] for e in t["layers"]}
+    assert named == {ids[1]} == {s["id"] for s in files[ON_MAP]["styles"]["available"]}
+    dock.release()
+
+
+def test_what_the_form_hides_or_cannot_show_is_said() -> None:
+    project = QgsProject()
+    kinds = "field=nom:string&field=prive:string&field=photo:string&field=mesures:map"
+    layer = QgsVectorLayer(f"Point?crs=EPSG:4326&{kinds}", "Lieux", "memory")
+    feature = QgsFeature(layer.fields())
+    feature.setAttributes(["Ici", "06", "photos/a.jpg", {"chemin": "C:\\Users\\lea\\x"}])
+    feature.setGeometry(QgsGeometry.fromWkt("POINT(2 48)"))
+    assert layer.dataProvider().addFeature(feature)
+    layer.updateExtents()
+    layer.setEditorWidgetSetup(1, QgsEditorWidgetSetup("Hidden", {}))
+    layer.setEditorWidgetSetup(2, QgsEditorWidgetSetup("ExternalResource", {}))
+    project.addMapLayer(layer)
+    studio = studio_of(project, [layer], "Carte")
+    with tempfile.TemporaryDirectory() as folder:
+        done, error = export(studio, Path(folder))
+        assert error is None, error
+        text = (done.path / "layers/lieux/data/lieux.geojson").read_text("utf-8")
+    assert "chemin" in json.loads(text)["features"][0]["properties"]["mesures"]
+    lost = {(x.kind, x.detail) for x in studio.specs[0].lost}
+    assert {("field-hidden", "prive"), ("field-file", "photo"), ("field-kind", "mesures")} <= lost
+    assert ("local-path-data", "1") in {(i.key, i.detail) for i in done.profile.validation.issues}
+
+
+def test_a_worked_out_label_that_gives_a_path_is_counted() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    settings = layer.labeling().settings()
+    settings.isExpression, settings.fieldName = True, "'C:\\\\Users\\\\lea\\\\' || nom"
+    layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+    studio = studio_of(project, [layer], "Carte")
+    with tempfile.TemporaryDirectory() as folder:
+        done, error = export(studio, Path(folder))
+        assert error is None, error
+    assert "local-path-data" in {i.key for i in done.profile.validation.warnings}
+
+
+def test_a_folder_the_project_reads_is_never_replaced() -> None:
+    project = QgsProject()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        first = studio_of(project, [cities(project)], "Carte")
+        done, error = export(first, Path(folder))
+        assert error is None
+        data = done.path / "layers/villes_a_voir/data/villes_a_voir.geojson"
+        other = QgsProject()
+        layer = QgsVectorLayer(str(data), "Villes", "ogr")
+        other.addMapLayer(layer)
+        tab = _tab(studio_of(other, [layer], "Carte"))
+        tab.folder.setFilePath(folder)
+        tab.agrees = lambda _question: True
+        before = data.read_bytes()
+        tab.export()
+        assert tab.button.isEnabled() and data.read_bytes() == before, tab.report.text()
+        other.clear()
+
+
+def test_a_name_that_looks_like_html_shows_as_it_is() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    layer.setName("<img src='file:////ailleurs/x.png'>")
+    dock = StudioDock(project)
+    dock.studio.tick([layer.id()], True)
+    dock.validation_tab.check()
+    tips = [
+        dock.validation_tab.list.topLevelItem(i).toolTip(0)
+        for i in range(dock.validation_tab.list.topLevelItemCount())
+    ]
+    assert tips and all("<img" not in tip for tip in tips)
+    dock.release()

@@ -46,7 +46,7 @@ class ProjectSpec:
     """A project as QGIS gives it, its layers left out. The first theme is the one it opens on."""
 
     bounds: Bounds | None = None
-    description: str = ""
+    description: str | None = None
     language: str = ""
     sections: tuple[Section, ...] = ()
     themes: tuple[ThemeSpec, ...] = ()
@@ -63,9 +63,11 @@ _THEME_BAR = module_path("theme-selector")
 
 
 def _given(draft: Draft, path: str, values: Mapping[str, Any]) -> Draft:
-    """Sets what QGIS gives for keys of a file, under what the user set."""
+    """Sets what QGIS gives for keys of a file, under what the user set; `None` when it no longer
+    gives a key."""
     file = draft.files.get(path) or DraftFile(path, {})
-    after = replace(file, base={**file.base, **values})
+    base = {**file.base, **values}
+    after = replace(file, base={k: v for k, v in base.items() if v is not None})
     return draft if alike(draft.files.get(path), after) else with_files(draft, [after])
 
 
@@ -114,10 +116,10 @@ def put_project(spec: ProjectSpec) -> Command:
     def apply(draft: Draft) -> Draft:
         root = draft.files[PROFILE_FILE].base
         given: Json = {}
+        if spec.description is not None:
+            given["description"] = spec.description or None
         if spec.bounds:
             given["map"] = {**as_object(root.get("map")), **bounds_json(spec.bounds)}
-        if spec.description:
-            given["description"] = spec.description
         out = _given(draft, PROFILE_FILE, given)
         ui = as_object(out.files[UI_FILE].base if UI_FILE in out.files else {})
         look: Json = {}

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where a profile goes: a folder or an archive, never over what the user has not agreed to."""
 
+import json
 import zipfile
 from pathlib import Path
 
@@ -9,9 +10,11 @@ import pytest
 from geoleaf_studio.output.archive import pack
 from geoleaf_studio.output.folder import (
     FolderMissingError,
+    TargetAsideError,
     TargetBusyError,
     TargetExistsError,
     TargetForeignError,
+    left_in,
     look_at,
     look_at_file,
     settle,
@@ -22,13 +25,18 @@ from geoleaf_studio.output.folder import (
 )
 from tests.test_build import profile
 
+OLD = "layers/vieux/vieux_config.json"
+
 
 def deliver(parent: Path, extra: str = "") -> None:
-    """Writes the profile in `parent/carte`, over what is there."""
+    """Writes the profile in `parent/carte`, over what is there; `extra` is a layer it had."""
     with staging(parent) as stage:
         write_documents(stage / "carte", profile())
         if extra:
             write_text(stage / "carte" / extra, "{}")
+            named = [{"configFile": f} for f in ("layers/v/v_config.json", extra)]
+            listed = json.dumps({"layers": named})
+            write_text(stage / "carte" / "config/core/layers.json", listed)
         settle(stage / "carte", parent / "carte", look_at(parent / "carte"))
 
 
@@ -53,7 +61,7 @@ def test_what_is_not_a_profile_is_never_replaced(tmp_path: Path) -> None:
 
 
 def test_a_replaced_profile_loses_its_old_files_and_keeps_the_others(tmp_path: Path) -> None:
-    deliver(tmp_path, "layers/vieux/vieux_config.json")
+    deliver(tmp_path, OLD)
     (tmp_path / "carte" / "notes de Léa.txt").write_text("à garder", encoding="utf-8")
     write_text(tmp_path / "carte" / ".git" / "config", "x")
     held = look_at(tmp_path / "carte")
@@ -84,7 +92,7 @@ def test_a_move_that_fails_puts_everything_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: int
 ) -> None:
     """Another program holds the old folder, or the new one cannot take its place."""
-    deliver(tmp_path, "layers/vieux/vieux_config.json")
+    deliver(tmp_path, OLD)
     move, calls = Path.rename, []
 
     def rename(self: Path, target: Path) -> Path:
@@ -137,3 +145,71 @@ def test_an_archive_is_the_same_each_time_and_can_be_stopped(tmp_path: Path) -> 
     assert held is not None and look_at_file(tmp_path / "zut.zip") is None
     with pytest.raises(TargetForeignError):
         look_at_file(tmp_path / "s")
+
+
+def test_what_the_user_put_in_the_profile_is_kept(tmp_path: Path) -> None:
+    """A note or a file no document names is not ours, whatever its kind; nor are empty folders."""
+    deliver(tmp_path)
+    root = tmp_path / "carte"
+    mine = ("README.md", "notes.txt", "layers/v/suivi.md", "layers/v/data/brouillon.geojson")
+    for name in mine:
+        write_text(root / name, "à moi")
+    (root / ".git" / "refs" / "heads").mkdir(parents=True)
+    (root / ".git" / "objet").write_text("x")
+    (root / ".git" / "objet").chmod(0o444)
+    held = look_at(root)
+    assert held is not None and set(held.foreign) == {*mine, ".git/objet"}
+    with staging(tmp_path) as stage:
+        write_documents(stage / "carte", profile())
+        write_text(stage / "carte" / "README.md", "du profil")
+        settle(stage / "carte", root, held)
+    assert (root / "README.md").read_text(encoding="utf-8") == "du profil"
+    assert (root / "README.previous.md").read_text(encoding="utf-8") == "à moi"
+    assert all((root / name).read_text(encoding="utf-8") == "à moi" for name in mine[1:])
+    assert (root / ".git" / "refs" / "heads").is_dir()
+    assert [p.name for p in tmp_path.iterdir()] == ["carte"] and left_in(tmp_path) == []
+
+
+def test_our_readme_goes_with_the_profile(tmp_path: Path) -> None:
+    deliver(tmp_path)
+    write_text(tmp_path / "carte" / "README.md", f"# Carte\n`{profile().bundle_file}`")
+    held = look_at(tmp_path / "carte")
+    assert held is not None and held.foreign == ()
+
+
+def test_a_change_during_the_move_puts_everything_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deliver(tmp_path, OLD)
+    move = Path.rename
+
+    def rename(self: Path, target: Path) -> Path:
+        after = move(self, target)
+        if self == tmp_path / "carte":
+            write_text(target / "note.txt", "écrite entre-temps")
+        return after
+
+    monkeypatch.setattr(Path, "rename", rename)
+    with pytest.raises(TargetExistsError):
+        deliver(tmp_path)
+    assert (tmp_path / "carte" / "note.txt").exists() and (tmp_path / "carte" / OLD).exists()
+    assert left_in(tmp_path) == []
+
+
+def test_a_profile_that_cannot_come_back_is_told_where_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deliver(tmp_path)
+    move, calls = Path.rename, []
+
+    def rename(self: Path, target: Path) -> Path:
+        calls.append(target)
+        if len(calls) > 1:
+            raise PermissionError(str(self))
+        return move(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    with pytest.raises(TargetAsideError) as caught:
+        deliver(tmp_path)
+    assert (caught.value.path / "profile.json").is_file()
+    assert left_in(tmp_path) == [caught.value.path.parent]
