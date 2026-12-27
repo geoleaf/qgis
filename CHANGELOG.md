@@ -37,3 +37,11 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 - An address that holds a password or an access key never goes out; a service closed to other sites
   is pointed out.
 - English interface with a French translation.
+- Open an existing profile, from a folder or a zip, wherever it was made. Written again without a
+  change, it keeps its very bytes; what is left aside is named.
+- Choose, layer by layer, what an opened profile takes from QGIS: its data, its styles, its name and
+  attributes. A layer whose source has gone can be tied to another one.
+- Go back and forth with the GeoLeaf studio: what was changed there comes back as settings of yours,
+  and a change made on both sides keeps yours and says so.
+- Before a profile is replaced, the changes are summed up, with a warning when it was changed
+  elsewhere in the meantime.
