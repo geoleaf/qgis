@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from .commands import Command, entries, grouped, put_layer, set_list
+from .commands import Command, entries, grouped, is_theirs, put_layer, set_list
 from .draft import Draft, DraftFile, alike, content, empty_draft, with_files
 from .json_text import Json, as_list, as_object
 from .paths import (
@@ -75,6 +75,8 @@ def _given(draft: Draft, path: str, values: Mapping[str, Any]) -> Draft:
     """Sets what QGIS gives for keys of a file, under what the user set; `None` when it no longer
     gives a key."""
     file = draft.files.get(path) or DraftFile(path, {})
+    if file.opened:
+        return draft
     base = {**file.base, **values}
     after = replace(file, base={k: v for k, v in base.items() if v is not None})
     return draft if alike(draft.files.get(path), after) else with_files(draft, [after])
@@ -92,7 +94,7 @@ def _with_basemaps(draft: Draft, fresh: tuple[Json, ...]) -> Draft:
     """The basemaps with those of QGIS. None is taken from an opened profile, nor its default one;
     those the user has edited only gain the ones they do not know."""
     held = as_object(content(draft, BASEMAPS_FILE).get("basemaps"))
-    theirs = "/basemaps" in draft.files[BASEMAPS_FILE].overrides if held else False
+    theirs = is_theirs(draft, BASEMAPS_FILE, "/basemaps") and bool(held)
     ids = {str(entry["id"]) for entry in fresh}
     others = {key: entry for key, entry in held.items() if theirs or key not in ids}
     chosen = any(as_object(entry).get("defaultBasemap") for entry in others.values())
@@ -127,7 +129,7 @@ def _with_themes(draft: Draft, themes: tuple[ThemeSpec, ...]) -> Draft:
             "themes": [_theme(theme) for theme in themes],
         },
     )
-    if "/themes" not in after.files[THEMES_FILE].overrides:
+    if not is_theirs(after, THEMES_FILE, "/themes"):
         return after
     held = entries(after, THEMES_FILE, "themes")
     known = {as_object(e).get("id") for t in held for e in as_list(t.get("layers"))}
@@ -156,10 +158,26 @@ def put_project(spec: ProjectSpec) -> Command:
         if spec.sections:
             manager = as_object(ui.get("layerManagerConfig"))
             look["layerManagerConfig"] = {**manager, "sections": _sections(spec.sections)}
-        out = _with_basemaps(_given(out, UI_FILE, look), spec.basemaps)
+        out = _with_own_sections(_given(out, UI_FILE, look), spec.sections)
+        out = _with_basemaps(out, spec.basemaps)
         return _with_themes(out, spec.themes)
 
     return Command("project", apply)
+
+
+def _with_own_sections(draft: Draft, sections: tuple[Section, ...]) -> Draft:
+    """An opened profile only gains the groups its new layers are in."""
+    file = draft.files.get(UI_FILE)
+    if file is None or not file.opened:
+        return draft
+    used = {e.get("layerManagerId") for e in entries(draft, LAYERS_FILE, "layers")}
+    manager = as_object(content(draft, UI_FILE).get("layerManagerConfig"))
+    held = as_list(manager.get("sections"))
+    known = {as_object(e).get("id") for e in held}
+    new = [s for s in _sections(sections) if s["id"] in used - known]
+    if not new or not held:  # without a list, GeoLeaf shows every group
+        return draft
+    return set_list(draft, UI_FILE, "layerManagerConfig", {**manager, "sections": [*held, *new]})
 
 
 def _sections(sections: tuple[Section, ...]) -> list[Json]:
@@ -173,6 +191,8 @@ def order_layers(ids: list[str]) -> Command:
     """Lists the layers in this order; those of the profile that QGIS does not have come last."""
 
     def apply(draft: Draft) -> Draft:
+        if LAYERS_FILE in draft.files and draft.files[LAYERS_FILE].opened:
+            return draft
         held = entries(draft, LAYERS_FILE, "layers")
         place = {layer: rank for rank, layer in enumerate(ids)}
         after = sorted(held, key=lambda e: place.get(str(e.get("id")), len(place)))

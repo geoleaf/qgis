@@ -87,6 +87,8 @@ def _taxonomy(profile: str, sets: dict[str, IconSet]) -> Json:
 def is_ours(draft: Draft) -> bool:
     """Whether the taxonomy of a profile is the one written here, or there is none."""
     file = draft.files.get(_TAXONOMY)
+    if file is not None and file.opened:
+        return False
     address = as_object(file.base.get("icons")).get("spriteUrl", "") if file else ""
     return file is None or str(address).endswith(f"/{SPRITE}")
 

@@ -18,6 +18,11 @@ PICTURES = frozenset({IMAGE, BASEMAP})
 """How a served image goes out, as a layer or as a basemap: it has no style and no attribute."""
 
 
+DATA, STYLES, SETTINGS = "data", "styles", "settings"
+EVERYTHING = frozenset({DATA, STYLES, SETTINGS})
+"""What a layer takes from QGIS. A layer of an opened profile takes only what the user asks for."""
+
+
 @dataclass(frozen=True)
 class Loss:
     """Something of the QGIS style that GeoLeaf does not receive: a kind, and its QGIS name."""
@@ -77,7 +82,8 @@ class LayerLink:
     """What ties a layer of the profile to a layer of QGIS, and how its data is written.
 
     `source` is the identifier QGIS gives the layer, never its address. The first style is the
-    default one, an image has none; `fields` is `None` when every attribute goes out.
+    default one, an image has none; `fields` is `None` when every attribute goes out; `takes` is
+    what QGIS gives, all of it but for a layer of an opened profile.
     """
 
     source: str
@@ -85,6 +91,7 @@ class LayerLink:
     fields: tuple[str, ...] | None = None
     precision: int = 6
     format: str = GEOJSON
+    takes: frozenset[str] = EVERYTHING
 
 
 @dataclass(frozen=True)

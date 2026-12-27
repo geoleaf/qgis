@@ -2,6 +2,29 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr_FR">
 <context>
+    <name>ChangeText</name>
+    <message>
+        <source>It was changed elsewhere since it was last written or opened from here ({files}). Those changes would be lost: open it first to keep them.</source>
+        <translation>Il a été modifié ailleurs depuis sa dernière écriture ou ouverture d’ici ({files}). Ces modifications seraient perdues : ouvrez-le d’abord pour les garder.</translation>
+    </message>
+    <message>
+        <source>This is the profile you opened: once its data is replaced, what you did before can no longer be undone.</source>
+        <translation>C’est le profil que vous avez ouvert : une fois ses données remplacées, ce qui précède ne pourra plus être annulé.</translation>
+    </message>
+    <message>
+        <source>No setting and no style changes; the data is written again.</source>
+        <translation>Aucun réglage ni style ne change ; les données sont réécrites.</translation>
+    </message>
+    <message>
+        <source>… and {count} more file(s)</source>
+        <translation>… et {count} autre(s) fichier(s)</translation>
+    </message>
+    <message>
+        <source>What changes, besides the data:</source>
+        <translation>Ce qui change, en plus des données :</translation>
+    </message>
+</context>
+<context>
     <name>CollectionEditor</name>
     <message>
         <source>Identifier of the new element</source>
@@ -94,6 +117,10 @@
         <translation>Choisir un dossier de destination.</translation>
     </message>
     <message>
+        <source>An export or an opening is under way.</source>
+        <translation>Un export ou une ouverture est en cours.</translation>
+    </message>
+    <message>
         <source>GeoLeaf profile “{name}”</source>
         <translation>Profil GeoLeaf « {name} »</translation>
     </message>
@@ -144,6 +171,10 @@
     <message>
         <source>Nothing was written: {count} error(s), listed in the Validation tab.</source>
         <translation>Rien n’a été écrit : {count} erreur(s), listée(s) dans l’onglet Validation.</translation>
+    </message>
+    <message>
+        <source>The opened profile has changed or is no longer there ({0}): open it again.</source>
+        <translation>Le profil ouvert a changé ou n’est plus là ({0}) : ouvrez-le à nouveau.</translation>
     </message>
     <message>
         <source>{0} is not a GeoLeaf profile: it was left alone.</source>
@@ -340,6 +371,10 @@
         <translation>Peut être un chemin de cet ordinateur : à vérifier</translation>
     </message>
     <message>
+        <source>{0}: its classes changed in QGIS; take its styles too, or the map shows wrong ones</source>
+        <translation>{0} : ses classes ont changé dans QGIS ; reprenez aussi ses styles, sinon la carte en montrera de fausses</translation>
+    </message>
+    <message>
         <source>{0}: its service is closed to other sites (CORS), visitors may not see it</source>
         <translation>{0} : son service est fermé aux autres sites (CORS), les visiteurs risquent de ne pas la voir</translation>
     </message>
@@ -391,6 +426,10 @@
         <translation>Aucune couche cochée sélectionnée</translation>
     </message>
     <message>
+        <source>As in the profile</source>
+        <translation>Comme dans le profil</translation>
+    </message>
+    <message>
         <source>Basemap</source>
         <translation>Fond de carte</translation>
     </message>
@@ -405,6 +444,10 @@
     <message>
         <source>Used by a style</source>
         <translation>Utilisé par un style</translation>
+    </message>
+    <message>
+        <source>The styles are those of the profile.</source>
+        <translation>Les styles sont ceux du profil.</translation>
     </message>
     <message>
         <source>Everything is carried over.</source>
@@ -454,12 +497,20 @@
         <translation>{layer} (absente du projet)</translation>
     </message>
     <message>
+        <source>Only in the profile</source>
+        <translation>Seulement dans le profil</translation>
+    </message>
+    <message>
         <source>cannot go out</source>
         <translation>ne peut pas sortir</translation>
     </message>
     <message>
         <source>default</source>
         <translation>par défaut</translation>
+    </message>
+    <message>
+        <source>as in the profile</source>
+        <translation>comme dans le profil</translation>
     </message>
     <message>
         <source>basemap</source>
@@ -817,6 +868,117 @@
     </message>
 </context>
 <context>
+    <name>OpeningText</name>
+    <message>
+        <source>it is no longer there</source>
+        <translation>il n’est plus là</translation>
+    </message>
+    <message>
+        <source>it holds no profile.json</source>
+        <translation>il ne contient pas de profile.json</translation>
+    </message>
+    <message>
+        <source>it holds several profiles: open one of them</source>
+        <translation>il contient plusieurs profils : ouvrez l’un d’eux</translation>
+    </message>
+    <message>
+        <source>this is not a zip archive</source>
+        <translation>ce n’est pas une archive zip</translation>
+    </message>
+    <message>
+        <source>it holds too many files</source>
+        <translation>il contient trop de fichiers</translation>
+    </message>
+    <message>
+        <source>it is larger than GeoLeaf takes</source>
+        <translation>il dépasse la taille admise par GeoLeaf</translation>
+    </message>
+    <message>
+        <source>a file in it unpacks out of measure</source>
+        <translation>un de ses fichiers se décompresse sans mesure</translation>
+    </message>
+    <message>
+        <source>it is locked by a password</source>
+        <translation>il est protégé par un mot de passe</translation>
+    </message>
+    <message>
+        <source>a file in it is packed in a way that is not accepted</source>
+        <translation>un de ses fichiers est compressé par une méthode non admise</translation>
+    </message>
+    <message>
+        <source>it is damaged</source>
+        <translation>il est abîmé</translation>
+    </message>
+    <message>
+        <source>the profile was changed in the meantime</source>
+        <translation>le profil a été modifié entre-temps</translation>
+    </message>
+    <message>
+        <source>cancelled</source>
+        <translation>annulé</translation>
+    </message>
+    <message>
+        <source>Not opened: {reason}.</source>
+        <translation>Non ouvert : {reason}.</translation>
+    </message>
+    <message>
+        <source>not a file of a profile</source>
+        <translation>n’est pas un fichier de profil</translation>
+    </message>
+    <message>
+        <source>leads out of the profile</source>
+        <translation>mène hors du profil</translation>
+    </message>
+    <message>
+        <source>a link, not a file</source>
+        <translation>un lien, pas un fichier</translation>
+    </message>
+    <message>
+        <source>there twice</source>
+        <translation>présent deux fois</translation>
+    </message>
+    <message>
+        <source>cannot be read</source>
+        <translation>illisible</translation>
+    </message>
+    <message>
+        <source>an icon that does more than draw</source>
+        <translation>une icône qui fait plus que dessiner</translation>
+    </message>
+    <message>
+        <source>Left aside:</source>
+        <translation>Laissés de côté :</translation>
+    </message>
+    <message>
+        <source>Changed elsewhere, and kept:</source>
+        <translation>Modifié ailleurs, et gardé :</translation>
+    </message>
+    <message>
+        <source>Changed on both sides: your settings stay:</source>
+        <translation>Modifié des deux côtés : vos réglages restent :</translation>
+    </message>
+    <message>
+        <source>Changed elsewhere, but given by QGIS: the next export replaces it:</source>
+        <translation>Modifié ailleurs, mais fourni par QGIS : le prochain export le remplace :</translation>
+    </message>
+    <message>
+        <source>Only in this project; the next export adds it:</source>
+        <translation>Seulement dans ce projet ; le prochain export l’ajoute :</translation>
+    </message>
+    <message>
+        <source>“{name}” opened: {count} layer(s), {tied} tied to this project.</source>
+        <translation>« {name} » ouvert : {count} couche(s), dont {tied} liée(s) à ce projet.</translation>
+    </message>
+    <message>
+        <source>Nothing in it changes until you say, in the Layers tab, what each layer takes from QGIS.</source>
+        <translation>Rien n’y change tant que vous ne dites pas, dans l’onglet Couches, ce que chaque couche prend dans QGIS.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed in it elsewhere.</source>
+        <translation>Rien n’y a été modifié ailleurs.</translation>
+    </message>
+</context>
+<context>
     <name>ProjectTab</name>
     <message>
         <source>Name</source>
@@ -1018,6 +1180,46 @@
         <translation>Export</translation>
     </message>
     <message>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+    <message>
+        <source>Open a folder…</source>
+        <translation>Ouvrir un dossier…</translation>
+    </message>
+    <message>
+        <source>Open a zip archive…</source>
+        <translation>Ouvrir une archive zip…</translation>
+    </message>
+    <message>
+        <source>Start a new one</source>
+        <translation>Commencer un nouveau profil</translation>
+    </message>
+    <message>
+        <source>Folder of the profile</source>
+        <translation>Dossier du profil</translation>
+    </message>
+    <message>
+        <source>Zip archives (*.zip)</source>
+        <translation>Archives zip (*.zip)</translation>
+    </message>
+    <message>
+        <source>Archive of the profile</source>
+        <translation>Archive du profil</translation>
+    </message>
+    <message>
+        <source>An export or an opening is under way.</source>
+        <translation>Un export ou une ouverture est en cours.</translation>
+    </message>
+    <message>
+        <source>Opening {path}…</source>
+        <translation>Ouverture de {path}…</translation>
+    </message>
+    <message>
+        <source>Opening a GeoLeaf profile</source>
+        <translation>Ouverture d’un profil GeoLeaf</translation>
+    </message>
+    <message>
         <source>The settings kept in this project cannot be read; starting afresh.</source>
         <translation>Les réglages gardés dans ce projet sont illisibles ; la fenêtre repart de zéro.</translation>
     </message>
@@ -1066,6 +1268,22 @@
         <translation>module {name} retiré</translation>
     </message>
     <message>
+        <source>profile {name} opened</source>
+        <translation>ouverture du profil {name}</translation>
+    </message>
+    <message>
+        <source>new profile</source>
+        <translation>nouveau profil</translation>
+    </message>
+    <message>
+        <source>layer tied to “{name}”</source>
+        <translation>couche liée à « {name} »</translation>
+    </message>
+    <message>
+        <source>layer left as in the profile</source>
+        <translation>couche laissée comme dans le profil</translation>
+    </message>
+    <message>
         <source>file added</source>
         <translation>fichier ajouté</translation>
     </message>
@@ -1082,6 +1300,49 @@
     <message>
         <source>One value per line</source>
         <translation>Une valeur par ligne</translation>
+    </message>
+</context>
+<context>
+    <name>TiePanel</name>
+    <message>
+        <source>Data</source>
+        <translation>Données</translation>
+    </message>
+    <message>
+        <source>Styles</source>
+        <translation>Styles</translation>
+    </message>
+    <message>
+        <source>Name, attributes, credit</source>
+        <translation>Nom, attributs, crédit</translation>
+    </message>
+    <message>
+        <source>Same for every tied layer</source>
+        <translation>Pareil pour toutes les couches liées</translation>
+    </message>
+    <message>
+        <source>QGIS layer</source>
+        <translation>Couche QGIS</translation>
+    </message>
+    <message>
+        <source>Takes from it</source>
+        <translation>Ce qu’elle en prend</translation>
+    </message>
+    <message>
+        <source>— none —</source>
+        <translation>— aucune —</translation>
+    </message>
+    <message>
+        <source>The layer it came from is not in the project: choose another one.</source>
+        <translation>La couche d’origine n’est plus dans le projet : choisissez-en une autre.</translation>
+    </message>
+    <message>
+        <source>Goes out as it is in the profile.</source>
+        <translation>Sort telle qu’elle est dans le profil.</translation>
+    </message>
+    <message>
+        <source>The opened profile is no longer there: nothing changed.</source>
+        <translation>Le profil ouvert n’est plus là : rien n’a changé.</translation>
     </message>
 </context>
 <context>

@@ -6,7 +6,7 @@ import json
 import pytest
 
 from geoleaf_studio.profile.build import ProjectSpec, put_project
-from geoleaf_studio.profile.commands import put_basemap_link, put_layer, remove_layer, set_value
+from geoleaf_studio.profile.commands import put_layer, put_link, remove_layer, set_value
 from geoleaf_studio.profile.compile import validate_draft
 from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import Draft, content, empty_draft
@@ -42,7 +42,7 @@ def test_the_basemaps_the_user_edited_stay_theirs() -> None:
 
 
 def test_a_basemap_leaves_with_its_layer() -> None:
-    draft = put_basemap_link("a", LayerLink("src", (), format=BASEMAP)).apply(empty_draft("c"))
+    draft = put_link("a", LayerLink("src", (), format=BASEMAP)).apply(empty_draft("c"))
     draft = put_project(ProjectSpec(basemaps=(_entry("a"),))).apply(draft)
     gone = remove_layer("a").apply(draft)
     assert not gone.links and "a" not in _held(gone)

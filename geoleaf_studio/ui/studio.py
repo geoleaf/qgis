@@ -8,7 +8,7 @@ changes something in the window: reading, showing or exporting never touches the
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -21,31 +21,48 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
+from ..output.memory import Memory, moved, see
+from ..output.source import documents_at, read_profile
 from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
+from ..profile.changes import Change, classes_differ, compare
 from ..profile.checks import style_fields
 from ..profile.commands import (
     Command,
     grouped,
-    put_basemap_link,
+    put_back,
     put_data,
     put_layer,
+    put_link,
     remove_layer,
     rename,
 )
+from ..profile.compile import write_out
 from ..profile.descriptor import load_descriptor
-from ..profile.draft import DataAsset, Draft, content
-from ..profile.findings import Issue
+from ..profile.draft import DataAsset, Draft, content, with_links
+from ..profile.findings import Issue, warning
 from ..profile.icons import is_ours, put_icons, sprite_of
+from ..profile.inspect_data import field_names
 from ..profile.json_text import Json, as_object
-from ..profile.paths import PROFILE_FILE, identifier, layer_style_path
+from ..profile.open_draft import Opened
+from ..profile.paths import (
+    BASEMAPS_FILE,
+    PROFILE_FILE,
+    identifier,
+    layer_config_path,
+    layer_data_dir,
+    layer_style_path,
+)
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
 from ..profile.spec import (
     BASEMAP,
+    DATA,
     FLATGEOBUF,
     GEOJSON,
     IMAGE,
     SERVED,
+    SETTINGS,
+    STYLES,
     LayerLink,
     LayerSpec,
     Loss,
@@ -71,6 +88,7 @@ from ..reader.probe import Probe
 from ..reader.project import project_of, sections_of
 from ..reader.services import basemap_entry, image_config, role_of_image
 from ..reader.task import Destination, Exported, ExportTask, Work, export
+from ..reader.ties import fits, tied
 from .readme_words import ReadmeText
 
 SCOPE, KEY = "GeoLeafStudio", "/draft"
@@ -82,21 +100,44 @@ class NothingTickedError(Exception):
     """An export was asked with no layer ticked."""
 
 
+@dataclass(frozen=True)
+class Again:
+    """The draft on what QGIS holds now, the data to write, what is read, lost, or worth saying."""
+
+    draft: Draft
+    jobs: list[DataJob]
+    specs: list[LayerSpec]
+    lost: tuple[Loss, ...]
+    noticed: list[Issue]
+
+
+@dataclass(frozen=True)
+class Foreseen:
+    """What an export would change where it goes; `moved` is what others changed there since."""
+
+    changes: list[Change]
+    moved: tuple[str, ...] = ()
+    final: bool = False  # it replaces the data of the opened profile: undo stops there
+
+
 class Studio(QObject):  # type: ignore[misc]
     """The session on the project, and the links between its layers and the profile."""
 
     changed = pyqtSignal()
     reset = pyqtSignal()
 
-    def __init__(self, project: QgsProject) -> None:
+    def __init__(self, project: QgsProject, memory: Memory | None = None) -> None:
         super().__init__()
         self.project = project
+        home = Path(QgsApplication.qgisSettingsDirPath()) / "geoleaf_studio"
+        self.memory = memory or Memory(home)
         self.unreadable = False
         self.specs: list[LayerSpec] = []
         self.lost: tuple[Loss, ...] = ()
         self.probe = Probe(project)
         self._weights: dict[tuple[str, LayerLink], int | None] = {}
         self._task: ExportTask | None = None
+        self._profile: Opened | None = None
         self.session = self._opened()
         project.readProject.connect(self._reopen)
         project.cleared.connect(self._reopen)
@@ -119,8 +160,11 @@ class Studio(QObject):  # type: ignore[misc]
                 return Session.start(from_snapshot(text))
             except SnapshotError:
                 self.unreadable = True
+        return Session.start(self._new())
+
+    def _new(self) -> Draft:
         label = self.project.title() or self.project.baseName() or self.tr("My map")
-        return Session.start(first_draft(label, _WORLD, []))
+        return first_draft(label, _WORLD, [])
 
     def _reopen(self, *_: Any) -> None:
         self.cancel()
@@ -175,9 +219,65 @@ class Studio(QObject):  # type: ignore[misc]
         here = {la.id() for la in self.layers()}
         return {i: link for i, link in self.draft.links.items() if link.source not in here}
 
+    def untied(self) -> dict[str, str]:
+        """The names of the layers of the profile that no layer of QGIS gives, by identifier."""
+        free = [i for i in self.draft.layer_ids() if i not in self.draft.links]
+        return {i: str(content(self.draft, layer_config_path(i)).get("label") or i) for i in free}
+
+    def is_opened(self, layer_id: str) -> bool:
+        """Whether a layer comes from an opened profile: QGIS gives it only what is asked."""
+        file = self.draft.files.get(layer_config_path(layer_id))
+        return file is not None and file.opened
+
+    def candidates(self, layer_id: str) -> list[Any]:
+        """The layers of QGIS that could give a layer of the profile: free, and of its kind."""
+        config = content(self.draft, layer_config_path(layer_id))
+        return [la for la in self.layers() if self.linked(la.id()) is None and fits(la, config)]
+
+    def tie(self, layer_id: str, source: str) -> None:
+        """Ties a layer of the profile to a layer of QGIS, in the place of the one it had."""
+        layer, held = self.project.mapLayer(source), self.draft.links.get(layer_id)
+        if layer is None or not source:
+            return
+        if held is not None and not self.is_opened(layer_id):
+            names = [s.name for s in held.styles if s.name in style_names(layer)]
+            link = replace(held, source=source)
+            if held.styles:
+                known = style_links(names or style_names(layer)[:1], held.styles)
+                link = replace(link, styles=known, fields=None)
+        else:
+            link = tied(layer, layer_id, self.draft)
+        after = {**self.draft.links, layer_id: link}
+        put = self._put(after, [layer_id]) if link.takes else [put_link(layer_id, link)]
+        if held is not None and held.takes and not link.takes:  # nothing stays of the other one
+            put = [*self._returned(layer_id), *put]
+        self.execute(grouped("tie", [*put, self._around(after)[1]], {"name": layer.name()}))
+
+    def untie(self, layer_id: str) -> None:
+        """Leaves a layer of an opened profile as the profile has it."""
+        held = self.draft.links.get(layer_id)
+        if held is not None and self.is_opened(layer_id):
+            back = self._returned(layer_id) if held.takes else []
+            left = Command("untie", lambda d: with_links(d, {}, layer_id))
+            self.execute(grouped("untie", [*back, left]))
+
+    def _returned(self, layer_id: str) -> list[Command]:
+        """The change that gives a layer back what its opened profile holds."""
+        there = self.origin()
+        return [put_back(layer_id, there.documents, {a.path: a for a in there.assets})]
+
     def _rank(self, layer: QgsVectorLayer) -> int:
         order = self.layers()
-        return len(order) - order.index(layer)
+        return len(order) - order.index(layer) + self._under()
+
+    def _under(self) -> int:
+        """The rank under which new layers would hide among those of an opened profile."""
+        ranks = [
+            f.base.get("zIndex")
+            for f in map(self.draft.files.get, map(layer_config_path, self.draft.layer_ids()))
+            if f is not None and f.opened
+        ]
+        return max((r for r in ranks if isinstance(r, int) and not isinstance(r, bool)), default=0)
 
     def _stacked(self, links: Mapping[str, LayerLink]) -> dict[str, LayerLink]:
         """These links, top layer first as in QGIS."""
@@ -189,7 +289,7 @@ class Studio(QObject):  # type: ignore[misc]
         sections = sections_of(self.project, links, self.tr("Other layers"))
         icons, out = is_ours(self.draft), {}
         for i in only:
-            if links[i].format == BASEMAP:  # it comes with the project
+            if links[i].format == BASEMAP or not links[i].takes:  # with the project, or not at all
                 continue
             layer = self.project.mapLayer(links[i].source)
             place = Place(self._rank(layer), icons, sections[i].id)
@@ -198,7 +298,7 @@ class Studio(QObject):  # type: ignore[misc]
 
     def _around(self, links: Mapping[str, LayerLink]) -> tuple[ProjectSpec, Command]:
         """What the project says around these layers, and the change that takes it."""
-        held = self._stacked(links)
+        held = self._stacked({i: li for i, li in links.items() if not self.is_opened(i)})
         for i, link in held.items():
             layer = self.project.mapLayer(link.source)
             if layer is not None and link.styles:  # a theme can only name a style that goes out
@@ -208,7 +308,7 @@ class Studio(QObject):  # type: ignore[misc]
 
     def _put(self, links: Mapping[str, LayerLink], only: Iterable[str]) -> list[Command]:
         """The changes that take some of the layers from QGIS."""
-        out = [put_basemap_link(i, links[i]) for i in only if links[i].format == BASEMAP]
+        out = [put_link(i, links[i]) for i in only if links[i].format == BASEMAP]
         return out + [put_layer(d.spec, d.link) for d in self._read(links, only).values()]
 
     def tick(self, sources: Sequence[str], on: bool) -> None:
@@ -227,11 +327,16 @@ class Studio(QObject):  # type: ignore[misc]
         fresh: dict[str, LayerLink] = {}
         for source, layer in layers.items():
             if is_exportable(layer):
-                new = identifier(layer.name(), [*self.draft.links, *fresh])
+                new = identifier(layer.name(), [*self._taken(), *fresh])
                 fresh[new] = self._link(source, layer, names)
         if fresh:
             after = {**self.draft.links, **fresh}
             self.execute(grouped("tick", [*self._put(after, fresh), self._around(after)[1]]))
+
+    def _taken(self) -> set[str]:
+        basemaps = as_object(content(self.draft, BASEMAPS_FILE).get("basemaps"))
+        theirs = basemaps if self.draft.files[PROFILE_FILE].opened else {}
+        return {*self.draft.links, *self.draft.layer_ids(), *theirs}
 
     def _link(self, source: str, layer: Any, names: Sequence[str]) -> LayerLink:
         """How a layer first goes out: at its address when GeoLeaf will read it there."""
@@ -257,12 +362,23 @@ class Studio(QObject):  # type: ignore[misc]
 
     def relink(self, source: str, link: LayerLink) -> None:
         """Changes how a ticked layer goes out."""
-        held, layer = self.linked(source), self.project.mapLayer(source)
-        if held and layer is not None and link != held[1]:
-            after = {**self.draft.links, held[0]: link}
-            moved = link.format != held[1].format and BASEMAP in (link.format, held[1].format)
-            leave = [remove_layer(held[0])] if moved else []
-            changes = [*leave, *self._put(after, [held[0]]), self._around(after)[1]]
+        held = self.linked(source)
+        if held:
+            self._relink({held[0]: link})
+
+    def _relink(self, wanted: Mapping[str, LayerLink]) -> None:
+        """Changes how layers go out, as one gesture."""
+        now = self.draft.links
+        new = {i: li for i, li in wanted.items() if li != now[i]}
+        new = {i: li for i, li in new.items() if self.project.mapLayer(li.source) is not None}
+        after, changes = {**now, **new}, list[Command]()
+        for i, link in new.items():
+            if link.format != now[i].format and BASEMAP in (link.format, now[i].format):
+                changes.append(remove_layer(i))
+            if not now[i].takes <= link.takes:  # what QGIS had given goes back
+                changes += [*self._returned(i), put_link(i, link)]
+        if new:
+            changes += [*self._put(after, new), self._around(after)[1]]
             self.execute(grouped("put-layer", changes))
 
     def rename_style(self, source: str, before: str, after: str) -> None:
@@ -287,7 +403,7 @@ class Studio(QObject):  # type: ignore[misc]
     def needed(self, layer_id: str, draft: Draft | None = None) -> set[str]:
         """The attributes the styles of a layer read: without them GeoLeaf refuses the profile."""
         held = draft or self.draft
-        styles = [layer_style_path(layer_id, s.id) for s in held.links[layer_id].styles]
+        styles = [p for p in held.files if p.startswith(f"layers/{layer_id}/styles/")]
         return {name for p in styles for name, _ in style_fields(content(held, p))}
 
     def _going(self, layer_id: str, draft: Draft) -> LayerLink:
@@ -303,15 +419,26 @@ class Studio(QObject):  # type: ignore[misc]
         parts = path.split("/")
         link = self.draft.links.get(parts[1]) if parts[0] == "layers" and len(parts) > 1 else None
         layer = self.project.mapLayer(link.source) if link else None
+        if len(parts) > 1 and (link is None or DATA not in link.takes):
+            return tuple(sorted(self._written_fields(parts[1])))
         if link is None or layer is None:
             return ()
         return tuple(layer.fields().at(i).name() for i in kept_fields(layer, link))
+
+    def _written_fields(self, layer_id: str) -> set[str]:
+        """The attributes of the data an opened profile came with."""
+        folder = f"{layer_data_dir(layer_id)}/"
+        assets = [a for p, a in self.draft.assets.items() if p.startswith(folder)]
+        return {n for a in assets for n in field_names(a.summary) or ()}
 
     def weight(self, source: str) -> int | None:
         """The likely size of the data of a ticked layer, `None` when it cannot be told."""
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held is None or layer is None or held[1].format not in (GEOJSON, FLATGEOBUF):
             return None
+        if DATA not in held[1].takes:
+            folder = f"{layer_data_dir(held[0])}/"
+            return sum(a.size for p, a in self.draft.assets.items() if p.startswith(folder))
         link = self._going(held[0], self.draft)
         key = (source, link)
         if key not in self._weights:
@@ -323,7 +450,7 @@ class Studio(QObject):  # type: ignore[misc]
     def losses(self, source: str) -> dict[str, tuple[Loss, ...]]:
         """What a ticked layer leaves behind: under no name what is its own, then by style."""
         held, layer = self.linked(source), self.project.mapLayer(source)
-        if held is None or layer is None:
+        if held is None or layer is None or not held[1].takes & {STYLES, SETTINGS}:
             return {}
         if held[1].format == IMAGE:
             return {"": image_config(layer)[1]}
@@ -332,6 +459,8 @@ class Studio(QObject):  # type: ignore[misc]
         icons = is_ours(self.draft)
         gone = styles_gone(layer, held[1].styles)
         own = (*gone, *attributes_of(layer, held[1].fields)[1])
+        if STYLES not in held[1].takes:
+            return {"": own}
         read = read_link(layer, held[1], icons)[1]
         return {"": own, **{link.name: r.lost for link, r in read}}
 
@@ -343,7 +472,7 @@ class Studio(QObject):  # type: ignore[misc]
     def sources_in(self, folder: Path) -> list[str]:
         """The ticked layers whose data QGIS reads from a folder: it cannot be replaced."""
         found, root = [], folder.resolve()
-        for link in self.draft.links.values():
+        for link in (li for li in self.draft.links.values() if li.takes):
             layer = self.project.mapLayer(link.source)
             if layer is None:
                 continue
@@ -353,11 +482,11 @@ class Studio(QObject):  # type: ignore[misc]
                 found.append(layer.name())
         return found
 
-    def _read_again(self) -> tuple[Draft, list[DataJob], list[LayerSpec], tuple[Loss, ...]]:
-        """The draft on what QGIS holds now, the data to write, and what is read or lost."""
-        links = self.draft.links
-        if not links:
+    def again(self) -> Again:
+        """The draft on what QGIS holds now."""
+        if not self.draft.links and not self.draft.layer_ids():
             raise NothingTickedError
+        links = {i: link for i, link in self.draft.links.items() if link.takes}
         layers = {i: self.project.mapLayer(link.source) for i, link in links.items()}
         for i, layer in layers.items():
             if not is_exportable(layer):
@@ -366,34 +495,53 @@ class Studio(QObject):  # type: ignore[misc]
         specs = [found.spec for found in read.values()]
         around, change = self._around(links)
         steps = [*(put_layer(d.spec, d.link) for d in read.values()), put_icons(specs), change]
-        if around.bounds is None:
+        if around.bounds is None and layers:
             drawn = [la for la in layers.values() if isinstance(la, QgsVectorLayer)]
             whole = ProjectSpec(bounds=extent_of(drawn or layers.values(), self.project))
             steps.append(put_project(whole))
         draft = grouped("read", steps).apply(self.draft)
         jobs = [
-            prepare(layer, Going(i, self._going(i, draft), read[i].computed), self.project)
-            for i, layer in layers.items()
-            if i in read and read[i].link.format in (GEOJSON, FLATGEOBUF)
+            prepare(layers[i], Going(i, self._going(i, draft), found.computed), self.project)
+            for i, found in read.items()
+            if found.link.format in (GEOJSON, FLATGEOBUF) and DATA in found.link.takes
         ]
-        return draft, jobs, specs, around.lost
+        return Again(draft, jobs, specs, around.lost, self._behind(draft, read))
+
+    def _behind(self, draft: Draft, read: Mapping[str, Described]) -> list[Issue]:
+        """The styles kept from the profile whose classes are no longer those of QGIS: the data,
+        taken again, would show in the wrong ones."""
+        out = []
+        for i, found in read.items():
+            if STYLES in found.link.takes or DATA not in found.link.takes:
+                continue
+            for style in found.spec.styles if found.computed else ():
+                path = layer_style_path(i, style.id)
+                if classes_differ(content(draft, path), style.content):
+                    out.append(warning("style-behind", path, (), found.spec.label))
+        return out
 
     def services(self, draft: Draft) -> tuple[Issue, ...]:
         """What is wrong with the services of the images, where the map opens."""
-        view = as_object(content(draft, PROFILE_FILE).get("map")).get("bounds")
-        (south, west), (north, east) = view or ((0, 0), (0, 0))
-        return tuple(self.probe.look(draft.links, ((west + east) / 2, (south + north) / 2)))
+        view: Any = as_object(content(draft, PROFILE_FILE).get("map")).get("bounds")
+        try:
+            (south, west), (north, east) = view
+            place = ((west + east) / 2, (south + north) / 2)
+        except (TypeError, ValueError):  # a profile opened from elsewhere may start otherwise
+            place = (0.0, 0.0)
+        links = {i: link for i, link in draft.links.items() if DATA in link.takes}
+        return tuple(self.probe.look(links, place))
 
     def check(self) -> Validation:
         """Every finding on what an export would write now. The data is not written for that: what
         QGIS says of it stands in, with what the last export found."""
-        draft, jobs, specs, lost = self._read_again()
+        read = self.again()
+        draft = read.draft
         if self._task is None:  # an export under way reports on what it read itself
-            self.specs, self.lost = specs, lost
-        for job in jobs:
+            self.specs, self.lost = read.specs, read.lost
+        for job in read.jobs:
             draft = put_data(job.layer_id, self._foreseen(job, draft)).apply(draft)
         found = judged(draft, load_descriptor())
-        return Validation((*found.issues, *self.services(draft)))
+        return Validation((*found.issues, *read.noticed, *self.services(draft)))
 
     def _foreseen(self, job: DataJob, draft: Draft) -> DataAsset:
         path = data_file(job.layer_id, job.link)
@@ -410,33 +558,86 @@ class Studio(QObject):  # type: ignore[misc]
         size = measured.size if measured else self.weight(job.link.source) or 0
         return DataAsset(path, size, summary=summary)
 
+    def foresee(self, path: Path) -> Foreseen:
+        """What an export at this path would change there, and whether it moved since it was last
+        written or opened from here."""
+        there, seen, read = documents_at(path), self.memory.at(path), self.again()
+        after = write_out(read.draft, load_descriptor())
+        final = bool(read.jobs) and str(path) == self.draft.origin
+        return Foreseen(compare(there, after), moved(seen, there) if seen else (), final)
+
     def export(self, to: Destination, title: str, done: Done) -> ExportTask:
         """Starts the export in the background; `done` is called on the main thread."""
-        held = self.draft
-        draft, jobs, self.specs, self.lost = self._read_again()
+        held, read = self.draft, self.again()
+        draft, self.specs, self.lost = read.draft, read.specs, read.lost
 
         def finished(result: Exported | None, error: Exception | None) -> None:
             self._task = None
             if result is not None:
                 self._keep(held, draft, result)
+                self.recall(result.path, result.profile.id, result.profile.assets.values())
             done(result, error)
 
         words, sprite = ReadmeText().words(), sprite_of(self.specs)
-        held_work = Work(draft, jobs, words, sprite, self.services(draft))
+        noticed = (*read.noticed, *self.services(draft))
+        held_work = Work(draft, read.jobs, words, sprite, noticed)
 
         def work(report: Callable[[float], bool]) -> Exported:
             return export(held_work, to, report)
 
         task = ExportTask(title, work, finished)
-        self._task = task
+        self.busy(task)
         QgsApplication.taskManager().addTask(task)
         return task
 
+    def busy(self, task: ExportTask) -> None:
+        """Keeps the work under way, so that it can be stopped."""
+        self._task = task
+
+    def freed(self) -> None:
+        self._task = None
+
+    def is_busy(self) -> bool:
+        return self._task is not None
+
+    def start_afresh(self) -> None:
+        """Leaves the profile for an empty one; it can be undone."""
+        fresh = self._new()
+        self.execute(Command("new", lambda _: fresh))
+
+    def take(self, layer_ids: Iterable[str], takes: frozenset[str]) -> None:
+        """Says what layers of an opened profile take from QGIS, as one gesture."""
+        links = {i: self.draft.links[i] for i in layer_ids if i in self.draft.links}
+        self._relink({i: replace(li, takes=takes) for i, li in links.items() if self.is_opened(i)})
+
+    def recall(self, path: Path, profile: str, assets: Iterable[DataAsset]) -> None:
+        """Keeps in memory a profile just written or opened, to tell later what moved."""
+        digests = {a.path: a.digest for a in assets}
+        self.memory.put(see(path, profile, self.project.fileName(), digests))
+
+    def remember(self, opened: Opened) -> None:
+        """Keeps the profile just read: what a layer took from QGIS can go back to it."""
+        self._profile = opened
+
+    def origin(self) -> Opened:
+        """The opened profile; read again when the project was closed since."""
+        if self._profile is None or self._profile.origin != self.draft.origin:
+            self._profile = read_profile(Path(self.draft.origin))
+        return self._profile
+
     def _keep(self, held: Draft, read: Draft, result: Exported) -> None:
         """What the export read and measured, unless a gesture came since. Writes no project."""
+        written = result.profile.assets
         if self.draft is held:
-            assets = result.profile.assets
-            self.session = self.session.rebased(replace(read, assets=assets))
+            self.session = self.session.rebased(replace(read, assets=written))
+        if held.origin != str(result.path):
+            return
+        self._profile = None  # what the opened profile holds is what was just written
+        if any(written.get(p) != a for p, a in held.assets.items() if a.digest):
+            # The data of the steps before is gone: none of them could be exported any more.
+            now = self.draft
+            known = {p: written.get(p, a) for p, a in now.assets.items()}
+            self.session = Session.start(replace(now, assets=known))
 
     def cancel(self) -> None:
         if self._task is not None:

@@ -49,6 +49,9 @@ class IssueText(QObject):  # type: ignore[misc]
             "cluster-steps": self.tr("Cluster steps ignored: each must start above the last"),
             "cluster-contrast": self.tr("Number hard to read on a cluster ({0})"),
             "maybe-path": self.tr("May be a path of this computer: check it"),
+            "style-behind": self.tr(
+                "{0}: its classes changed in QGIS; take its styles too, or the map shows wrong ones"
+            ),
             "cors": self.tr(
                 "{0}: its service is closed to other sites (CORS), visitors may not see it"
             ),

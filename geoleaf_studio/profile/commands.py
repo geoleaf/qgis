@@ -41,8 +41,21 @@ from .paths import (
     module_path,
 )
 from .pointer import key_path
-from .spec import BASEMAP, IMAGE, SERVED, LayerLink, LayerSpec
+from .spec import (
+    BASEMAP,
+    DATA,
+    EVERYTHING,
+    IMAGE,
+    SERVED,
+    SETTINGS,
+    STYLES,
+    LayerLink,
+    LayerSpec,
+)
 
+_OF_DATA = ("geometry", "data", "plugin")
+DATA_KINDS = (".geojson", ".fgb")
+"""The files QGIS gives the features of a layer in."""
 _FROM_QGIS = frozenset(
     {"id", "label", "zIndex", "geometry", "data", "plugin", "styles", "attributes"}  # a layer
     | {"showIconsOnMap"}
@@ -184,11 +197,62 @@ def _merged(draft: Draft, fresh: DraftFile) -> DraftFile:
     if held is None:
         return fresh
     foreign = {k: v for k, v in held.base.items() if k not in _FROM_QGIS}
-    after = replace(held, base={**fresh.base, **foreign})
+    after = replace(held, base={**fresh.base, **foreign}, opened=False)
     named = {e["file"] for e in as_object(fresh.base.get("styles")).get("available", [])}
     if named and key_state(after, "/styles/default").value not in named:
         after = untouched(untouched(after, "/styles/default"), "/styles")
     return held if alike(held, after) else after
+
+
+def _updated(held: DraftFile, fresh: DraftFile, takes: frozenset[str]) -> DraftFile:
+    """The configuration of a layer of an opened profile, with only what the user takes of QGIS."""
+    base, new = dict(held.base), fresh.base
+    if DATA in takes:
+        credit = as_object(base.get("data")).get("attribution")
+        base = {k: v for k, v in base.items() if k not in _OF_DATA}
+        base |= {k: new[k] for k in _OF_DATA if k in new}
+        data = {k: v for k, v in as_object(base.get("data")).items() if k != "attribution"}
+        base["data"] = {**data, "attribution": credit} if credit else data
+    if STYLES in takes:
+        base = {k: v for k, v in base.items() if k != "showIconsOnMap"}
+        base |= {k: new[k] for k in ("styles", "showIconsOnMap") if k in new}
+    if SETTINGS in takes:
+        base |= {k: new[k] for k in ("label", "attributes") if k in new}
+        credit = as_object(new.get("data")).get("attribution")
+        if credit:
+            base["data"] = {**as_object(base.get("data")), "attribution": credit}
+    after = replace(held, base=base)
+    return held if alike(held, after) else after
+
+
+def _own_styles(draft: Draft, spec: LayerSpec) -> list[Json]:
+    """The styles of an opened profile that QGIS does not give: they stay."""
+    folder = f"{LAYERS_DIR}/{spec.id}/{STYLES_DIR}/"
+    given = {f"{s.id}.json" for s in spec.styles}
+    names = [p[len(folder) :] for p, f in draft.files.items() if p.startswith(folder) and f.opened]
+    config = draft.files.get(layer_config_path(spec.id))
+    listed = as_list(as_object(config.base.get("styles")).get("available")) if config else []
+    known = {e.get("file"): e for e in listed if isinstance(e, dict)}
+    return [
+        known.get(n, {"id": n[: -len(".json")], "label": n[: -len(".json")], "file": n})
+        for n in names
+        if n not in given
+    ]
+
+
+def _files_of(draft: Draft, spec: LayerSpec, takes: frozenset[str]) -> list[DraftFile]:
+    """The files of a layer, what QGIS gives laid over what the draft holds."""
+    config, *styles = _layer_files(spec)
+    held = draft.files.get(config.path)
+    own = _own_styles(draft, spec) if spec.styles else []
+    if own:
+        there = config.base["styles"]
+        everything = {**there, "available": [*there["available"], *own]}
+        config = replace(config, base={**config.base, "styles": everything})
+    if held is None or not held.opened:
+        return [_merged(draft, f) for f in (config, *styles)]
+    first = _updated(held, config, takes)
+    return [first, *(_merged(draft, f) for f in styles if STYLES in takes)]
 
 
 def put_layer(spec: LayerSpec, link: LayerLink | None = None) -> Command:
@@ -199,27 +263,60 @@ def put_layer(spec: LayerSpec, link: LayerLink | None = None) -> Command:
 
     def apply(draft: Draft) -> Draft:
         known = layer_config_path(spec.id) in draft.files
-        files = [_merged(draft, f) for f in _layer_files(spec)]
+        takes_styles = link is None or STYLES in link.takes
+        files = _files_of(draft, spec, link.takes if link else EVERYTHING)
         folder = f"{LAYERS_DIR}/{spec.id}/{STYLES_DIR}/"
         kept = {f.path for f in files}
-        gone = [p for p in draft.files if p.startswith(folder) and p not in kept]
+        gone = [
+            p
+            for p, f in draft.files.items()
+            if p.startswith(folder) and p not in kept and not f.opened and takes_styles
+        ]
         same = not gone and all(draft.files.get(f.path) is f for f in files)
         out = draft if same else with_files(draft, files, gone)
         if link and draft.links.get(spec.id) != link:
             out = with_links(out, {spec.id: link})
-        if link and link.format in (SERVED, IMAGE):  # nothing of it is copied any more
+        if (
+            link and link.format in (SERVED, IMAGE) and DATA in link.takes
+        ):  # nothing of it is copied any more
             data = [p for p in out.assets if p.startswith(f"{LAYERS_DIR}/{spec.id}/")]
             out = with_assets(out, [], data) if data else out
         out = _registered(out, spec)
-        return _restyled(out, spec) if known else out
+        return _restyled(out, spec) if known and takes_styles else out
 
     return Command("put-layer", apply, {"name": spec.label})
 
 
-def put_basemap_link(basemap: str, link: LayerLink) -> Command:
-    """Ties a basemap to its layer of QGIS; its entry comes with the project."""
-    _guarded(basemap)
-    return Command("put-layer", lambda d: with_links(d, {basemap: link}))
+def put_back(layer: str, documents: Mapping[str, Json], assets: Mapping[str, DataAsset]) -> Command:
+    """Gives a layer back the files of the opened profile; the settings of the user stay."""
+    prefix = f"{LAYERS_DIR}/{_guarded(layer)}/"
+
+    def apply(draft: Draft) -> Draft:
+        files = [
+            replace(draft.files.get(p) or DraftFile(p, {}), base=d, opened=True)
+            for p, d in documents.items()
+            if p.startswith(prefix)
+        ]
+        there = {f.path for f in files}
+        gone = [p for p in draft.files if p.startswith(prefix) and p not in there]
+        data = [a for p, a in assets.items() if p.startswith(prefix)]
+        kept = {a.path for a in data}
+        stale = [p for p in draft.assets if p.startswith(prefix) and p not in kept]
+        return with_assets(with_files(draft, files, gone), data, stale) if files else draft
+
+    return Command("put-back", apply, {"name": layer})
+
+
+def put_link(layer: str, link: LayerLink) -> Command:
+    """Ties a layer or a basemap to its layer of QGIS, and reads nothing of it."""
+    _guarded(layer)
+    return Command("put-layer", lambda d: with_links(d, {layer: link}))
+
+
+def is_theirs(draft: Draft, path: str, pointer: str) -> bool:
+    """Whether a list is no longer that of QGIS: edited by the user, or of an opened profile."""
+    file = draft.files.get(path)
+    return file is not None and (file.opened or pointer in file.overrides)
 
 
 def _registered(draft: Draft, spec: LayerSpec) -> Draft:
@@ -227,7 +324,7 @@ def _registered(draft: Draft, spec: LayerSpec) -> Draft:
     the list."""
     held = entries(draft, LAYERS_FILE, "layers")
     there = any(e.get("id") == spec.id for e in held)
-    if there and "/layers" in draft.files[LAYERS_FILE].overrides:
+    if there and is_theirs(draft, LAYERS_FILE, "/layers"):
         return draft
     entry: Json = {"id": spec.id, "configFile": layer_config_path(spec.id)}
     if spec.section:
@@ -239,7 +336,7 @@ def _registered(draft: Draft, spec: LayerSpec) -> Draft:
 
 def _restyled(draft: Draft, spec: LayerSpec) -> Draft:
     """The themes of a layer whose styles changed: none may name a style that is gone."""
-    known = {s.id for s in spec.styles}
+    known = {s.id for s in spec.styles} | {e.get("id") for e in _own_styles(draft, spec)}
 
     def repaired(entry: Any) -> Any:
         if as_object(entry).get("id") != spec.id or entry.get("style") in (None, *known):
@@ -314,7 +411,11 @@ def put_data(layer: str, asset: DataAsset) -> Command:
         raise DraftError(asset.path)
 
     def apply(draft: Draft) -> Draft:
-        stale = [p for p in draft.assets if p.startswith(folder) and p != asset.path]
+        stale = [
+            p
+            for p in draft.assets  # a table joined to the layer, brought by a profile, stays
+            if p.startswith(folder) and p != asset.path and p.endswith(DATA_KINDS)
+        ]
         if draft.assets.get(asset.path) == asset and not stale:
             return draft
         return with_assets(draft, [asset], stale)

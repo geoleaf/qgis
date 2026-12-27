@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Event
 from time import monotonic
+from typing import Any
 
 from qgis.core import QgsTask
 from qgis.PyQt.QtCore import QCoreApplication, QEventLoop
@@ -23,11 +25,12 @@ from ..output.folder import (
     write_documents,
     write_text,
 )
+from ..output.source import OpenCancelledError, OriginChangedError, copy_assets, texts_at
 from ..profile.advice import released
 from ..profile.commands import put_data
 from ..profile.compile import Compiled, compile_profile
 from ..profile.descriptor import load_descriptor
-from ..profile.draft import Draft
+from ..profile.draft import DataAsset, Draft
 from ..profile.findings import Issue
 from ..profile.icons import SPRITE
 from ..profile.paths import README_FILE
@@ -35,6 +38,7 @@ from ..profile.readme import ReadmeWords, readme
 from ..profile.spec import Loss
 from ..profile.validate import Validation
 from .data import CancelledError, DataJob, write
+from .layers import data_file
 
 _LAST_WAIT = 5  # seconds
 _PAUSE = 0.02
@@ -91,13 +95,47 @@ def export(work: Work, to: Destination, report: Callable[[float], bool]) -> Expo
         profile = released(compile_profile(draft, load_descriptor()))
         found = Validation((*profile.validation.issues, *work.noticed))
         profile = replace(profile, validation=found)
-        write_documents(folder, profile)
-        write_text((stage if to.zipped else folder) / README_FILE, readme(profile, work.words))
+        texts = _take_along(work, profile, folder, lambda: report(97))
+        same = write_documents(folder, profile, texts) and not jobs
+        page = folder / README_FILE
+        if same and README_FILE in texts:
+            page.write_bytes(texts[README_FILE])
+        else:
+            write_text(page, readme(profile, work.words))
         if work.sprite and SPRITE in profile.assets:
             write_text(folder / SPRITE, work.sprite)
+        profile = replace(profile, assets=_sealed(profile.assets, folder))
         _deliver(stage, folder, to, lambda: report(99))
     lost = {(job.layer_id, c.style): c.lost() for job in jobs for c in job.computed if c.lost()}
     return Exported(to.path, profile, lost)
+
+
+def _sealed(assets: Mapping[str, DataAsset], folder: Path) -> dict[str, DataAsset]:
+    """The files as they were written: one replaced elsewhere will be known by its digest."""
+    out = {}
+    for path, asset in assets.items():
+        with (folder / path).open("rb") as file:
+            out[path] = replace(asset, digest=hashlib.file_digest(file, "sha256").hexdigest())
+    return out
+
+
+def _take_along(
+    work: Work, profile: Compiled, folder: Path, go_on: Callable[[], bool]
+) -> dict[str, bytes]:
+    """Copies the files of the opened profile that nothing replaces; gives its texts."""
+    origin = work.draft.origin
+    if not origin:
+        return {}
+    written = {data_file(job.layer_id, job.link) for job in work.jobs}
+    ours = {SPRITE} if work.sprite else set()
+    wanted = {p: a for p, a in profile.assets.items() if p not in written | ours}
+    try:
+        copy_assets(Path(origin), wanted, folder, go_on)
+        return texts_at(Path(origin))
+    except OpenCancelledError as error:
+        raise CancelledError from error
+    except OSError as error:
+        raise OriginChangedError(origin) from error
 
 
 def _deliver(stage: Path, folder: Path, to: Destination, go_on: Callable[[], bool]) -> None:
@@ -120,19 +158,19 @@ def _deliver(stage: Path, folder: Path, to: Destination, go_on: Callable[[], boo
 
 
 class ExportTask(QgsTask):  # type: ignore[misc]
-    """Runs the export in the background. QGIS falls with an exception that leaves `run`: each is
-    kept for `finished`, which runs on the main thread and hands it to `done`."""
+    """Runs an export, or an opening, in the background. QGIS falls with an exception that leaves
+    `run`: each is kept for `finished`, which runs on the main thread and hands it to `done`."""
 
     def __init__(
         self,
         title: str,
-        work: Callable[[Callable[[float], bool]], Exported],
-        done: Callable[[Exported | None, Exception | None], None],
+        work: Callable[[Callable[[float], bool]], Any],
+        done: Callable[[Any, Exception | None], None],
     ) -> None:
         super().__init__(title, QgsTask.Flag.CanCancel)
         self._work = work
         self._done = done
-        self._result: Exported | None = None
+        self._result: Any = None
         self._error: Exception | None = None
         self._started, self._ended = Event(), Event()
 

@@ -5,7 +5,7 @@ RUN = uv run --frozen
 QT = uvx --from pyside6-essentials==6.12.1
 TS = geoleaf_studio/i18n/geoleaf_studio_fr.ts
 
-.PHONY: hooks check test test-qgis i18n qm install package release demo demo-data contract contract-check parity parity-schemas parity-profiles
+.PHONY: hooks check test test-qgis i18n qm install package release demo demo-data contract contract-check parity parity-schemas parity-profiles parity-round-trip
 hooks:
 	uv sync --frozen && $(RUN) pre-commit install
 check:
@@ -13,7 +13,7 @@ check:
 test:
 	$(RUN) pytest -q
 test-qgis: qm
-	$(MAKE) --no-print-directory -j8 test-qgis-forms test-qgis-project test-qgis-symbols test-qgis-icons test-qgis-export test-qgis-window test-qgis-styles test-qgis-reference test-qgis-services
+	$(MAKE) --no-print-directory -j10 test-qgis-forms test-qgis-project test-qgis-symbols test-qgis-icons test-qgis-export test-qgis-window test-qgis-styles test-qgis-reference test-qgis-services test-qgis-opening
 test-qgis-%:
 	bash tools/qgis.sh tests_qgis/run.py test_$*
 install: qm
@@ -40,10 +40,12 @@ contract:
 	$(RUN) python tools/sync_contract.py --source $(GEOLEAF)
 contract-check:
 	$(RUN) python tools/sync_contract.py --source $(GEOLEAF) --check
-# Both comparisons at once: they share nothing.
+# The three comparisons at once: they share nothing.
 parity:
-	$(MAKE) --no-print-directory -j2 parity-schemas parity-profiles
+	$(MAKE) --no-print-directory -j3 parity-schemas parity-profiles parity-round-trip
 parity-schemas:
 	node tools/parity.mjs $(GEOLEAF)
 parity-profiles:
 	node tools/parity_profiles.mjs $(GEOLEAF)
+parity-round-trip:
+	$(RUN) python tools/round_trip.py $(GEOLEAF)
