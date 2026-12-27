@@ -13,7 +13,7 @@ from .studio import Studio
 
 
 class ProjectTab(QWidget):  # type: ignore[misc]
-    """Names the profile, shows the folder name that follows from it, then `profile.json`."""
+    """Names the profile and the folder it goes out in, then `profile.json`."""
 
     def __init__(self, studio: Studio) -> None:
         super().__init__()
@@ -21,11 +21,20 @@ class ProjectTab(QWidget):  # type: ignore[misc]
         self.name = QLineEdit()
         self.name.setObjectName("ProfileName")
         self.name.editingFinished.connect(self._named)
-        self.identifier = QLabel()
+        self.identifier = QLineEdit()
+        self.identifier.setObjectName("ProfileId")
+        self.identifier.setToolTip(
+            self.tr("The folder of the profile, here and on a server. Another one makes a new map.")
+        )
+        self.identifier.editingFinished.connect(self._identified)
+        self.said = QLabel(self.tr("Lower-case letters without accents, digits, “-” and “_”."))
+        self.said.setWordWrap(True)
+        self.said.hide()
         self.form = FileForm(studio)
         head = QFormLayout()
         head.addRow(self.tr("Name"), self.name)
         head.addRow(self.tr("Identifier"), self.identifier)
+        head.addRow("", self.said)
         column = QVBoxLayout(self)
         column.addLayout(head)
         column.addWidget(self.form, 1)
@@ -35,7 +44,14 @@ class ProjectTab(QWidget):  # type: ignore[misc]
         """Shows the draft as it stands."""
         self.name.setText(self._studio.label())
         self.identifier.setText(self._studio.draft.id)
+        self.said.hide()
 
     def _named(self) -> None:
         self._studio.set_label(self.name.text())
         self.sync()
+
+    def _identified(self) -> None:
+        if self._studio.set_id(self.identifier.text().strip()):
+            self.sync()
+        else:
+            self.said.show()

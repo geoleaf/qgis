@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from qgis.core import QgsLayerTree, QgsLayerTreeGroup, QgsVectorLayer
-from qgis.PyQt.QtCore import QLocale, Qt, QTimer
+from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtWidgets import (
     QHeaderView,
     QPushButton,
@@ -25,6 +25,7 @@ from ..reader.layers import is_exportable, style_names
 from ..reader.services import why_refused
 from .file_form import FileForm
 from .layer_panel import LayerPanel
+from .numbers import size_text
 from .services import ServiceText
 from .studio import Studio
 from .tie_panel import TiePanel
@@ -60,6 +61,7 @@ class LayersTab(QWidget):  # type: ignore[misc]
         self._watched: dict[str, Any] = {}
         self.tree = QTreeWidget()
         self.tree.setObjectName("LayersTree")
+        self.tree.setAccessibleName(self.tr("Layers of the project"))
         self.tree.setHeaderLabels([self.tr("Layer"), self.tr("Data")])
         header = self.tree.header()
         header.setStretchLastSection(False)
@@ -257,7 +259,7 @@ class LayersTab(QWidget):  # type: ignore[misc]
         size = self._studio.weight(source) if form == GEOJSON else None
         if size is None:
             return str(served.get(form, ""))
-        return f"≈ {QLocale().formattedDataSize(size)}"
+        return f"≈ {size_text(size)}"
 
     def _ticked(self, row: QTreeWidgetItem, column: int) -> None:
         if column:

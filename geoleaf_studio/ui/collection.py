@@ -46,6 +46,7 @@ class CollectionEditor(Editor):
 
     def __init__(self, param: Param, context: Context) -> None:
         self.list = QListWidget()
+        self.list.setAccessibleName(param.key)
         super().__init__(QWidget())
         self._param, self._context = param, context
         self._map = param.collection == "map"

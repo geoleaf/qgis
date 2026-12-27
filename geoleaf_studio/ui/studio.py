@@ -49,6 +49,7 @@ from ..profile.paths import (
     BASEMAPS_FILE,
     PROFILE_FILE,
     identifier,
+    is_identifier,
     layer_config_path,
     layer_data_dir,
     layer_style_path,
@@ -206,8 +207,19 @@ class Studio(QObject):  # type: ignore[misc]
         return str(file.overrides.get("/label", file.base.get("label", "")))
 
     def set_label(self, label: str) -> None:
-        if label.strip() and label.strip() != self.label():
-            self.execute(rename(label.strip(), identifier(label)))
+        """Names the profile. Its identifier follows as long as the profile is empty; later it
+        may name a folder already written, here or on a server."""
+        name, empty = label.strip(), not self.draft.links and not self.draft.layer_ids()
+        if name and name != self.label():
+            self.execute(rename(name, identifier(name) if empty else self.draft.id))
+
+    def set_id(self, profile_id: str) -> bool:
+        """Changes the folder the profile goes out in; `False` for what cannot name one."""
+        if not is_identifier(profile_id):
+            return False
+        if profile_id != self.draft.id:
+            self.execute(rename(self.label(), profile_id))
+        return True
 
     def layers(self) -> list[QgsVectorLayer]:
         """The layers that can go out, top first."""
@@ -474,12 +486,10 @@ class Studio(QObject):  # type: ignore[misc]
     # The export
 
     def sources_in(self, folder: Path) -> list[str]:
-        """The ticked layers whose data QGIS reads from a folder: it cannot be replaced."""
+        """The layers of the project, ticked or not, that QGIS reads from a folder or an archive:
+        it cannot be replaced."""
         found, root = [], folder.resolve()
-        for link in (li for li in self.draft.links.values() if li.takes):
-            layer = self.project.mapLayer(link.source)
-            if layer is None:
-                continue
+        for layer in self.project.mapLayers().values():
             parts = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
             path = parts.get("path")
             if path and Path(path).resolve().is_relative_to(root):

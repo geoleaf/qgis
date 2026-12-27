@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QComboBox,
     QFormLayout,
     QHBoxLayout,
-    QLabel,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -55,6 +55,22 @@ FGB_CEILING = 50 * 1024 * 1024
 """What the plugin of GeoLeaf reads at most of a FlatGeobuf file."""
 
 
+class Report(QPlainTextEdit):  # type: ignore[misc]
+    """What an export says: it scrolls, and a long path is cut into lines, so that it never sets
+    the size of the window."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setReadOnly(True)
+        self.setTabChangesFocus(True)
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        self.setPlainText(text)
+
+    def text(self) -> str:
+        return str(self.toPlainText())
+
+
 class ExportTab(QWidget):  # type: ignore[misc]
     """Exports in the background: QGIS stays usable, and the export can be cancelled. `checked`
     carries what validation found, and whether it blocked the export."""
@@ -79,11 +95,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
         self.stop = QPushButton(self.tr("Cancel"))
         self.stop.setObjectName("CancelButton")
         self.progress = QProgressBar()
-        self.report = QLabel()
-        self.report.setWordWrap(True)
-        self.report.setTextFormat(Qt.TextFormat.PlainText)
-        self.report.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.report.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.report = Report()
+        self.report.setAccessibleName(self.tr("Report of the export"))
         form, line, column = QFormLayout(), QHBoxLayout(), QVBoxLayout(self)
         form.addRow(self.tr("As"), self.form)
         form.addRow(self.tr("Write in"), self.folder)
@@ -131,6 +144,9 @@ class ExportTab(QWidget):  # type: ignore[misc]
             to = self._destination(Path(self.folder.filePath()))
         except (TargetError, OpenRefusedError, NothingTickedError, LayerMissingError) as error:
             self.report.setText(self.explain(error))
+            return
+        except OSError:
+            self.report.setText(self.explain(TargetBusyError(self.folder.filePath())))
             return
         self._start(to)
 
@@ -187,7 +203,7 @@ class ExportTab(QWidget):  # type: ignore[misc]
         name, zipped = self._studio.draft.id, self.form.currentData() == ZIP
         path = chosen / f"{name}.zip" if zipped else target_in(chosen, name)
         held = look_at_file(path) if zipped else look_at(path)
-        if held is not None and not zipped and self._studio.sources_in(path):
+        if held is not None and self._studio.sources_in(path):
             raise TargetSourceError(path)
         if held is not None and not self.agrees(self._question(held, zipped)):
             return None

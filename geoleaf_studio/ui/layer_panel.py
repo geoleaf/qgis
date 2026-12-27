@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from qgis.core import QgsVectorLayer
-from qgis.PyQt.QtCore import QLocale, Qt
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -25,6 +25,7 @@ from ..profile.checks import HEAVY_FILE
 from ..profile.session import MAX_PRECISION
 from ..profile.spec import BASEMAP, DATA, FLATGEOBUF, GEOJSON, IMAGE, PICTURES, SERVED, STYLES
 from .losses import LossText
+from .numbers import size_text
 from .services import ServiceText
 from .studio import Studio
 
@@ -45,6 +46,7 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         self._services = ServiceText(self)
         self.fields = QListWidget()
         self.fields.setMaximumHeight(_VISIBLE_FIELDS)
+        self.fields.setAccessibleName(self.tr("Attributes"))
         self.precision = QSpinBox()
         self.precision.setRange(0, MAX_PRECISION)
         self.precision.setKeyboardTracking(False)
@@ -133,7 +135,8 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         texts, lines = LossText(self), []
         for style, losses in self._studio.losses(self._source).items():
             found = texts.of(losses) if style in ("", only) or not only else []
-            lines += [f"{style}:"] if found and style and not only else []
+            if found and style and not only:
+                lines.append(str(self.tr("{style}:")).format(style=style))
             lines += [f"• {text}" for text in found]
         held = self._studio.linked(self._source)
         if held and STYLES not in held[1].takes and held[1].styles:
@@ -152,7 +155,7 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
             )
         if size is None:
             return str(self.tr("Size unknown before the export"))
-        text = str(self.tr("About {size}")).format(size=QLocale().formattedDataSize(size))
+        text = str(self.tr("About {size}")).format(size=size_text(size))
         if size > HEAVY_FILE:
             text += " " + self.tr("— heavy for a browser: prefer FlatGeobuf.")
         return text

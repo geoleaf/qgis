@@ -317,6 +317,14 @@ def test_a_folder_the_project_reads_is_never_replaced() -> None:
         before = data.read_bytes()
         tab.export()
         assert tab.button.isEnabled() and data.read_bytes() == before, tab.report.text()
+        beside = cities(other)
+        tab = _tab(studio_of(other, [beside], "Carte"))
+        tab._studio.tick([layer.id()], False)
+        assert layer.id() not in {li.source for li in tab._studio.draft.links.values()}
+        tab.folder.setFilePath(folder)
+        tab.agrees = lambda _question: True
+        tab.export()
+        assert tab.button.isEnabled() and data.read_bytes() == before, "couche non cochée"
         other.clear()
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from qgis.core import QgsApplication
 from qgis.PyQt.QtCore import QObject
 
 from ..profile.spec import Loss
@@ -125,6 +126,34 @@ class LossText(QObject):  # type: ignore[misc]
             "label-limits": self.tr("Labels hidden by size or number"),
         }
 
+    def _placements(self) -> dict[str, str]:
+        return {
+            "AroundPoint": self.tr("around the point"),
+            "OverPoint": self.tr("offset from the point"),
+            "OrderedPositionsAroundPoint": self.tr("cartographic"),
+            "Line": self.tr("parallel"),
+            "Curved": self.tr("curved"),
+            "PerimeterCurved": self.tr("curved along the outline"),
+            "Horizontal": self.tr("horizontal"),
+            "Free": self.tr("free"),
+            "OutsidePolygons": self.tr("outside the surfaces"),
+            "offset": self.tr("offset"),
+        }
+
+    def _named(self, loss: Loss) -> str:
+        """What is lost, by the name the windows of QGIS give it."""
+        if loss.kind in ("label-placement", "label-line"):
+            return self._placements().get(loss.detail, loss.detail)
+        known = {
+            "renderer": QgsApplication.rendererRegistry().rendererMetadata,
+            "symbol-layer": QgsApplication.symbolLayerRegistry().symbolLayerMetadata,
+            "data-defined": QgsApplication.symbolLayerRegistry().symbolLayerMetadata,
+            "offset": QgsApplication.symbolLayerRegistry().symbolLayerMetadata,
+            "effect": QgsApplication.paintEffectRegistry().effectMetadata,
+        }.get(loss.kind)
+        found = known(loss.detail) if known and loss.detail else None
+        return str(found.visibleName()) if found is not None else loss.detail
+
     def known(self) -> dict[str, str]:
         return {
             **self._layers(),
@@ -137,5 +166,5 @@ class LossText(QObject):  # type: ignore[misc]
     def of(self, losses: Iterable[Loss]) -> list[str]:
         """One line for each, without repeating one."""
         texts = self.known()
-        lines = [texts.get(x.kind, x.kind + " {0}").format(x.detail) for x in losses]
+        lines = [texts.get(x.kind, x.kind + " {0}").format(self._named(x)) for x in losses]
         return list(dict.fromkeys(lines))
