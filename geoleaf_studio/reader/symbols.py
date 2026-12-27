@@ -22,7 +22,6 @@ _CAP = {"flat": "butt", "square": "square", "round": "round"}
 _OUTLINE = ("color", "opacity", "weight", "dashArray", "lineJoin")
 # Qt draws its brushes in a tile of 8 pixels; `f_diagonal` goes down to the right.
 _BRUSH: dict[str, tuple[str, int, int | None]] = {
-    **{f"dense{i}": ("dot", 2 + 2 * i, None) for i in range(1, 8)},
     "horizontal": ("horizontal", 8, None),
     "vertical": ("vertical", 8, None),
     "cross": ("cross", 8, None),
@@ -30,6 +29,8 @@ _BRUSH: dict[str, tuple[str, int, int | None]] = {
     "f_diagonal": ("diagonal", 8, 135),
     "diagonal_x": ("x", 8, None),
 }
+# The share of an area each scatter of dots covers: too fine for GeoLeaf, it becomes an even fill.
+_DENSE = {f"dense{i + 1}": n / 16 for i, n in enumerate((15, 14, 10, 8, 6, 2, 1))}
 # What GeoLeaf does otherwise with a kind of hatch: on the map, or in the legend.
 _HATCH_LOSS = {
     "diagonal": Loss("hatch-diagonal"),
@@ -83,6 +84,8 @@ def look_of(symbol: QgsSymbol, opacity: float) -> Look:
         lost.append(Loss("data-defined", "opacity"))
     for layer in layers:
         lost.extend(_beyond(layer))
+    if not layers:  # all unticked: QGIS draws nothing
+        return Look(hidden(symbol.type()), tuple(lost))
     if symbol.type() == QgsSymbol.SymbolType.Marker:
         return _marker(symbol, layers, alpha, lost)
     read = _area if symbol.type() == QgsSymbol.SymbolType.Fill else _line
@@ -126,7 +129,7 @@ def _stroke(props: dict[str, str], prefix: str, alpha: float, lost: list[Loss]) 
         out["color"], out["opacity"] = color[0], 0 if drawn == "no" else color[1]
     width = property_pixels(props, f"{prefix}_width", lost)
     # QGIS draws zero as its thinnest line; so is a width that follows the map.
-    out["weight"] = tidy(width) if width else 1
+    out["weight"] = (tidy(width) if width else 0) or 1
     if drawn in _DASH:
         out["dashArray"] = _DASH[drawn]
     elif drawn not in ("solid", "no"):
@@ -140,11 +143,24 @@ def _offset(props: dict[str, str]) -> bool:
     return any(abs(float(v or 0)) > _NOISE for v in props.get("offset", "0").split(","))
 
 
+def _is_set(props: dict[str, str], key: str) -> bool:
+    return abs(float(props.get(key) or 0)) > _NOISE
+
+
+# What makes QGIS draw only a part of a line.
+_CUT = {
+    Loss("line-trim"): ("trim_distance_start", "trim_distance_end"),
+    Loss("line-inside"): ("draw_inside_polygon",),
+    Loss("line-rings"): ("ring_filter",),
+}
+
+
 def _single_line(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json:
     props = layer.properties()
     out = _stroke(props, "line", alpha, lost)
     if _offset(props):
         lost.append(Loss("offset", layer.layerType()))
+    lost.extend(loss for loss, keys in _CUT.items() if any(_is_set(props, k) for k in keys))
     if props.get("use_custom_dash") == "1":
         factor = pixels(1, props.get("customdash_unit", "MM"), lost) or 1
         steps = [float(v or 0) * factor / out["weight"] for v in props["customdash"].split(";")]
@@ -203,6 +219,9 @@ def _simple_fill(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json:
     if not fill:
         return out
     out["fillColor"], out["fillOpacity"] = fill[0], 0 if brush == "no" else fill[1]
+    if brush in _DENSE:
+        out["fillOpacity"] = tidy(fill[1] * _DENSE[brush], 3)
+        lost.append(Loss("brush-dense", brush))
     if out.get("opacity") == 0:
         out["color"] = fill[0]  # GeoLeaf edges a fill with this colour, whatever its opacity
     if brush in _BRUSH:
@@ -210,9 +229,19 @@ def _simple_fill(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json:
         out["hatch"] = _hatch(kind, spacing, angle, (*fill, 1))
         if kind in _HATCH_LOSS:
             lost.append(_HATCH_LOSS[kind])
-    elif brush not in ("solid", "no"):
+    elif brush not in ("solid", "no", *_DENSE):
         lost.append(Loss("brush", brush))
     return out
+
+
+def _inner(layer: QgsSymbolLayer, sub: QgsSymbol, lost: list[Loss]) -> list[QgsSymbolLayer]:
+    """The layers a pattern repeats; what they lose is lost for the pattern."""
+    if sub.dataDefinedProperties().hasActiveProperties():
+        lost.append(Loss("data-defined", layer.layerType()))
+    found = [la for la in sub.symbolLayers() if la.enabled()]
+    for inner in found:
+        lost.extend(_beyond(inner))
+    return found
 
 
 def _line_pattern(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json | None:
@@ -221,9 +250,15 @@ def _line_pattern(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Json
     sub = layer.subSymbol()
     if spacing is None or sub is None:
         return None
-    lines = _line(sub.symbolLayers(), alpha * sub.opacity(), lost)
+    lines = _line(_inner(layer, sub, lost), alpha * sub.opacity(), lost)
     if not lines:
         return None
+    if "casing" in lines:
+        lost.append(Loss("extra-layers", "1"))
+    if "dashArray" in lines:
+        lost.append(Loss("hatch-dash"))
+    if abs(layer.offset()) > _NOISE:
+        lost.append(Loss("offset", layer.layerType()))
     angle = layer.lineAngle() % 180
     stroke = (lines.get("color", "#000000"), lines.get("opacity", 1), lines["weight"])
     if angle in (0, 90):
@@ -237,6 +272,8 @@ def _point_pattern(layer: QgsSymbolLayer, alpha: float, lost: list[Loss]) -> Jso
     spacing = pixels_of(layer.distanceX(), layer.distanceXUnit(), lost)
     sub = layer.subSymbol()
     if spacing is None or sub is None:
+        return None
+    if not _inner(layer, sub, lost):
         return None
     color = sub.color()
     lost.append(Loss("hatch-dots"))
@@ -290,10 +327,13 @@ def _marker(
         color = symbol.color().name()
         style = {"radius": tidy(size / 2) or _DEFAULT_RADIUS, "fillColor": color, "weight": 0}
         style["fillOpacity"] = tidy(alpha, 3)
+        if symbol.usesMapUnits():
+            lost.append(Loss("unit", symbol.sizeUnit().name))
     else:
         style = _disc(simple[0], alpha, lost, spared)
     fixed = not any(loss.kind in ("data-defined", "effect", "unit") for loss in lost)
-    icon = symbol.clone() if spared and fixed and layers else None
+    fixed = fixed and not symbol.usesMapUnits()
+    icon = symbol.clone() if spared and fixed else None
     return Look(style, (*lost, *spared), icon, tuple(spared))
 
 
@@ -313,6 +353,7 @@ def _disc(layer: QgsSymbolLayer, alpha: float, lost: list[Loss], spared: list[Lo
     out["radius"] = _DEFAULT_RADIUS if size is None else tidy(size / 2)
     if props.get("name", "circle") != "circle":
         spared.append(Loss("marker-shape", props["name"]))
-    if _offset(props):
+    anchors = {props.get(f"{way}_anchor_point", "1") for way in ("horizontal", "vertical")}
+    if _offset(props) or anchors != {"1"}:
         spared.append(Loss("offset", layer.layerType()))
     return out

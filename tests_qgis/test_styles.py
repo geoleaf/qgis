@@ -22,6 +22,7 @@ from qgis.core import (
     QgsMapRendererSequentialJob,
     QgsMapSettings,
     QgsMapToPixel,
+    QgsPalLabeling,
     QgsPalLayerSettings,
     QgsProject,
     QgsRenderContext,
@@ -37,12 +38,12 @@ from qgis.PyQt.QtGui import QPainter
 
 from demo.build import build
 from geoleaf_studio.profile.spec import LayerLink
-from geoleaf_studio.reader.data import prepare, write
+from geoleaf_studio.reader.data import Going, prepare, write
 from geoleaf_studio.reader.layers import read_styles, stand_in, style_links, style_names
 from geoleaf_studio.reader.symbols import look_of
 from tests_qgis.support import disc, image
 
-SHOWN = ("fillColor", "color", "weight", "radius", "dashArray")
+SHOWN = ("fillColor", "fillOpacity", "color", "opacity", "weight", "radius", "dashArray")
 KEEP: list[Any] = []  # folders and projects that must outlive the tests that read them
 
 
@@ -101,7 +102,9 @@ def drawn(style: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
 
 def written(layer: QgsVectorLayer, link: LayerLink) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory() as folder:
-        job = prepare(layer, "essai", link, QgsProject())
+        read = read_styles(layer, link.styles)
+        computed = tuple(c for _, reading in read for c in reading.computed)
+        job = prepare(layer, Going("essai", link, computed), QgsProject())
         asset = write(job, Path(folder), lambda _done: True)
         found = json.loads((Path(folder) / asset.path).read_text("utf-8"))["features"]
     return [f["properties"] for f in found]
@@ -155,6 +158,8 @@ def compare(layer: QgsVectorLayer) -> int:
         if any(loss.kind == "renderer" for loss in reading.lost):
             continue
         source = stand_in(layer, held.name)
+        lines = source.geometryType() == Qgis.GeometryType.Line
+        shown = [k for k in SHOWN if not (lines and k == "fillOpacity")]
         renderer, context = source.renderer().clone(), world(layer)
         if renderer.type() == "RuleRenderer":
             count += painted(layer, reading.content, renderer, rows)
@@ -170,7 +175,8 @@ def compare(layer: QgsVectorLayer) -> int:
                 assert not got.get("radius"), place
             else:
                 want = look_of(symbols[-1], source.opacity()).style
-                pair = [{k: found.get(k) for k in SHOWN} for found in (got, want)]
+                got, want = ({"opacity": 0, **s} if not s.get("weight") else s for s in (got, want))
+                pair = [{k: found.get(k) for k in shown} for found in (got, want)]
                 assert pair[0] == pair[1], f"{place} : {pair}"
             count += 1
         renderer.stopRender(context)
@@ -220,8 +226,26 @@ def _awkward() -> list[QgsFeatureRenderer]:
         _ranges("part", [(0, 3, green, True), (3, 6, red, False), (6, 9, blue, True)]),
         _ranges('"part" * 2', [(0, 6, green, True), (6, 20, blue, True)]),
         _ranges("nom", [(0, 6, green, True)]),
+        _ranges("part", [(float("-inf"), 3, green, True), (3, float("inf"), red, True)]),
     ]
-    return [*renderers, _nested()]
+    return [*renderers, _nested(), *_others()]
+
+
+def _others() -> list[QgsRuleBasedRenderer]:
+    """Rules switched off, alone or above others, beside one or two ELSE."""
+    make, out = QgsRuleBasedRenderer.Rule, []
+    for elses, child in ((1, False), (2, False), (2, True), (0, True)):
+        root = make(None)
+        off = make(disc("#00ff00"), 0, 0, '"rang" < 3', "Éteinte")
+        if child:
+            off.appendChild(make(disc("#ff0000"), 0, 0, '"rang" = 0', "Dessous"))
+        off.setActive(False)
+        root.appendChild(off)
+        for color in ("#0000ff", "#888888")[:elses]:
+            root.appendChild(make(disc(color), 0, 0, "ELSE", color))
+        root.appendChild(make(disc("#123456"), 0, 0, 'to_string("rang" - 4)', "Texte « 0 »"))
+        out.append(QgsRuleBasedRenderer(root))
+    return out
 
 
 def _nested() -> QgsRuleBasedRenderer:
@@ -268,18 +292,12 @@ def labelled(layer: QgsVectorLayer) -> dict[int, str]:
     return {p.featureId: p.labelText for p in job.takeLabelingResults().allLabels()}
 
 
-def test_labels_read_as_in_qgis() -> None:
-    rows = [
-        ["mont saint michel", 1234.5, "2024-02-01"],
-        ["l'île d'Yeu; la côte", 3.0, None],
-        [None, None, "2023-12-31"],
-        ["Très longue étiquette à couper en deux", 7e6, None],
-    ]
-    layer = points(rows, "field=nom:string&field=part:double&field=jour:date")
+def _labelings() -> list[Any]:
+    """Simple labels, then rules: one that is off, one that writes nothing, and the ELSE."""
 
     def settings(field: str, **more: Any) -> QgsPalLayerSettings:
         out = QgsPalLayerSettings()
-        out.fieldName, out.isExpression = field, layer.fields().indexOf(field) < 0
+        out.fieldName, out.isExpression = field, field not in ("nom", "part", "jour")
         for key, value in more.items():
             setattr(out, key, value)
         return out
@@ -293,13 +311,32 @@ def test_labels_read_as_in_qgis() -> None:
         settings("part", formatNumbers=True, decimals=1, plusSign=True),
         settings("nom", wrapChar=";"),
         settings("nom", autoWrapLength=12),
+        settings("array(1, 2)"),
         settings("concat(\"nom\", '\\n', $id)"),
         settings("format_date(\"jour\", 'dd/MM')"),
     ]
     root = QgsRuleBasedLabeling.Rule(None)
     root.appendChild(QgsRuleBasedLabeling.Rule(settings('upper("nom")'), 0, 0, '"part" > 100'))
     root.appendChild(QgsRuleBasedLabeling.Rule(settings("nom"), 0, 0, "ELSE"))
-    for i, case in enumerate([*cases, root]):
+    off = QgsRuleBasedLabeling.Rule(None)
+    for case, on in ((settings("nom"), False), (settings("jour", drawLabels=False), True)):
+        rule = QgsRuleBasedLabeling.Rule(case, 0, 0, f'"part" {"<" if on else ">"} 100')
+        rule.setActive(on)
+        off.appendChild(rule)
+    off.appendChild(QgsRuleBasedLabeling.Rule(settings("'sinon'"), 0, 0, "ELSE"))
+    return [*cases, root, off]
+
+
+def test_labels_read_as_in_qgis() -> None:
+    rows = [
+        ["mont saint michel", 1234.5, "2024-02-01"],
+        ["l'île d'Yeu; la côte", 3.0, None],
+        [None, None, "2023-12-31"],
+        ["Très longue étiquette à couper en deux", 7e6, None],
+    ]
+    layer = points(rows, "field=nom:string&field=part:double&field=jour:date")
+
+    for i, case in enumerate(_labelings()):
         simple = isinstance(case, QgsPalLayerSettings)
         build_one = QgsVectorLayerSimpleLabeling if simple else QgsRuleBasedLabeling
         layer.setLabeling(build_one(case))
@@ -308,12 +345,13 @@ def test_labels_read_as_in_qgis() -> None:
         name = read_styles(layer, link.styles)[0][1].content["label"]["field"]
         ids = [f.id() for f in layer.getFeatures()]
         want = labelled(layer)
+        cut = (case.wrapChar, case.autoWrapLength, True) if simple else ("", 0, True)
         for feature, values in zip(ids, written(layer, link), strict=True):
             held = values[name]
-            got = "" if held is None else str(held)
-            seen = " ".join(got.replace("\u00a0", " ").replace(";", " ").split())
-            want = {k: v.replace(";", " ") for k, v in want.items()}  # cut when drawn
-            assert seen == " ".join(want.get(feature, "").split()), f"cas {i} {seen!r} {want}"
+            got = "" if held is None else str(held).replace("\u00a0", " ")
+            text = want.get(feature, "")
+            lines = QgsPalLabeling.splitToLines(text, *cut) if text else [""]
+            assert got.split("\n") == lines, f"cas {i} {got!r} {lines}"
 
 
 def test_a_label_qgis_never_sets_on_a_line_stays_out() -> None:

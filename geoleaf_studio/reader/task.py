@@ -6,8 +6,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Event
+from time import monotonic
 
 from qgis.core import QgsTask
+from qgis.PyQt.QtCore import QCoreApplication, QEventLoop
 
 from ..output.folder import settle, staging, write_documents, write_text
 from ..profile.commands import put_data
@@ -18,7 +21,8 @@ from ..profile.icons import SPRITE
 from ..profile.spec import Loss
 from .data import CancelledError, DataJob, write
 
-_LAST_WAIT = 5000  # milliseconds
+_LAST_WAIT = 5  # seconds
+_PAUSE = 0.02
 
 
 @dataclass(frozen=True)
@@ -81,6 +85,7 @@ class ExportTask(QgsTask):  # type: ignore[misc]
         self._done = done
         self._result: Exported | None = None
         self._error: Exception | None = None
+        self._started, self._ended = Event(), Event()
 
     def _report(self, share: float) -> bool:
         self.setProgress(share)
@@ -90,14 +95,20 @@ class ExportTask(QgsTask):  # type: ignore[misc]
         """Stops the work and forgets who asked: the plugin is going away."""
         self._done = lambda *_: None
         self.cancel()
-        self.waitForFinished(_LAST_WAIT)
+        end = monotonic() + _LAST_WAIT
+        while self._started.is_set() and not self._ended.wait(_PAUSE) and monotonic() < end:
+            # An expression that reads another layer waits for this thread: it must live on.
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
 
     def run(self) -> bool:
+        self._started.set()
         try:
             self._result = self._work(self._report)
         except Exception as error:
             self._error = error
             return False
+        finally:
+            self._ended.set()
         return True
 
     def finished(self, _ok: bool) -> None:

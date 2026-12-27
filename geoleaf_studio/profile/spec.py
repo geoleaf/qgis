@@ -21,10 +21,13 @@ class Loss:
 
 @dataclass(frozen=True)
 class Drawing:
-    """An icon: a square of this side in pixels, and its filled outlines, bottom first."""
+    """An icon: a square of this side in pixels, and its filled outlines, bottom first.
+
+    `blends` says that its see-through outlines overlap: they get darker there, not in QGIS."""
 
     side: float
     shapes: tuple[tuple[str, str], ...]
+    blends: bool = False
 
 
 @dataclass(frozen=True)

@@ -38,8 +38,9 @@ from qgis.PyQt.QtCore import QMetaType
 from ..profile.draft import DataAsset
 from ..profile.json_text import Json
 from ..profile.spec import FLATGEOBUF, LayerLink
-from .computed import Computed, Evaluation
-from .layers import WGS84, data_file, read_styles, to_wgs84
+from .computed import Computed
+from .evaluation import Evaluation
+from .layers import WGS84, data_file, to_wgs84
 
 SAMPLE = 200
 _REPORT_EVERY = 500
@@ -123,21 +124,30 @@ def kept_fields(layer: QgsVectorLayer, link: LayerLink) -> list[int]:
     ]
 
 
-def prepare(layer: QgsVectorLayer, layer_id: str, link: LayerLink, project: QgsProject) -> DataJob:
+@dataclass(frozen=True)
+class Going:
+    """The data to write: the layer in the profile, how it goes out, what its styles add."""
+
+    layer_id: str
+    link: LayerLink
+    computed: tuple[Computed, ...] = ()
+
+
+def prepare(layer: QgsVectorLayer, going: Going, project: QgsProject) -> DataJob:
     """Takes from the project what writing needs. To call on the main thread."""
     scopes = QgsExpressionContextUtils.globalProjectLayerScopes(layer)
     return DataJob(
-        layer_id,
+        going.layer_id,
         layer.name(),
-        link,
+        going.link,
         QgsVectorLayerFeatureSource(layer),
         QgsFields(layer.fields()),
-        kept_fields(layer, link),
+        kept_fields(layer, going.link),
         to_wgs84(layer, project),
         project.transformContext(),
         layer.wkbType(),
         max(layer.featureCount(), 0),
-        tuple(c for _, reading in read_styles(layer, link.styles) for c in reading.computed),
+        going.computed,
         QgsExpressionContext(scopes),
     )
 

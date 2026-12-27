@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any
 
 from qgis.core import (
@@ -20,12 +21,12 @@ from qgis.core import (
     QgsGraduatedSymbolRenderer,
     QgsRuleBasedRenderer,
     QgsSymbol,
-    QgsVariantUtils,
 )
 
 from ..profile.json_text import Json
 from ..profile.spec import Loss
-from .computed import ClassByRule, ClassByValue, Computed, Slot, follows_the_map, text_of
+from .computed import ClassByRule, ClassByValue, Computed, Slot, follows_the_map
+from .evaluation import is_nothing, text_of
 
 Scales = tuple[float, float]
 """The widest and the closest scale, by their denominators; zero means no limit."""
@@ -90,7 +91,7 @@ def classes_of(
 def _value(text: str, kind: QgsField) -> str | float | bool | None:
     """A category as the data writes it; `None` when it cannot be told."""
     if kind.typeName().lower() in ("bool", "boolean"):
-        return {"true": True, "false": False, "1": True, "0": False}.get(text.lower())
+        return {"true": True, "false": False}.get(text)
     if not kind.isNumeric():
         return text
     try:
@@ -155,7 +156,8 @@ def _graduated(renderer: QgsGraduatedSymbolRenderer, fields: QgsFields, slot: Sl
     ranges = renderer.ranges()
     kind = plain_field(renderer.classAttribute(), fields)
     out = Classes(lost=follows_the_map([renderer.classAttribute()]))
-    if kind is not None and kind.isNumeric() and all(r.renderState() for r in ranges):
+    told = all(r.renderState() and isfinite(r.lowerValue() + r.upperValue()) for r in ranges)
+    if kind is not None and kind.isNumeric() and told:
         # GeoLeaf cannot compare a null with a number: it would paint the feature black.
         out.guards.append({"field": kind.name(), "operator": "==", "value": None})
         for r in ranges:
@@ -168,7 +170,7 @@ def _graduated(renderer: QgsGraduatedSymbolRenderer, fields: QgsFields, slot: Sl
     bounds = [(r.lowerValue(), r.upperValue(), r.renderState()) for r in ranges]
 
     def rank_of(value: Any) -> int | None:
-        if value is None or QgsVariantUtils.isNull(value):
+        if is_nothing(value):
             return None
         try:
             number = float(text_of(value))
@@ -204,7 +206,7 @@ def _ruled(renderer: QgsRuleBasedRenderer, slot: Slot) -> Classes:
         for child in rule.children():
             if not child.active():
                 continue
-            filters.append("" if child.isElse() else child.filterExpression())
+            filters.append("ELSE" if child.isElse() else child.filterExpression())
             title = child.label() or child.filterExpression()
             names = (*titles, title) if title else titles
             limits = narrowed(scales, (child.minimumScale(), child.maximumScale()))
@@ -214,7 +216,7 @@ def _ruled(renderer: QgsRuleBasedRenderer, slot: Slot) -> Classes:
             walk(child, names, limits)
 
     walk(renderer.rootRule(), (), (0, 0))
-    out.lost = follows_the_map(filters)
+    out.lost = follows_the_map([text for text in filters if text != "ELSE"])
     out.whole = len(out.drawn) == 1 and not any(filters)
     if not out.whole:
         out.computed = ClassByRule(slot, renderer, ranks)

@@ -8,7 +8,7 @@ is reported as a `Loss`, never guessed.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from qgis.core import (
@@ -105,11 +105,12 @@ def _drawn(renderer: QgsFeatureRenderer | None, work: _Work) -> _Drawing:
     work.lost.extend(classes.lost)
     if not classes.drawn:
         return {"style": hidden(kind)}, None, 0, (0, 0), False
-    looks = [look_of(d.symbol, work.layer.opacity()) for d in classes.drawn]
+    looks = _looks(classes, work)
     found = any(look.icon is not None for look in looks)
     icons = None
     if work.icons and found:
-        classes, icons = _with_icons(classes, looks, renderer, work)
+        classes, icons = _with_icons(classes, renderer, work)
+        looks = _looks(classes, work)
     for rank, look in enumerate(looks, 1):
         taken = icons is not None and any(i.value == str(rank) for i in icons.icons)
         work.lost.extend(x for x in look.lost if not (taken and x in look.spared))
@@ -130,22 +131,29 @@ def _classes(renderer: QgsFeatureRenderer | None, work: _Work) -> Classes | None
     return classes_of(renderer, work.layer.fields(), work.slot("class"))
 
 
+def _looks(classes: Classes, work: _Work) -> list[Look]:
+    return [look_of(d.symbol, work.layer.opacity()) for d in classes.drawn]
+
+
 def _with_icons(
-    classes: Classes, looks: list[Look], renderer: QgsFeatureRenderer, work: _Work
+    plain: Classes, renderer: QgsFeatureRenderer, work: _Work
 ) -> tuple[Classes, IconSet | None]:
-    """The icons of the classes, which GeoLeaf finds by an attribute that names the class."""
+    """The icons of the classes, which GeoLeaf finds by an attribute that names the class: a class
+    told by a plain attribute gets a rank, and there may be fewer of them."""
+    slot, classes = work.slot("class"), plain
+    if plain.whole and len(plain.drawn) == 1:
+        classes = replace(plain, computed=Constant(slot))
+    elif plain.computed is None:
+        classes = classes_of(renderer, work.layer.fields(), slot, True) or plain
     drawings: dict[int, Drawing] = {}
-    for rank, look in enumerate(looks, 1):
+    for rank, look in enumerate(_looks(classes, work), 1):
         drawing = drawing_of(look.icon, work.layer.opacity()) if look.icon else None
         if drawing:
             drawings[rank] = drawing
+            if drawing.blends:
+                work.lost.append(Loss("icon-overlap", classes.drawn[rank - 1].label))
     if not drawings:
-        return classes, None
-    slot = work.slot("class")
-    if classes.whole and len(classes.drawn) == 1:
-        classes.computed = Constant(slot)
-    elif classes.computed is None:
-        classes = classes_of(renderer, work.layer.fields(), slot, True) or classes
+        return plain, None
     icons = tuple(Icon(str(r), classes.drawn[r - 1].label, d) for r, d in drawings.items())
     return classes, IconSet(slot.name, icons)
 

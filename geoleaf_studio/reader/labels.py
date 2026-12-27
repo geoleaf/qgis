@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import partial
 
 from qgis.core import (
     Qgis,
@@ -17,6 +18,7 @@ from qgis.core import (
     QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QMetaType
+from qgis.PyQt.QtGui import QPainter
 
 from ..profile.json_text import Json
 from ..profile.spec import Loss
@@ -82,12 +84,12 @@ def labels_of(layer: QgsVectorLayer, slot: Slot, radius: float) -> Labels:
         return out
     if isinstance(labeling, QgsVectorLayerSimpleLabeling):
         settings = labeling.settings()
-        if not _is_drawn(layer, settings):
+        if not _is_drawn(layer.geometryType(), settings):
             return out
         root, scales = single_rule(settings), _own_scales(settings)
     elif isinstance(labeling, QgsRuleBasedLabeling):
         root = labeling.rootRule()
-        shown = [(r, s) for r, s in _rules(root) if _is_drawn(layer, r.settings())]
+        shown = [(r, s) for r, s in _rules(root) if _is_drawn(layer.geometryType(), r.settings())]
         if not shown:
             return out
         settings = shown[0][0].settings()
@@ -106,7 +108,7 @@ def labels_of(layer: QgsVectorLayer, slot: Slot, radius: float) -> Labels:
     if attribute:
         out.lost.append(Loss("label-wrap"))
     else:
-        out.computed = LabelText(slot, root)
+        out.computed = LabelText(slot, root, partial(_is_drawn, layer.geometryType()))
     out.content["label"] = _look(settings, attribute or slot.name, out.lost)
     _place(layer, settings, radius, out)
     if any(scales):
@@ -114,11 +116,10 @@ def labels_of(layer: QgsVectorLayer, slot: Slot, radius: float) -> Labels:
     return out
 
 
-def _is_drawn(layer: QgsVectorLayer, settings: QgsPalLayerSettings | None) -> bool:
+def _is_drawn(kind: Qgis.GeometryType, settings: QgsPalLayerSettings | None) -> bool:
     if settings is None or not settings.drawLabels:
         return False
-    on_lines = layer.geometryType() == Qgis.GeometryType.Line
-    return not (on_lines and settings.placement.name in _NOT_ON_LINES)
+    return not (kind == Qgis.GeometryType.Line and settings.placement.name in _NOT_ON_LINES)
 
 
 def _own_scales(settings: QgsPalLayerSettings) -> Scales:
@@ -191,6 +192,7 @@ def _beyond(settings: QgsPalLayerSettings) -> list[Loss]:
         )
         if on
     ]
+    halo, place = text.buffer(), settings.placementSettings()
     limited = settings.limitNumLabels or settings.fitInPolygonOnly or settings.fontLimitPixelSize
     checks = {
         "label-data-defined": settings.dataDefinedProperties().hasActiveProperties()
@@ -202,6 +204,12 @@ def _beyond(settings: QgsPalLayerSettings) -> list[Loss]:
         "label-geometry": settings.geometryGeneratorEnabled,
         "label-limits": limited or settings.thinningSettings().minimumFeatureSize() > 0,
         "label-rotation": bool(settings.angleOffset),
+        "label-halo-opacity": halo.enabled() and halo.opacity() * halo.color().alphaF() < 1,
+        "label-spacing": bool(font.letterSpacing() or font.wordSpacing()),
+        "label-vertical": text.orientation() != Qgis.TextOrientation.Horizontal,
+        "label-mask": text.mask().enabled(),
+        "label-blend": text.blendMode() != QPainter.CompositionMode.CompositionMode_SourceOver,
+        "label-overlap": place.overlapHandling() != Qgis.LabelOverlapHandling.PreventOverlap,
     }
     named = Loss("label-font", " ".join([font.family(), *styles]).strip())
     return [named, *(Loss(kind) for kind, on in checks.items() if on)]

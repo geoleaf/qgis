@@ -121,6 +121,21 @@ def test_attributes_precision_and_flatgeobuf() -> None:
         del read
 
 
+def test_a_class_changed_in_qgis_brings_its_attribute() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    studio = studio_of(project, [layer], "Carte")
+    held = studio.linked(layer.id())[1]
+    studio.relink(layer.id(), replace(held, fields=("nom",)))
+    layer.renderer().setClassAttribute("note")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        done, error = export(studio, Path(folder))
+        assert error is None, getattr(error, "validation", error)
+        path = done.path / "layers/villes_a_voir/data/villes_a_voir.geojson"
+        paris = json.loads(path.read_text("utf-8"))["features"][0]
+        assert "note" in paris["properties"], paris
+
+
 def _trees(project: QgsProject) -> QgsVectorLayer:
     layer = QgsVectorLayer("Point?crs=EPSG:2154&field=n:int&field=nom:string", "Arbres", "memory")
     rows = []

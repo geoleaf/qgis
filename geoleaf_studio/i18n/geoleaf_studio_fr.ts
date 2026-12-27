@@ -229,8 +229,28 @@
         <translation>Liseré de trait : GeoLeaf n&apos;en dessine qu&apos;un pour toute la couche</translation>
     </message>
     <message>
+        <source>Line shortened at its ends: drawn whole</source>
+        <translation>Ligne raccourcie à ses extrémités : tracée en entier</translation>
+    </message>
+    <message>
+        <source>Outline drawn inside the surface only: it is centred</source>
+        <translation>Contour tracé seulement à l&apos;intérieur de la surface : il est centré</translation>
+    </message>
+    <message>
+        <source>Outline of some rings only: all are drawn</source>
+        <translation>Contour de certains anneaux seulement : tous sont tracés</translation>
+    </message>
+    <message>
         <source>Fill pattern “{0}”</source>
         <translation>Motif de remplissage « {0} »</translation>
+    </message>
+    <message>
+        <source>Fill pattern “{0}”: drawn as an even, lighter fill</source>
+        <translation>Motif de remplissage « {0} » : rendu par un fond uni plus clair</translation>
+    </message>
+    <message>
+        <source>Dashed hatching: drawn with solid lines</source>
+        <translation>Hachures en tirets : tracées en traits pleins</translation>
     </message>
     <message>
         <source>Diagonal hatching: GeoLeaf draws it as short dashes</source>
@@ -241,8 +261,8 @@
         <translation>Hachure horizontale ou verticale : sa case de légende reste vide</translation>
     </message>
     <message>
-        <source>Point pattern: drawn as small dots</source>
-        <translation>Motif de points : dessiné en petits points</translation>
+        <source>Point pattern: drawn as small dots, evenly spaced</source>
+        <translation>Trame de points : rendue par de petits points, également espacés</translation>
     </message>
     <message>
         <source>Fill {0} under a hatching: only the hatching is drawn</source>
@@ -255,6 +275,14 @@
     <message>
         <source>This marker can go out as an icon if a single style of the layer is ticked</source>
         <translation>Ce marqueur peut sortir en icône si un seul style de la couche est coché</translation>
+    </message>
+    <message>
+        <source>This marker stays a disc: the profile has icons of its own, which are kept</source>
+        <translation>Ce marqueur reste un disque : le profil a ses propres icônes, qui sont gardées</translation>
+    </message>
+    <message>
+        <source>Icon “{0}”: darker where its see-through shapes overlap</source>
+        <translation>Icône « {0} » : plus foncée là où ses formes translucides se recouvrent</translation>
     </message>
     <message>
         <source>Labels of type “{0}”</source>
@@ -323,6 +351,30 @@
     <message>
         <source>Labels placed by a geometry generator</source>
         <translation>Étiquettes placées par un générateur de géométrie</translation>
+    </message>
+    <message>
+        <source>See-through label buffer: drawn opaque</source>
+        <translation>Tampon d&apos;étiquette translucide : rendu opaque</translation>
+    </message>
+    <message>
+        <source>Letter or word spacing of the labels</source>
+        <translation>Espacement des lettres ou des mots des étiquettes</translation>
+    </message>
+    <message>
+        <source>Vertical labels: written flat</source>
+        <translation>Étiquettes verticales : écrites à plat</translation>
+    </message>
+    <message>
+        <source>Label mask</source>
+        <translation>Masque des étiquettes</translation>
+    </message>
+    <message>
+        <source>Blending mode of the labels</source>
+        <translation>Mode de fusion des étiquettes</translation>
+    </message>
+    <message>
+        <source>Labels allowed to overlap: GeoLeaf hides one of them</source>
+        <translation>Étiquettes autorisées à se chevaucher : GeoLeaf en cache une</translation>
     </message>
     <message>
         <source>Labels hidden by size or number</source>

@@ -9,9 +9,13 @@ there, placed, its strokes turned into areas. What does not reduce to that is no
 from __future__ import annotations
 
 import re
+from base64 import b64decode, b64encode
 from collections.abc import Iterator
+from functools import lru_cache
+from itertools import pairwise
+from pathlib import Path
 
-from qgis.core import Qgis, QgsRenderContext, QgsSymbol
+from qgis.core import Qgis, QgsReadWriteContext, QgsRenderContext, QgsSymbol, QgsSymbolLayerUtils
 from qgis.PyQt.QtCore import QBuffer, QIODevice, QPointF, QRectF, QSize, Qt
 from qgis.PyQt.QtGui import QColor, QPainter, QPainterPath, QPainterPathStroker, QTransform
 from qgis.PyQt.QtSvg import QSvgGenerator
@@ -34,12 +38,47 @@ _JOINS = {
     "bevel": Qt.PenJoinStyle.BevelJoin,
     "round": Qt.PenJoinStyle.RoundJoin,
 }
+# Qt writes a black stroke on the paths of an SVG file that have none. So the true blacks of the
+# file are made a shade lighter first, and what is still black is not there.
+_BLACK, _ALMOST = "#000000", "#000001"
+_BLACK_STROKE = re.compile(
+    r"""(stroke\s*[:=]\s*["']?\s*(?:param\([\w-]+\)\s*)?)"""
+    r"""(?:black\b|#000000\b|#000\b|rgb\(0, *0, *0\))"""
+)
+_FILE_MITER = "4"  # the miter limit of SVG, by which its paths are told
+_EMBEDDED = "base64:"
 _CURVE = 3
 _CLOSED = 6
+_CROSSINGS = 400  # of an outline with itself: beyond, untangling it takes seconds
+_POINTS = 4000
+
+
+def _marked(symbol: QgsSymbol) -> None:
+    """Makes the black strokes of the SVG files of a symbol ones that can be told."""
+    for rank, layer in enumerate(symbol.symbolLayers()):
+        if layer.layerType() != "SvgMarker" or not layer.enabled():
+            continue
+        name, copy = layer.path(), layer.clone()
+        embedded = name.startswith(_EMBEDDED)
+        held = b64decode(name[len(_EMBEDDED) :]) if embedded else Path(name).read_bytes()
+        try:
+            text = held.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise _NotVectorError("encoding") from error
+        if "currentColor" in text:
+            raise _NotVectorError("currentColor")
+        text = _BLACK_STROKE.sub(rf"\g<1>{_ALMOST}", text)
+        copy.setPath(_EMBEDDED + b64encode(text.encode()).decode())
+        if copy.strokeColor().name() == _BLACK:
+            shade = QColor(_ALMOST)
+            shade.setAlphaF(copy.strokeColor().alphaF())
+            copy.setStrokeColor(shade)
+        symbol.changeSymbolLayer(rank, copy)
 
 
 class _NotVectorError(Exception):
-    """The symbol holds something that is not a filled outline: an image, a gradient."""
+    """The symbol holds something that is not a plain filled outline: an image, a gradient, a
+    tangle of lines."""
 
 
 def _vectors(symbol: QgsSymbol) -> QDomDocument:
@@ -57,6 +96,7 @@ def _vectors(symbol: QgsSymbol) -> QDomDocument:
     context.setRasterizedRenderingPolicy(Qgis.RasterizedRenderingPolicy.ForceVector)
     drawn = symbol.clone()
     drawn.setOpacity(1)
+    _marked(drawn)
     drawn.startRender(context)
     drawn.renderPoint(QPointF(_SCENE / 2, _SCENE / 2), None, context)
     drawn.stopRender(context)
@@ -148,6 +188,31 @@ def _stroked(path: QPainterPath, group: QDomElement) -> QPainterPath:
     return pen.createStroke(path)
 
 
+def _refuse_a_tangle(path: QPainterPath) -> None:
+    """Refuses an outline that Qt would take seconds to turn into areas."""
+    if path.elementCount() > _POINTS:
+        raise _NotVectorError("points")
+    sides = [
+        (a, b) if a.x() <= b.x() else (b, a)
+        for part in path.toSubpathPolygons()
+        for a, b in pairwise(part)
+    ]
+    sides.sort(key=lambda side: side[0].x())
+    crossings = 0
+    for i, (a, b) in enumerate(sides):
+        for c, d in sides[i + 1 :]:
+            if c.x() >= b.x():
+                break
+            crossings += _side(a, b, c) * _side(a, b, d) < 0 and _side(c, d, a) * _side(c, d, b) < 0
+        if crossings > _CROSSINGS:
+            raise _NotVectorError("crossings")
+
+
+def _side(a: QPointF, b: QPointF, c: QPointF) -> float:
+    """On which side of the line from `a` to `b` a point is, by the sign."""
+    return float((b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x()))
+
+
 Area = tuple[QPainterPath, str]
 
 
@@ -157,12 +222,16 @@ def _areas(group: QDomElement, alpha: float) -> Iterator[Area]:
     if len(matrix) != _CLOSED:
         raise _NotVectorError("transform")
     place = QTransform(*matrix)
+    alpha *= float(group.attribute("opacity", "1") or 1)
     fill, stroke = _paint(group, "fill", alpha), _paint(group, "stroke", alpha)
+    if group.attribute("stroke") == _BLACK and group.attribute("stroke-miterlimit") == _FILE_MITER:
+        stroke = ""
     for element in _children(group):
         if element.tagName() == "g":
             yield from _areas(element, alpha)
             continue
         path = _outline(element)
+        _refuse_a_tangle(path)
         odd = element.attribute("fill-rule", "evenodd") == "evenodd"
         path.setFillRule(Qt.FillRule.OddEvenFill if odd else Qt.FillRule.WindingFill)
         if fill:
@@ -184,11 +253,41 @@ def _written(path: QPainterPath, shift: float) -> str:
     return "".join(out) + "Z"
 
 
+def _files(symbol: QgsSymbol) -> tuple[tuple[str, float], ...] | None:
+    """The files a symbol draws and their dates, `None` when one is not on this computer: QGIS
+    would draw its placeholder."""
+    out = []
+    for layer in symbol.symbolLayers():
+        name = layer.path() if layer.enabled() and hasattr(layer, "path") else ""
+        if not name or name.startswith(_EMBEDDED):
+            continue
+        file = Path(name)
+        if not file.is_file():
+            return None
+        out.append((name, file.stat().st_mtime))
+    return tuple(out)
+
+
 def drawing_of(symbol: QgsSymbol, opacity: float) -> Drawing | None:
     """The symbol as a square of filled outlines, centred on its point; `None` when it is not
     made of these, or too large for GeoLeaf to draw it sharp."""
-    root = _vectors(symbol).documentElement()
+    files = _files(symbol)
+    if files is None:
+        return None
+    document = QDomDocument()
+    node = QgsSymbolLayerUtils.saveSymbol("", symbol, document, QgsReadWriteContext())
+    document.appendChild(node)
+    return _drawn(document.toString(), opacity, files)
+
+
+@lru_cache(maxsize=1024)
+def _drawn(text: str, opacity: float, files: tuple[tuple[str, float], ...]) -> Drawing | None:
+    """The same, from the text of the symbol: it is asked again each time a layer is shown."""
+    document = QDomDocument()
+    document.setContent(text)
+    symbol = QgsSymbolLayerUtils.loadSymbol(document.documentElement(), QgsReadWriteContext())
     try:
+        root = _vectors(symbol).documentElement()
         groups = [g for g in _children(root) if g.tagName() == "g"]
         areas = [a for g in groups for a in _areas(g, symbol.opacity() * opacity)]
     except _NotVectorError:
@@ -205,4 +304,5 @@ def drawing_of(symbol: QgsSymbol, opacity: float) -> Drawing | None:
     if reach * 2 > _LARGEST:
         return None
     shapes = tuple((_written(path, middle - reach), color) for path, color in areas)
-    return Drawing(tidy(reach * 2), shapes)
+    blends = bool(files) and len(shapes) > 1 and symbol.opacity() * opacity < 1
+    return Drawing(tidy(reach * 2), shapes, blends)

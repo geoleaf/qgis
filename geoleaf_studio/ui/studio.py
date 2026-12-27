@@ -26,13 +26,15 @@ from ..profile.commands import (
     show_in_theme,
 )
 from ..profile.draft import Draft, content
-from ..profile.icons import put_icons, sprite_of
+from ..profile.icons import is_ours, put_icons, sprite_of
 from ..profile.paths import identifier, layer_style_path
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
 from ..profile.spec import LayerLink, LayerSpec, Loss
-from ..reader.data import DataJob, estimate, prepare
+from ..reader.data import DataJob, Going, estimate, prepare
 from ..reader.layers import (
+    Described,
     LayerMissingError,
+    Place,
     describe,
     extent_of,
     is_exportable,
@@ -145,6 +147,10 @@ class Studio(QObject):  # type: ignore[misc]
         order = self.layers()
         return len(order) - order.index(layer)
 
+    def _read(self, layer: QgsVectorLayer, layer_id: str, link: LayerLink) -> Described:
+        place = Place(self._rank(layer), is_ours(self.draft))
+        return describe(layer, layer_id, link, place)
+
     def _theme(self, sources: Mapping[str, str]) -> Command:
         """The main theme with these layers, given with their QGIS one, as QGIS stacks them."""
         place = {la.id(): rank for rank, la in enumerate(self.layers())}
@@ -171,7 +177,7 @@ class Studio(QObject):  # type: ignore[misc]
                 new = identifier(layer.name(), after)
                 after[new] = source
                 link = LayerLink(source, style_links(names or style_names(layer)))
-                commands.append(put_layer(describe(layer, new, link, self._rank(layer)), link))
+                commands.append(put_layer(self._read(layer, new, link).spec, link))
         if commands:
             self.execute(grouped("tick", [*commands, self._theme(after)]))
 
@@ -183,7 +189,7 @@ class Studio(QObject):  # type: ignore[misc]
         """Changes how a ticked layer goes out."""
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held and layer is not None and link != held[1]:
-            self.execute(put_layer(describe(layer, held[0], link, self._rank(layer)), link))
+            self.execute(put_layer(self._read(layer, held[0], link).spec, link))
 
     def set_styles(self, source: str, names: Sequence[str]) -> None:
         """The named styles that go out, the default one first; none takes the layer out."""
@@ -195,24 +201,26 @@ class Studio(QObject):  # type: ignore[misc]
         else:
             self._add({source: self.project.mapLayer(source)}, names)
 
-    def needed(self, layer_id: str) -> set[str]:
+    def needed(self, layer_id: str, draft: Draft | None = None) -> set[str]:
         """The attributes the styles of a layer read: without them GeoLeaf refuses the profile."""
-        styles = [layer_style_path(layer_id, s.id) for s in self.draft.links[layer_id].styles]
-        return {name for p in styles for name, _ in style_fields(content(self.draft, p))}
+        held = draft or self.draft
+        styles = [layer_style_path(layer_id, s.id) for s in held.links[layer_id].styles]
+        return {name for p in styles for name, _ in style_fields(content(held, p))}
 
-    def _going(self, layer_id: str) -> LayerLink:
+    def _going(self, layer_id: str, draft: Draft) -> LayerLink:
         """The link of a layer, with the attributes its styles need."""
-        link = self.draft.links[layer_id]
+        link = draft.links[layer_id]
         if link.fields is None:
             return link
-        return replace(link, fields=tuple(dict.fromkeys([*link.fields, *self.needed(layer_id)])))
+        needed = self.needed(layer_id, draft)
+        return replace(link, fields=tuple(dict.fromkeys([*link.fields, *needed])))
 
     def weight(self, source: str) -> int | None:
         """The likely size of the data of a ticked layer, `None` when it cannot be told."""
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held is None or layer is None:
             return None
-        link = self._going(held[0])
+        link = self._going(held[0], self.draft)
         key = (source, link)
         if key not in self._weights:
             known = {f.name() for f in layer.fields()}
@@ -225,7 +233,8 @@ class Studio(QObject):  # type: ignore[misc]
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held is None or layer is None:
             return {}
-        return {link.name: r.lost for link, r in read_styles(layer, held[1].styles)}
+        icons = is_ours(self.draft)
+        return {link.name: r.lost for link, r in read_styles(layer, held[1].styles, icons)}
 
     def forget_weights(self) -> None:
         self._weights.clear()
@@ -241,12 +250,16 @@ class Studio(QObject):  # type: ignore[misc]
         for i, layer in layers.items():
             if not is_exportable(layer):
                 raise LayerMissingError(i)
-        specs = [describe(layer, i, links[i], self._rank(layer)) for i, layer in layers.items()]
+        read = {i: self._read(layer, i, links[i]) for i, layer in layers.items()}
+        specs = [found.spec for found in read.values()]
         theme = self._theme(self._sources())
         draft = grouped("read", [*map(put_layer, specs), put_icons(specs), theme]).apply(self.draft)
         bounds = extent_of(layers.values(), self.project)
         self.specs = specs
-        jobs = [prepare(layer, i, self._going(i), self.project) for i, layer in layers.items()]
+        jobs = [
+            prepare(layer, Going(i, self._going(i, draft), read[i].computed), self.project)
+            for i, layer in layers.items()
+        ]
         return framed(draft, bounds) if bounds else draft, jobs
 
     def export(self, parent: Path, title: str, done: Done) -> ExportTask:

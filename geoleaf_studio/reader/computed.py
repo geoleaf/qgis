@@ -8,65 +8,21 @@ label shows, with its own engine, and the profile only holds the answer.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from qgis.core import (
     QgsExpression,
-    QgsExpressionContext,
     QgsFeature,
-    QgsFields,
     QgsPalLayerSettings,
-    QgsRenderContext,
     QgsRuleBasedLabeling,
     QgsRuleBasedRenderer,
     QgsStringUtils,
-    QgsVariantUtils,
 )
-from qgis.PyQt.QtCore import QDate, QDateTime, QLocale, Qt, QTime
+from qgis.PyQt.QtCore import QLocale
 
 from ..profile.spec import Loss
-
-_PLAIN, _SHORTEST = QLocale.c(), -128  # `QLocale::FloatingPointShortest`
-_ISO = Qt.DateFormat.ISODateWithMs
-
-
-def text_of(value: Any) -> str:
-    """A value as QGIS turns it into text; nothing for a null."""
-    if value is None or QgsVariantUtils.isNull(value):
-        return ""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float):
-        return str(_PLAIN.toString(value, "g", _SHORTEST))
-    if isinstance(value, QDate | QDateTime | QTime):
-        return str(value.toString(_ISO))
-    return str(value)
-
-
-@dataclass
-class Evaluation:
-    """What QGIS needs to evaluate an expression on a feature, away from the project."""
-
-    expressions: QgsExpressionContext
-    fields: QgsFields
-    render: QgsRenderContext = field(default_factory=QgsRenderContext)
-
-    def __post_init__(self) -> None:
-        self.expressions.setFields(self.fields)
-        self.render.setExpressionContext(self.expressions)
-
-    def on(self, feature: QgsFeature) -> None:
-        self.render.expressionContext().setFeature(feature)
-
-    def ready(self, text: str) -> QgsExpression:
-        expression = QgsExpression(text)
-        expression.prepare(self.render.expressionContext())
-        return expression
-
-    def of(self, expression: QgsExpression) -> Any:
-        return expression.evaluate(self.render.expressionContext())
-
+from .evaluation import Evaluation, picked, prepared, text_of
 
 Reader = Callable[[QgsFeature], Any]
 
@@ -124,14 +80,14 @@ class ClassByRule(Computed):
         self._ranks = ranks
 
     def reader(self, world: Evaluation) -> Reader:
-        renderer = self._renderer
-        renderer.startRender(world.render, world.fields)  # at no scale: every rule takes part
+        rules = prepared(
+            self._renderer.rootRule(), world, lambda rule: self._ranks.get(rule.ruleKey())
+        )
 
-        def rank(feature: QgsFeature) -> int | None:
-            keys = renderer.legendKeysForFeature(feature, world.render)
-            found = sorted(self._ranks[k] for k in keys if k in self._ranks)
+        def rank(_feature: QgsFeature) -> int | None:
+            _, found = picked(rules, world)
             self.several += len(found) > 1
-            return found[-1] if found else None
+            return max(found, default=None)
 
         return rank
 
@@ -172,15 +128,7 @@ def _number(settings: QgsPalLayerSettings, text: str) -> str:
     return sign + str(QLocale().toString(number, "f", settings.decimals))
 
 
-@dataclass
-class _Rule:
-    """A labelling rule, ready to be asked."""
-
-    test: QgsExpression | None
-    otherwise: bool
-    settings: QgsPalLayerSettings | None
-    value: QgsExpression | None
-    under: list[_Rule]
+IsDrawn = Callable[[QgsPalLayerSettings], bool]
 
 
 class LabelText(Computed):
@@ -188,15 +136,22 @@ class LabelText(Computed):
 
     whole = False
 
-    def __init__(self, slot: Slot, root: QgsRuleBasedLabeling.Rule) -> None:
+    def __init__(self, slot: Slot, root: QgsRuleBasedLabeling.Rule, drawn: IsDrawn) -> None:
         super().__init__(slot)
         self._root = root.clone()
+        self._drawn = drawn
 
     def reader(self, world: Evaluation) -> Reader:
-        root = _prepared(self._root, world)
+        def gives(rule: QgsRuleBasedLabeling.Rule) -> Any:
+            held = rule.settings()
+            return None if held is None else (held, world.ready(label_expression(held)))
+
+        root = prepared(self._root, world, gives)
 
         def text(_feature: QgsFeature) -> str | None:
-            found = [t for t in _texts(root, world) if t]
+            _, rules = picked(root, world)
+            shown = [(held, value) for held, value in rules if self._drawn(held)]
+            found = [t for held, value in shown if (t := label_text(held, world.of(value)))]
             self.several += len(found) > 1
             return found[0] if found else None
 
@@ -213,18 +168,6 @@ def single_rule(settings: QgsPalLayerSettings) -> QgsRuleBasedLabeling.Rule:
     return root
 
 
-def _prepared(rule: QgsRuleBasedLabeling.Rule, world: Evaluation) -> _Rule:
-    settings = rule.settings()
-    where = "" if rule.isElse() else rule.filterExpression()
-    return _Rule(
-        world.ready(where) if where else None,
-        rule.isElse(),
-        settings,
-        world.ready(label_expression(settings)) if settings else None,
-        [_prepared(child, world) for child in rule.children() if child.active()],
-    )
-
-
 def label_expression(settings: QgsPalLayerSettings) -> str:
     """What the labels show, as an expression."""
     if settings.isExpression:
@@ -232,24 +175,12 @@ def label_expression(settings: QgsPalLayerSettings) -> str:
     return str(QgsExpression.quotedColumnRef(settings.fieldName))
 
 
-def _texts(rule: _Rule, world: Evaluation) -> list[str]:
-    if rule.test is not None and not world.of(rule.test):
-        return []
-    out = []
-    if rule.settings is not None and rule.value is not None:
-        out.append(label_text(rule.settings, world.of(rule.value)))
-    under = [t for child in rule.under if not child.otherwise for t in _texts(child, world)]
-    if not under:
-        under = [t for child in rule.under if child.otherwise for t in _texts(child, world)]
-    return out + under
-
-
-_ON_MAP = frozenset(
-    {"map_scale", "zoom_level", "map_extent", "map_extent_center", "map_rotation", "map_id"}
-)
+def follows(name: str) -> bool:
+    """Whether a variable belongs to the map being drawn."""
+    return name.startswith("map_") or name in ("zoom_level", "animation_time")
 
 
 def follows_the_map(expressions: Sequence[str]) -> list[Loss]:
     """What an attribute cannot hold: a value that changes with the view."""
     used = {v for text in expressions if text for v in QgsExpression(text).referencedVariables()}
-    return [Loss("map-variable", f"@{name}") for name in sorted(used & _ON_MAP)]
+    return [Loss("map-variable", f"@{name}") for name in sorted(used) if follows(name)]

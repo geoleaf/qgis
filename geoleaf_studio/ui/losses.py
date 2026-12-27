@@ -40,15 +40,28 @@ class LossText(QObject):  # type: ignore[misc]
             "line-style": self.tr("Line style “{0}”"),
             "line-ends": self.tr("Line ends that differ between classes"),
             "casing-by-class": self.tr("Line casing: GeoLeaf draws one for a whole layer only"),
+            "line-trim": self.tr("Line shortened at its ends: drawn whole"),
+            "line-inside": self.tr("Outline drawn inside the surface only: it is centred"),
+            "line-rings": self.tr("Outline of some rings only: all are drawn"),
             "brush": self.tr("Fill pattern “{0}”"),
+            "brush-dense": self.tr("Fill pattern “{0}”: drawn as an even, lighter fill"),
+            "hatch-dash": self.tr("Dashed hatching: drawn with solid lines"),
             "hatch-diagonal": self.tr("Diagonal hatching: GeoLeaf draws it as short dashes"),
             "hatch-legend": self.tr("Horizontal or vertical hatching: its legend box stays empty"),
-            "hatch-dots": self.tr("Point pattern: drawn as small dots"),
+            "hatch-dots": self.tr("Point pattern: drawn as small dots, evenly spaced"),
             "hatch-background": self.tr("Fill {0} under a hatching: only the hatching is drawn"),
             "marker-shape": self.tr("Marker “{0}”: drawn as a disc"),
+        }
+
+    def _icons(self) -> dict[str, str]:
+        return {
             "icons-one-style": self.tr(
                 "This marker can go out as an icon if a single style of the layer is ticked"
             ),
+            "icons-taxonomy": self.tr(
+                "This marker stays a disc: the profile has icons of its own, which are kept"
+            ),
+            "icon-overlap": self.tr("Icon “{0}”: darker where its see-through shapes overlap"),
         }
 
     def _labels(self) -> dict[str, str]:
@@ -70,11 +83,17 @@ class LossText(QObject):  # type: ignore[misc]
             "label-callout": self.tr("Label callouts"),
             "label-html": self.tr("HTML in the labels: shown as plain text"),
             "label-geometry": self.tr("Labels placed by a geometry generator"),
+            "label-halo-opacity": self.tr("See-through label buffer: drawn opaque"),
+            "label-spacing": self.tr("Letter or word spacing of the labels"),
+            "label-vertical": self.tr("Vertical labels: written flat"),
+            "label-mask": self.tr("Label mask"),
+            "label-blend": self.tr("Blending mode of the labels"),
+            "label-overlap": self.tr("Labels allowed to overlap: GeoLeaf hides one of them"),
             "label-limits": self.tr("Labels hidden by size or number"),
         }
 
     def known(self) -> dict[str, str]:
-        return {**self._classes(), **self._symbols(), **self._labels()}
+        return {**self._classes(), **self._symbols(), **self._icons(), **self._labels()}
 
     def of(self, losses: Iterable[Loss]) -> list[str]:
         """One line for each, without repeating one."""
