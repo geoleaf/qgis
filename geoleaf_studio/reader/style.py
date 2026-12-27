@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from qgis.core import (
+    Qgis,
     QgsCategorizedSymbolRenderer,
     QgsPalLayerSettings,
     QgsSingleSymbolRenderer,
@@ -29,6 +30,14 @@ _DASH = {"dash": "4 2", "dot": "1 2", "dash dot": "4 2 1 2", "dash dot dot": "4 
 _SIMPLE = {"SimpleFill", "SimpleLine", "SimpleMarker"}
 _PLAIN_FIELD = re.compile(r"[\w.-]+")
 _MAX_LABEL_PT = 72
+# An area whose symbol is not carried over: GeoLeaf would fill an empty style with opaque grey.
+_FALLBACK_AREA: Json = {
+    "color": "#555555",
+    "opacity": 1,
+    "weight": 1,
+    "fillColor": "#555555",
+    "fillOpacity": 0.1,
+}
 
 
 def tidy(value: float, digits: int = 2) -> float:
@@ -73,6 +82,11 @@ def _stroke(props: dict[str, str], prefix: str, alpha: float, lost: list[Loss]) 
     return out
 
 
+def _fallback(area: bool) -> Json:
+    """What stands for a symbol that is not carried over: an area must not hide the basemap."""
+    return dict(_FALLBACK_AREA) if area else {}
+
+
 def symbol_style(symbol: QgsSymbol, opacity: float, lost: list[Loss]) -> Json:
     """The flat style of a symbol: its first simple layer."""
     layers = [la for la in symbol.symbolLayers() if la.enabled()]
@@ -81,7 +95,7 @@ def symbol_style(symbol: QgsSymbol, opacity: float, lost: list[Loss]) -> Json:
     )
     simple = [la for la in layers if la.layerType() in _SIMPLE]
     if not simple:
-        return {}
+        return _fallback(symbol.type() == QgsSymbol.SymbolType.Fill)
     if len(simple) > 1:
         lost.append(Loss("extra-layers", str(len(simple) - 1)))
     layer, alpha = simple[0], symbol.opacity() * opacity
@@ -196,7 +210,7 @@ def read_style(layer: QgsVectorLayer) -> tuple[Json, tuple[Loss, ...]]:
         out = _categorized(renderer, opacity, lost)
     else:
         lost.append(Loss("renderer", renderer.type() if renderer else ""))
-        out = {"style": {}}
+        out = {"style": _fallback(layer.geometryType() == Qgis.GeometryType.Polygon)}
     if layer.hasScaleBasedVisibility():
         out["scaleConfig"] = _scales(layer.minimumScale(), layer.maximumScale())
     out.update(_labels(layer, lost))

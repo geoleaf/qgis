@@ -62,8 +62,8 @@ sur trois emprises. Les deux démarrent sans retouche et passent `validate-profi
 
 - **Fidèle** : positions, classes et couleurs des catégories, épaisseurs, texte et halo des étiquettes, seuils
   d'échelle (routes, noms des lieux, arbres), échelle affichée à 0,4 % de celle de QGIS.
-- **Gênant** : une couche au rendu non repris (ici les communes, graduées) sort en gris opaque et cache le fond
-  de carte. La perte est annoncée, pas son effet.
+- **Corrigé** : une surface au rendu non repris (ici les communes, graduées) sortait en gris opaque et cachait
+  le fond de carte. Elle sort maintenant en contour, avec un fond à 10 % ; la perte reste annoncée.
 - **Étiquettes, écarts non annoncés** : posées sur le point et non à côté, renvoyées à la ligne, à plat au lieu
   de suivre le cours d'eau, répétées sur chaque morceau d'une commune et sur chaque tronçon de route.
 - À petite échelle, les routes en tronçons courts paraissent en pointillé dans GeoLeaf.

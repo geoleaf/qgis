@@ -210,6 +210,10 @@ def test_demo_project() -> None:
         project.clear()
     styles = {layer.id: layer.styles for layer in spec.layers}
     assert [len(styles[i]) for i in ("communes", "routes", "lieux_d_interet")] == [5, 3, 5]
+    areas = {style.label: style.content["style"] for style in styles["communes"]}
+    for name in ("Population", "Dégradé (non repris)"):
+        assert areas[name]["fillOpacity"] == 0.1, f"{name} : le fond de carte est caché"
+    assert areas["Limites"]["fillOpacity"] == 0, "un style repris ne change pas"
     lost = {loss.kind for layer in spec.layers for style in layer.styles for loss in style.lost}
     assert {"renderer", "extra-layers", "data-defined", "label-expression"} <= lost
 
