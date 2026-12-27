@@ -65,9 +65,11 @@ def _judge(answer: Answer, layer: QgsVectorLayer, wanted: Features, project: Qgs
     held = [f for f in as_list(as_object(document).get("features")) if isinstance(f, dict)]
     if as_object(document).get("type") != "FeatureCollection" or not held:
         return "not-json"
-    whole = max(layer.featureCount(), int(document.get("numberMatched") or 0))
+    told = document.get("numberMatched")
+    whole = max(layer.featureCount(), told if isinstance(told, int) else 0)
     reasons = {
-        "partial": len(held) < whole,
+        # A service may say that it does not know how many there are: then QGIS must.
+        "partial": len(held) < whole or whole <= 0,
         "fields": not set(wanted.names) <= as_object(held[0].get("properties")).keys(),
         "misplaced": not _placed(held, layer, project),
         "cors": not answer.shared,

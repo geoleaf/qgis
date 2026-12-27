@@ -26,7 +26,7 @@ from qgis.PyQt.QtGui import QPainter
 
 from ..profile.json_text import Json
 from ..profile.spec import BASEMAP, IMAGE, Loss
-from ..profile.url_policy import check_url
+from ..profile.url_policy import check_url, secret_names
 from .form import credits_of
 from .units import tidy
 
@@ -92,7 +92,7 @@ def _guard(url: str, given: Mapping[str, Any]) -> str:
         raise RefusedError(
             {"scheme": "http", "credentials": "credentials"}.get(found.refusal, "address")
         )
-    if found.key_names:
+    if found.key_names or secret_names(url):
         raise RefusedError("key")
     return url.strip()
 

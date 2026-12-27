@@ -476,3 +476,47 @@ def test_a_sending_cut_short_leaves_its_mark_to_the_next(tmp_path: Path) -> None
     assert servers.begin("sftp://b").left == ()
     servers.note("sftp://a", "x")
     assert servers.begin("sftp://a").left == ()
+
+
+def test_a_list_of_servers_that_cannot_be_read_is_never_emptied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    servers, file = Servers(tmp_path), tmp_path / "servers.json"
+    servers.save([SERVER])
+    with monkeypatch.context() as patch:
+
+        def closed(_path: Path) -> bytes:
+            raise PermissionError
+
+        patch.setattr(Path, "read_bytes", closed)
+        servers.begin("sftp://a")
+        servers.note("sftp://a", "x")
+        with pytest.raises(PermissionError):
+            servers.save([])
+    assert servers.all() == [SERVER]
+    file.write_text("{abîmé", "utf-8")
+    servers.save([])
+    assert file.with_suffix(".damaged").read_text("utf-8") == "{abîmé"
+
+
+def test_a_server_known_by_another_key_is_never_new(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The keys held are asked to the real `ssh-keygen`: only the network is played."""
+    if shutil.which("ssh-keygen") is None or shutil.which("ssh") is None:
+        pytest.skip("OpenSSH absent")
+    known = tmp_path / "known_hosts"
+    line = "ssh-rsa " + base64.b64encode(b"\x00\x00\x00\x07ssh-rsa").decode()
+    known.write_text(f"[autre]:2222 {line}\n[exemple]:2222 {line}\n", "utf-8")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "personne")
+    said = KeyUnknownError("No ED25519 host key is known for x")
+    for host, kind in (("exemple", KeyChangedError), ("jamais-vu", None)):
+        client = sftp.Client(Server("x", host, "/a", port=2222), known)
+        shown = HostKey(client.server.hop, "x ssh-ed25519 YQ==")
+        monkeypatch.setattr(client, "_knock", lambda *_a: said)
+        monkeypatch.setattr(client, "_shown", lambda *_a, key=shown: key)
+        if kind is None:
+            assert client.unknown() == shown
+        else:
+            with pytest.raises(kind):
+                client.unknown()

@@ -164,14 +164,15 @@ def test_a_basemap_and_an_image_go_out_and_can_be_swapped() -> None:
 def test_features_stay_at_their_service_when_it_serves_a_browser() -> None:
     with service() as (root, _):
         served, closed, partial = (wfs(f"{root}/{kind}") for kind in ("open", "closed", "partial"))
-        swapped = wfs(f"{root}/swapped")
+        swapped, vague = wfs(f"{root}/swapped"), wfs(f"{root}/vague")
         direct = QgsVectorLayer(f"{root}/open/v.geojson", "Directes", "ogr")
         filtered = wfs(f"{root}/open")
         filtered.setSubsetString("SELECT * FROM villes WHERE nom = 'Lyon'")
-        project = _added(served, closed, partial, swapped, direct, filtered)
+        project = _added(served, closed, partial, swapped, direct, filtered, vague)
         probe = Studio(project).probe
         assert probe.copied_because(served) == ""
         assert probe.copied_because(direct) == ""
+        assert probe.copied_because(vague) == ""
         assert probe.copied_because(closed) == "cors"
         assert probe.copied_because(partial) == "partial"
         assert probe.copied_because(filtered) == "changed"
@@ -224,6 +225,11 @@ def test_a_service_closed_or_silent_is_told_once_per_layer() -> None:
 def test_a_slow_service_does_not_hold_the_window() -> None:
     assert not ask({"a": "http://192.0.2.1/x"}, patience=300)["a"].ok
     assert not ask({"a": "http://127.0.0.1:9/x"})["a"].ok
+
+
+def test_a_password_of_any_name_keeps_a_layer_here() -> None:
+    for name in ("pass", "mdp", "cle"):
+        assert why_refused(tiles(f"{HOST}/{{z}}/{{x}}/{{y}}.png?{name}=FACTICE")) == "key"
 
 
 def test_a_keyed_layer_shows_greyed_and_its_key_goes_nowhere() -> None:

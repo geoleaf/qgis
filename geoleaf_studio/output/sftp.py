@@ -302,9 +302,28 @@ class Client:
         through = self.server.through()
         for hop in (through, self.server.hop) if through else (self.server.hop,):
             with tempfile.TemporaryDirectory(prefix="geoleaf-", ignore_cleanup_errors=True) as near:
-                if isinstance(self._knock(hop, Path(near), go_on), KeyUnknownError):
+                error = self._knock(hop, Path(near), go_on)
+                if isinstance(error, KeyUnknownError):
+                    if self._is_known(hop, Path(near), go_on):
+                        raise KeyChangedError(error.reason)
                     return self._shown(hop, Path(near), go_on)
         return None
+
+    def _is_known(self, hop: Hop, near: Path, go_on: Callable[[], bool]) -> bool:
+        """Whether a key of another kind is held for a server: SSH calls the one it shows now
+        unknown, where it is another server that may be answering."""
+        said: list[str] = []
+        line = [self._ssh, *self._options(), *self._target(hop), "-G", "--", hop.host]
+        _run(line, near, said.append, go_on)
+        told = dict(text.split(" ", 1) for text in reversed(said) if " " in text)
+        name, port = told.get("hostkeyalias") or told.get("hostname") or hop.host, told.get("port")
+        if port not in (None, "22") and "hostkeyalias" not in told:
+            name = f"[{name}]:{port}"
+        for file in (Path.home() / ".ssh" / "known_hosts", self._known):
+            seek = [_program("ssh-keygen"), "-F", name, "-f", str(file)]
+            if file.is_file() and _run(seek, near, lambda _text: None, go_on)[0] == 0:
+                return True
+        return False
 
     def _knock(
         self, hop: Hop, near: Path, go_on: Callable[[], bool], *more: str

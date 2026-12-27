@@ -170,6 +170,17 @@ def test_what_the_user_put_in_the_profile_is_kept(tmp_path: Path) -> None:
     assert [p.name for p in tmp_path.iterdir()] == ["carte"] and left_in(tmp_path) == []
 
 
+def test_a_folder_that_cannot_be_read_is_busy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def closed(_path: Path, **_: object) -> bool:
+        raise PermissionError
+
+    monkeypatch.setattr(Path, "exists", closed)
+    with pytest.raises(TargetBusyError):
+        look_at(tmp_path / "carte")
+
+
 def test_our_readme_goes_with_the_profile(tmp_path: Path) -> None:
     deliver(tmp_path)
     write_text(tmp_path / "carte" / "README.md", f"# Carte\n`{profile().bundle_file}`")

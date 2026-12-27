@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ..profile.changes import compare
 from ..profile.json_text import Json, JsonError, parse_object, stringify
+from ..profile.paths import README_FILE
 from .source import digest_at, documents_at, stamps_at
 
 _KEPT = 20
@@ -110,7 +111,8 @@ class Memory:
 
 def see(path: Path, profile: str, project: str, digests: Mapping[str, str]) -> Seen:
     """A profile just written or opened, to be remembered."""
-    return Seen(str(path), profile, project, documents_at(path), dict(digests), stamps_at(path))
+    held = {README_FILE: digest_at(path, README_FILE), **digests}
+    return Seen(str(path), profile, project, documents_at(path), held, stamps_at(path))
 
 
 def moved(seen: Seen, documents: Mapping[str, Json]) -> tuple[str, ...]:
@@ -120,7 +122,7 @@ def moved(seen: Seen, documents: Mapping[str, Json]) -> tuple[str, ...]:
     out = [c.path for c in compare(seen.documents, documents)]
     for name in sorted({*stamps, *seen.stamps}):
         now, then = stamps.get(name), seen.stamps.get(name)
-        if now == then:
+        if now == then or (name == README_FILE and then is None):  # an older memory
             continue
         same_size = now is not None and then is not None and now[0] == then[0]
         if not same_size or digest_at(path, name) != seen.digests.get(name):

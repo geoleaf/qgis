@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
-from qgis.PyQt.QtCore import QLocale, QObject
+from qgis.PyQt.QtCore import QObject
 
 from ..profile.findings import Issue
+from .numbers import size_text
 
 _SIZES = frozenset({"heavy-file", "heavy-profile"})
 
@@ -32,6 +33,7 @@ class IssueText(QObject):  # type: ignore[misc]
             "credentials": self.tr("Address that holds a user name or a password: {0}"),
             "projected": self.tr("Data outside the globe ({0}): check the CRS of the layer"),
             "password": self.tr("Holds a password: it would be published"),
+            "secret": self.tr("Address that holds a password or a key: {0}"),
             "local-path": self.tr("Path of this computer: it would be published, and lead nowhere"),
         }
 
@@ -58,6 +60,8 @@ class IssueText(QObject):  # type: ignore[misc]
             "service-silent": self.tr("{0}: its service did not answer"),
             "service-answer": self.tr("{0}: its service did not give an image"),
             "credit": self.tr("{0}: nothing says where the data comes from"),
+            "maybe-secret": self.tr("Address that may hold a key or name an account: check it"),
+            "private-file": self.tr("Holds a path of this computer or a password: look at it"),
             "local-path-data": self.tr("{0} value(s) hold a path of this computer or a password"),
         }
 
@@ -68,6 +72,6 @@ class IssueText(QObject):  # type: ignore[misc]
         """The sentence, without the file it is about."""
         detail = issue.detail
         if issue.key in _SIZES and detail.isdigit():
-            detail = QLocale().formattedDataSize(int(detail))
+            detail = size_text(int(detail))
         text = self.known().get(issue.key, self.tr("Refused by GeoLeaf: {0}"))
         return str(text).format(detail or issue.key)

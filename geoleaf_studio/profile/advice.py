@@ -14,9 +14,9 @@ from .compile import Compiled, ProfileInvalidError, validate_draft, write_out
 from .descriptor import Descriptor
 from .draft import DataAsset, Draft
 from .findings import Issue, error, warning
-from .json_text import Json, as_object
+from .json_text import Json, as_list, as_object
 from .paths import BASEMAPS_FILE, LAYERS_DIR
-from .url_policy import carries_key
+from .url_policy import carries_key, may_hold_secret, secret_names
 from .validate import Validation
 
 _LOCAL = re.compile(
@@ -27,6 +27,7 @@ _LOCAL = re.compile(
     r"|%[A-Za-z_]{4,}%[\\/]"
     r"|(?<![\w./])~/\w"
     r"|(?<![\w.:/~=-])/(?:home|Users|mnt/[a-z])/[^/\s]+/"
+    r"|(?<![\w?&-])[\w-]+=/(?:home|Users|mnt/[a-z])/[^/\s]+/"  # path=/home/…, not in an address
 )
 _LIKELY = re.compile(
     r"(?<![\w.:/~=-])/(?:home|Users|Volumes|mnt|media|root|private|srv|data|tmp|var|opt)/[^/\s]"
@@ -39,7 +40,14 @@ _PASSWORD = re.compile(
     re.IGNORECASE,
 )
 PRIVATE = "private"
-"""Where the summary of a data file counts the values that should not go out, by attribute."""
+"""Where the summary of a data file counts the values that should not go out, by attribute; under
+no name for a file that is a text as a whole."""
+_PACKED = re.compile(
+    rb"[A-Za-z]:[\\/]Users[\\/]|/(?:home|Users)/[\w.-]+/|\b(?:password|passwd|pwd)\s*=\s*['\"]?[^\s'\"&;]"
+    rb"|\bhttps?://[^\s/@:]{1,64}:[^\s/@]{1,64}@",
+    re.IGNORECASE,
+)
+"""A packed file holds any two bytes side by side: only what cannot come by chance."""
 _CONFIG_DEPTH = 3
 
 
@@ -47,7 +55,29 @@ def is_private(text: str) -> bool:
     """Whether a value of the data says what should stay here: a path, a password."""
     if holds_a_path(text) or holds_a_password(text) or _LIKELY.search(text):
         return True
-    return "://" in text and any(carries_key(word) for word in text.split())
+    return any(carries_key(word) or secret_names(word) for word in _addresses(text))
+
+
+def _addresses(text: str) -> list[str]:
+    return [w for w in text.split() if "://" in w] if "://" in text else []
+
+
+def private_in(collection: Json) -> dict[str, int]:
+    """How many values of a GeoJSON collection should not go out, by attribute."""
+    counts: dict[str, int] = {}
+    for feature in as_list(collection.get("features")):
+        for name, value in as_object(as_object(feature).get("properties")).items():
+            if any(is_private(text) for text, _ in _strings(value)):
+                counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def is_private_file(content: bytes) -> bool:
+    """Whether a file with no attributes to name holds what should not go out."""
+    try:
+        return is_private(content.decode("utf-8"))
+    except UnicodeDecodeError:
+        return bool(_PACKED.search(content))
 
 
 def holds_a_password(text: str) -> bool:
@@ -76,6 +106,12 @@ def _judge(text: str, path: str, keys: tuple[Any, ...]) -> Iterator[Issue]:
     """What a text of a document says that should stay here. The text itself is never repeated."""
     if holds_a_password(text):
         yield error("password", path, keys)
+    for address in _addresses(text):
+        names = secret_names(address)
+        if names:
+            yield error("secret", path, keys, ", ".join(names))
+        elif may_hold_secret(address):
+            yield warning("maybe-secret", path, keys)
     if holds_a_path(text):
         yield error("local-path", path, keys)
     elif _LIKELY.search(text):
@@ -94,6 +130,8 @@ def check_paths(documents: Mapping[str, Json], assets: Mapping[str, DataAsset]) 
         counts = as_object((asset.summary or {}).get(PRIVATE))
         found += [
             warning("local-path-data", asset.path, (field,), count)
+            if field
+            else warning("private-file", asset.path)
             for field, count in counts.items()
         ]
     return list(dict.fromkeys(found))
