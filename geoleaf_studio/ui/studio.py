@@ -21,7 +21,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
-from ..output.memory import Memory, moved, see
+from ..output.memory import Memory, Seen, moved, see
 from ..output.source import documents_at, read_profile
 from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
@@ -87,13 +87,18 @@ from ..reader.layers import (
 from ..reader.probe import Probe
 from ..reader.project import project_of, sections_of
 from ..reader.services import basemap_entry, image_config, role_of_image
-from ..reader.task import Destination, Exported, ExportTask, Work, export
+from ..reader.task import Destination, Exported, ExportTask, Shipping, Work, export, ship
 from ..reader.ties import fits, tied
 from .readme_words import ReadmeText
 
 SCOPE, KEY = "GeoLeafStudio", "/draft"
 _WORLD = (-180.0, -60.0, 180.0, 75.0)
 Done = Callable[[Exported | None, Exception | None], None]
+
+
+def settings_folder() -> Path:
+    """Where the plugin keeps what belongs to this computer."""
+    return Path(QgsApplication.qgisSettingsDirPath()) / "geoleaf_studio"
 
 
 class NothingTickedError(Exception):
@@ -129,8 +134,7 @@ class Studio(QObject):  # type: ignore[misc]
     def __init__(self, project: QgsProject, memory: Memory | None = None) -> None:
         super().__init__()
         self.project = project
-        home = Path(QgsApplication.qgisSettingsDirPath()) / "geoleaf_studio"
-        self.memory = memory or Memory(home)
+        self.memory = memory or Memory(settings_folder())
         self.unreadable = False
         self.specs: list[LayerSpec] = []
         self.lost: tuple[Loss, ...] = ()
@@ -566,24 +570,31 @@ class Studio(QObject):  # type: ignore[misc]
         final = bool(read.jobs) and str(path) == self.draft.origin
         return Foreseen(compare(there, after), moved(seen, there) if seen else (), final)
 
-    def export(self, to: Destination, title: str, done: Done) -> ExportTask:
-        """Starts the export in the background; `done` is called on the main thread."""
+    def export(self, to: Destination | Shipping, title: str, done: Done) -> ExportTask:
+        """Starts the export in the background, to this computer or to a server; `done` is called
+        on the main thread."""
         held, read = self.draft, self.again()
         draft, self.specs, self.lost = read.draft, read.specs, read.lost
 
-        def finished(result: Exported | None, error: Exception | None) -> None:
+        def finished(found: tuple[Exported, Seen | None] | None, error: Exception | None) -> None:
             self._task = None
+            result, seen = found or (None, None)
             if result is not None:
                 self._keep(held, draft, result)
-                self.recall(result.path, result.profile.id, result.profile.assets.values())
+                if seen is None:
+                    self.recall(result.path, result.profile.id, result.profile.assets.values())
+                else:
+                    self.memory.put(replace(seen, project=self.project.fileName()))
             done(result, error)
 
         words, sprite = ReadmeText().words(), sprite_of(self.specs)
         noticed = (*read.noticed, *self.services(draft))
         held_work = Work(draft, read.jobs, words, sprite, noticed)
 
-        def work(report: Callable[[float], bool]) -> Exported:
-            return export(held_work, to, report)
+        def work(report: Callable[[float], bool]) -> tuple[Exported, Seen | None]:
+            if isinstance(to, Shipping):
+                return ship(held_work, to, report)
+            return export(held_work, to, report), None
 
         task = ExportTask(title, work, finished)
         self.busy(task)

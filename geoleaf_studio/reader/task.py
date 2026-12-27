@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -27,6 +28,9 @@ from ..output.folder import (
     write_documents,
     write_text,
 )
+from ..output.memory import Seen, see
+from ..output.publish import Sent, There, send
+from ..output.sftp import Client, CutError
 from ..output.source import OpenCancelledError, OriginChangedError, copy_assets, texts_at
 from ..profile.advice import released
 from ..profile.commands import put_data
@@ -36,6 +40,7 @@ from ..profile.draft import DataAsset, Draft
 from ..profile.findings import Issue
 from ..profile.icons import SPRITE
 from ..profile.paths import README_FILE
+from ..profile.publish import published
 from ..profile.readme import ReadmeWords, readme
 from ..profile.spec import Loss
 from ..profile.validate import Validation
@@ -85,6 +90,15 @@ class Exported:
     path: Path
     profile: Compiled
     lost: Mapping[tuple[str, str], tuple[Loss, ...]] = field(default_factory=dict)
+    sent: Sent | None = None
+
+
+@dataclass(frozen=True)
+class Shipping:
+    """Where a profile is sent, and what the user accepted to replace there."""
+
+    client: Client
+    agreed: There
 
 
 def _share(report: Callable[[float], bool], start: int, total: int) -> Callable[[int], bool]:
@@ -132,6 +146,31 @@ def _again(kept: Kept, folder: Path) -> DataAsset:
     except OSError:
         shutil.copyfile(kept.file, target)
     return kept.asset
+
+
+def ship(work: Work, to: Shipping, report: Callable[[float], bool]) -> tuple[Exported, Seen]:
+    """Writes the profile in a temporary folder, then sends it. Gives, with what went out, the
+    profile as the server holds it: the data has other names there."""
+    with tempfile.TemporaryDirectory(prefix="geoleaf-", ignore_cleanup_errors=True) as near:
+        here = Path(near) / "profile" / work.draft.id
+        here.parent.mkdir()
+        done = export(work, Destination(here), lambda share: report(share * 0.3))
+        out = published(done.profile)
+        there = Path(near) / "sent" / work.draft.id
+        for name, source in out.files.items():
+            (there / name).parent.mkdir(parents=True, exist_ok=True)
+            (here / source).rename(there / name)
+        write_documents(there, out.profile, texts_at(here))
+        write_text(there / README_FILE, readme(out.profile, work.words))
+        if not report(30):
+            raise CancelledError
+        try:
+            sent = send(to.client, there, to.agreed, lambda share: report(30 + share * 0.7))
+        except CutError as error:
+            raise CancelledError from error
+        digests = {a.path: a.digest for a in out.profile.assets.values()}
+        seen = replace(see(there, done.profile.id, "", digests), path=sent.address)
+    return replace(done, sent=sent), seen
 
 
 def _sealed(assets: Mapping[str, DataAsset], folder: Path) -> dict[str, DataAsset]:
