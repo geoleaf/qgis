@@ -392,6 +392,7 @@
     );
     gl.plugins.registerLazy("connector", () => import("./dist/geoleaf-connector.plugin.js"));
     gl.plugins.registerLazy("spatial-join", () => import("./dist/geoleaf-spatial-join.plugin.js"));
+    gl.plugins.registerLazy("timeline", () => import("./dist/geoleaf-timeline.plugin.js"));
 
     // ── navigation — LAZY, and WITHOUT a toolbar slot ────────────────────────────────────
     //
@@ -507,7 +508,7 @@ function _warnNonBooleanRealtime(rt, id) {
  * Reads, on one config node, the blocks of the plugins that must be preloaded when enabled.
  *
  * @param {ConfigNode} n A config node.
- * @param {{ websocket: boolean, geocoding: boolean, positionShare: boolean, spatialJoin: boolean }} out
+ * @param {{ websocket: boolean, geocoding: boolean, positionShare: boolean, spatialJoin: boolean, timeline: boolean }} out
  *   The needs being collected, set in place.
  */
 function _readPluginBlocks(n, out) {
@@ -531,6 +532,9 @@ function _readPluginBlocks(n, out) {
     if (sj && typeof sj === "object" && sj.enabled !== false && Array.isArray(sj.joins)) {
         if (sj.joins.length > 0) out.spatialJoin = true;
     }
+    // `timeline` is declared by the layers and the basemaps, in their `time` block: its bar
+    // stands on the map from the start, so no click would ever load it.
+    if (n.time && typeof n.time === "object" && !Array.isArray(n.time)) out.timeline = true;
 }
 
 /**
@@ -545,7 +549,7 @@ function _readPluginBlocks(n, out) {
  * plugin that would say it is not loaded for it.
  *
  * @param {unknown} node The merged profile config handed over by `beforeBoot`.
- * @returns {{ realtime: boolean, websocket: boolean, credentialButton: boolean, geocoding: boolean, positionShare: boolean, spatialJoin: boolean }}
+ * @returns {{ realtime: boolean, websocket: boolean, credentialButton: boolean, geocoding: boolean, positionShare: boolean, spatialJoin: boolean, timeline: boolean }}
  */
 function _scanProfileNeeds(node) {
     const out = {
@@ -555,6 +559,7 @@ function _scanProfileNeeds(node) {
         geocoding: false,
         positionShare: false,
         spatialJoin: false,
+        timeline: false,
     };
     const seen = new Set();
     /** @type {(n: ConfigNode | null | undefined, ownerId?: string) => void} */
@@ -643,6 +648,7 @@ GeoLeaf.boot({
         if (needs.geocoding) needed.push("geocoding");
         if (needs.positionShare) needed.push("position-share");
         if (needs.spatialJoin) needed.push("spatial-join");
+        if (needs.timeline) needed.push("timeline");
 
         // `Promise.all` rather than a sequential loop: these loads are independent and sit on
         // the boot path, so serialising them would add one round-trip per plugin.

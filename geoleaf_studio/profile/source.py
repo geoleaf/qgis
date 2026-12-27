@@ -12,6 +12,7 @@ from .json_text import Json, as_object
 
 _SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 REALTIME_PLUGIN = "realtime-layer"
+_TIMELINE_PLUGIN = "timeline"
 
 SOURCE_POINTERS = (
     "/plugin",
@@ -70,7 +71,16 @@ def plugins_required(config: Json) -> list[str]:
     realtime = as_object(config.get("data")).get("realtime")
     if isinstance(realtime, dict) and realtime.get("enabled") is not False:
         out.append(REALTIME_PLUGIN)
+    if isinstance(config.get("time"), dict):
+        out.append(_TIMELINE_PLUGIN)
     return list(dict.fromkeys(out))
+
+
+def plugins_of_basemaps(file: Json | None) -> list[str]:
+    """The GeoLeaf plugins the basemaps need: the timeline, when one of them is dated."""
+    entries = as_object(as_object(file).get("basemaps")).values()
+    dated = any(isinstance(as_object(entry).get("time"), dict) for entry in entries)
+    return [_TIMELINE_PLUGIN] if dated else []
 
 
 def _named(value: object) -> bool:

@@ -19,7 +19,7 @@ from geoleaf_studio.output.engine import (
     EngineAlteredError,
     Package,
 )
-from geoleaf_studio.output.engine_lock import PACKAGES
+from geoleaf_studio.output.engine_lock import ABSENT, PACKAGES
 from geoleaf_studio.output.preview_server import Heard, PreviewServer
 from geoleaf_studio.output.preview_site import KINDS, Shown, Site, page, plugins_of_page, start
 from geoleaf_studio.profile import paths
@@ -99,7 +99,9 @@ def test_a_new_engine_takes_the_place_of_the_former(tmp_path: Path) -> None:
 
 def test_the_pinned_packages_are_all_those_the_page_loads() -> None:
     names = {p.name for p in PACKAGES}
-    assert names == {CORE, MAPLIBRE, *(f"@geoleaf-plugins/{n}" for n in plugins_of_page())}
+    plugins = {n for n in plugins_of_page() if n not in ABSENT}
+    assert names == {CORE, MAPLIBRE, *(f"@geoleaf-plugins/{n}" for n in plugins)}
+    assert set(ABSENT) <= set(plugins_of_page())
     assert "studio" not in plugins_of_page()
     assert all(p.address.startswith("https://registry.npmjs.org/") for p in PACKAGES)
     assert all(len(base64.b64decode(p.digest)) == 64 and p.size > 0 for p in PACKAGES)

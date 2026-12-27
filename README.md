@@ -3,20 +3,17 @@
 Un plugin QGIS qui écrit un **profil GeoLeaf-JS complet** à partir des couches et des styles d'un
 projet QGIS. C'est l'équivalent, dans QGIS, du greffon studio de GeoLeaf-JS.
 
-**État : version d'essai.** Elle coche des couches vectorielles et écrit le profil dans un dossier.
-Elle reprend les symboles uniques et catégorisés simples, les étiquettes simples et les seuils
-d'échelle ; ce qu'elle ne reprend pas est listé à l'écran après l'export.
+Cocher les couches et les styles, régler la carte, la voir dans le navigateur, puis l'écrire dans un
+dossier ou un zip, ou l'envoyer sur un serveur. Ce que GeoLeaf ne sait pas dessiner est toujours dit.
 
-## Essayer
+**Guide : [français](docs/guide.md) · [English](docs/guide.en.md)**
 
-Il faut QGIS 4 sous Windows et ce dépôt sous WSL.
+## Installer
 
-```bash
-make install
-```
+Il faut QGIS 4. Dans le gestionnaire d'extensions, **Installer depuis un ZIP**, choisir
+`geoleaf_studio-<version>.zip` ; puis menu **Internet > GeoLeaf Studio**.
 
-Puis, dans QGIS, activer « GeoLeaf Studio » dans le gestionnaire d'extensions (extensions
-expérimentales comprises) et l'ouvrir par le menu Internet.
+Depuis ce dépôt, sous WSL avec QGIS sous Windows : `make install`.
 
 ## Développer
 
@@ -31,6 +28,9 @@ expérimentales comprises) et l'ouvrir par le menu Internet.
 | `make release`   | Le même, en refusant ce qui empêche une publication                            |
 | `make parity`    | Verdicts du validateur comparés à ceux d'AJV, sur des profils justes et abîmés |
 | `make contract`  | Copie les schémas, le descripteur et les styles témoins de GeoLeaf-JS          |
+| `make engine`    | Fige le moteur que l'aperçu télécharge                                         |
+
+Suivre une nouvelle version de GeoLeaf-JS : [procédure](docs/reference/mise-a-jour-contrat.md).
 
 Il faut [uv](https://docs.astral.sh/uv/). Les textes du plugin s'écrivent en anglais dans le code et se
 traduisent dans `geoleaf_studio/i18n/`.

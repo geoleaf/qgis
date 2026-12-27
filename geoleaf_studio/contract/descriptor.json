@@ -126,7 +126,12 @@
       {"key":"basemaps[].terrain.demAttribution","type":"string","widget":"text","help":"Crédit des tuiles d'altitude, posé sur leur source et montré par le contrôle de crédit","status":"used"},
       {"key":"basemaps[].wms.crs","type":"string","widget":"text","help":"Système de coordonnées demandé au serveur WMS","status":"used","default":"EPSG:3857"},
       {"key":"basemaps[].wms.styles","type":"string","widget":"text","help":"Paramètre `STYLES` de la requête WMS","status":"used","default":""},
-      {"key":"basemaps[].wms.tileSize","type":"number","widget":"number","help":"Taille de tuile demandée au serveur WMS, en pixels","status":"used","default":256}
+      {"key":"basemaps[].wms.tileSize","type":"number","widget":"number","help":"Taille de tuile demandée au serveur WMS, en pixels","status":"used","default":256},
+      {"key":"basemaps[].time.from","type":"polymorphic","widget":"json","help":"Première date du fond","status":"used"},
+      {"key":"basemaps[].time.to","type":"polymorphic","widget":"json","help":"Dernière date, comprise","status":"used"},
+      {"key":"basemaps[].time.dates","type":"polymorphic","widget":"json","help":"Dates de l'adresse","status":"used"},
+      {"key":"basemaps[].time.param","type":"string","widget":"text","help":"Paramètre d'adresse qui reçoit la date","status":"used"},
+      {"key":"basemaps[].time.hold","type":"boolean","widget":"checkbox","help":"Entre deux dates, garde la dernière","status":"used","default":true}
     ],
     "config/core/themes.json": [
       {"key":"defaultTheme","type":"string","widget":"text","help":"Canonique : thème actif au démarrage","status":"used"},
@@ -243,6 +248,17 @@
       {"key":"join.recode.from","type":"string","widget":"text","help":"Colonne des codes à réécrire, normalisés par la règle `keys` du côté réécrit.","status":"used"},
       {"key":"join.recode.to","type":"string","widget":"text","help":"Colonne des codes qu'ils deviennent, normalisés par la règle `keys` de l'autre côté.","status":"used"},
       {"key":"join.recode.apply","type":"string","widget":"dropdown","help":"Côté dont les clés sont réécrites, un seul.","status":"used","default":"feature","enum":["feature","table"]},
+      {"key":"time.field","type":"string","widget":"text","help":"Propriété qui porte la date de chaque entité","status":"used"},
+      {"key":"time.start","type":"string","widget":"text","help":"Date d'apparition d'une entité","status":"used"},
+      {"key":"time.end","type":"string","widget":"text","help":"Date de disparition","status":"used"},
+      {"key":"time.from","type":"polymorphic","widget":"json","help":"Première date de la couche entière","status":"used"},
+      {"key":"time.to","type":"polymorphic","widget":"json","help":"Dernière date, comprise.","status":"used"},
+      {"key":"time.columns","type":"object","widget":"json","help":"Une propriété par date.","status":"used"},
+      {"key":"time.as","type":"string","widget":"text","help":"Nom sous lequel le style, la légende et la fiche lisent la valeur de la date","status":"used"},
+      {"key":"time.dates","type":"polymorphic","widget":"json","help":"Dates d'un service d'images","status":"used"},
+      {"key":"time.param","type":"string","widget":"text","help":"Paramètre d'adresse qui reçoit la date","status":"used"},
+      {"key":"time.cumulative","type":"boolean","widget":"checkbox","help":"Garde à l'écran ce qui est déjà paru","status":"used","default":false},
+      {"key":"time.hold","type":"boolean","widget":"checkbox","help":"Entre deux dates, garde la dernière","status":"used","default":true},
       {"key":"data.directory","type":"string","widget":"text","help":"Dossier des données locales (combiné à `file`)","status":"used","default":"data"},
       {"key":"data.file","type":"string","widget":"text","help":"Fichier GeoJSON local","status":"used"},
       {"key":"data.dataUrl","type":"string","widget":"url","help":"URL GeoJSON distante (WFS, opendata)","status":"used"},
@@ -959,6 +975,21 @@
       "params": [
       {"key":"enabled","type":"boolean","widget":"checkbox","help":"Affiche le bouton bascule clair/sombre (opt-in ; ex-`ui.showThemeToggle`).","status":"used","default":false},
       {"key":"position","type":"string","widget":"text","help":"Position du bouton.","status":"used","default":"topleft"}
+    ]
+    },
+    "timeline": {
+      "origin": "plugin",
+      "params": [
+      {"key":"enabled","type":"boolean","widget":"checkbox","help":"Active la frise.","status":"used","default":true},
+      {"key":"initialDate","type":"string","widget":"text","help":"Date montrée à l'ouverture.","status":"used","default":"first"},
+      {"key":"step","type":"string","widget":"text","help":"Pas régulier de la frise","status":"used","default":null},
+      {"key":"start","type":"string","widget":"text","help":"Première date de la frise, comprise","status":"used","default":null},
+      {"key":"end","type":"string","widget":"text","help":"Dernière date de la frise, comprise","status":"used","default":null},
+      {"key":"showSettings","type":"boolean","widget":"checkbox","help":"Affiche le bouton qui laisse le visiteur changer l'échelle, le début et la fin","status":"used","default":false},
+      {"key":"stepSeconds","type":"number","widget":"number","help":"Secondes passées sur une date à ×1, fondu non compris","status":"used","default":2},
+      {"key":"fadeSeconds","type":"number","widget":"number","help":"Durée du fondu, au plus la moitié du temps passé sur une date.","status":"used","default":0.5},
+      {"key":"maxWaitSeconds","type":"number","widget":"number","help":"Attente la plus longue d'une source.","status":"used","default":10},
+      {"key":"loop","type":"boolean","widget":"checkbox","help":"Reprend à la première date après la dernière","status":"used","default":false}
     ]
     },
     "toast-renderer": {

@@ -11,8 +11,8 @@ from dataclasses import dataclass
 
 from .compile import Compiled
 from .json_text import Json, as_object, stringify
-from .paths import PROFILE_FILE, layer_config_path
-from .source import plugins_required
+from .paths import BASEMAPS_FILE, PROFILE_FILE, layer_config_path
+from .source import plugins_of_basemaps, plugins_required
 
 
 @dataclass(frozen=True)
@@ -32,8 +32,8 @@ class ReadmeWords:
 
 
 def plugins_of(profile: Compiled) -> list[str]:
-    """The GeoLeaf plugins the layers need, sorted."""
-    found: set[str] = set()
+    """The GeoLeaf plugins the layers and the basemaps need, sorted."""
+    found = set(plugins_of_basemaps(profile.documents.get(BASEMAPS_FILE)))
     for config in _layers(profile.documents).values():
         found.update(plugins_required(config))
     return sorted(found)

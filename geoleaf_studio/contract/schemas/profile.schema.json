@@ -303,6 +303,11 @@
                     "additionalProperties": true,
                     "description": "Read by @geoleaf-plugins/elevation-profile, whose README lists its keys. Elevation tiles it cannot use — an address that is not https, no attribution — are refused and reported, never replaced in silence; a misspelled key is silently ignored."
                 },
+                "timeline": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/timeline, whose README lists its keys. The dates themselves are declared on the layers and basemaps, in their `time` block. A value out of range falls back on its default; a misspelled key is silently ignored."
+                },
                 "spatial-join": {
                     "type": "object",
                     "additionalProperties": true,

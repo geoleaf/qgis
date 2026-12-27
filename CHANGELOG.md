@@ -4,6 +4,8 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 
 - Tick the layers of a QGIS project, by group if you like, and export them as a GeoLeaf
@@ -40,6 +42,7 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
   stays whole wherever the line is cut, and sending again picks up what is missing.
 - Your SSH settings, keys and agent are used: no password is asked nor kept, and the key of a server
   is shown to you the first time, then checked every time.
+- Dated layers and basemaps, and the timeline that plays them, have their settings (GeoLeaf 3.34).
 - English interface with a French translation.
 - Open an existing profile, from a folder or a zip, wherever it was made. Written again without a
   change, it keeps its very bytes; what is left aside is named.

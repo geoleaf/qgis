@@ -146,7 +146,9 @@ def _known_fields(layer: str, files: Files, assets: Assets, data: str | None) ->
         return None
     config = as_object(files.get(layer_config_path(layer)))
     joined = as_object(as_object(config.get("join")).get("fields"))
-    return names | set(joined) | set(_counted(layer, files))
+    # The value of the date on show goes by a name of its own, which no feature carries at first.
+    dated = as_object(config.get("time")).get("as")
+    return names | set(joined) | set(_counted(layer, files)) | {str(dated or "")}
 
 
 def _counted(layer: str, files: Files) -> Iterator[str]:
