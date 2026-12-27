@@ -4,10 +4,10 @@ name: GeoLeaf Studio pour QGIS
 pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un projet QGIS"
 group: GeoLeaf
 status: active
-summary: "Couches, styles et services de QGIS sortent dans un profil GeoLeaf vérifié ; un profil existant s'ouvre et se met à jour sans rien perdre."
-next_action: "Voir la carte dans le navigateur avant de l'exporter (sprint 8)"
+summary: "Un profil GeoLeaf vérifié sort de QGIS, se rouvre, se met à jour et se voit dans le navigateur avant d'être exporté."
+next_action: "Envoyer un profil sur un serveur par SFTP, sans jamais y casser une carte (sprint 9)"
 waiting_on: ai
-gate: "L'aperçu et le profil exporté montrent la même carte ; rien ne répond hors de 127.0.0.1"
+gate: "Envoi coupé à chaque fichier puis repris, sans carte cassée ; empreinte de serveur changée refusée"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -30,9 +30,10 @@ links:
 - Sprint 5 clos : tous les réglages du studio dans la fenêtre, générés depuis le descripteur, jusqu'au style de chaque classe.
 - Sprint 6 clos : fonds et images servis par leur adresse, WFS et GeoJSON en ligne lus à leur service quand il l'accepte. Une adresse à clé ne sort jamais.
 - Sprint 7 clos : ouverture d'un profil, mise à jour par couche, aller-retour avec le studio à trois versions. Relecture indépendante : dix-huit constats, corrigés.
+- Sprint 8 clos : aperçu servi sur 127.0.0.1, mêmes octets que l'export et même carte au pixel ; il suit les réglages et rend les erreurs de la page.
 
 ## Ensuite
 
-1. Enchaîner les sprints 8 et 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
+1. Enchaîner le sprint 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
 2. Recette finale, correctifs et contre-recette, puis validation par Mattieu.
 3. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
