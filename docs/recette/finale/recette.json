@@ -1,0 +1,703 @@
+{
+ "app": "GeoLeaf Studio pour QGIS",
+ "projet": "geoleaf-qgis",
+ "mode": "finale",
+ "titre": "Recette finale",
+ "date": "2026-12-27",
+ "version": "0.9.0 (zip ee2de0a6)",
+ "contexte": "QGIS 4.2.1 sous Windows piloté par son serveur MCP, projet de démonstration neuf, GeoLeaf 3.34.0 dans un navigateur, serveur SFTP jetable.",
+ "profils": [
+  {
+   "nom": "Cartographe",
+   "role": "Tient la fenêtre du plugin",
+   "format": "430 × 900"
+  },
+  {
+   "nom": "Visiteur",
+   "role": "Regarde la carte publiée",
+   "format": "bureau 1280 × 860, téléphone 412 × 839"
+  }
+ ],
+ "synthese": {
+  "verdict": "non-conforme",
+  "texte": "Les sept scénarios passent et les cartes concordent. Deux anomalies P1 empêchent la livraison : un export peut supprimer les données d'une couche non cochée, et certains mots de passe d'adresse ne sont pas reconnus. Onze autres écarts sont à corriger.",
+  "points_forts": [
+   "Projet QGIS identique avant et après chaque export",
+   "Carte en service entière après une coupure en plein fichier",
+   "Profil retouché dans le studio rouvert sans perte",
+   "Dossier et zip identiques, validés par GeoLeaf-JS",
+   "Aperçu fermé au réseau"
+  ],
+  "non_joue": [
+   "Lecteur d'écran réel",
+   "QGIS sous Linux et macOS",
+   "Serveur derrière un VPN réel"
+  ]
+ },
+ "ecarts": [
+  {
+   "id": "A1",
+   "type": "anomalie",
+   "priorite": "P1",
+   "titre": "Un export peut supprimer les données d'une couche non cochée",
+   "detail": "`sources_in` ne regarde que les couches cochées. Une couche du projet non cochée, dont le fichier est cité par l'ancien profil, est remplacée avec lui.",
+   "preuve": "Reproduit sur `output/folder.py`, filtre lu dans `ui/studio.py`",
+   "suite": "à corriger",
+   "ref": "QG-18, QG-22"
+  },
+  {
+   "id": "A2",
+   "type": "anomalie",
+   "priorite": "P1",
+   "titre": "Des mots de passe d'adresse passent sans refus",
+   "detail": "Les noms `user`, `login`, `pass`, `pw`, `cle` ne sont pas reconnus, ni une clé de 32 caractères dans le chemin. L'adresse sortirait dans un profil public.",
+   "preuve": "Reproduit sur `profile/url_policy.py`",
+   "suite": "à corriger",
+   "ref": "QG-16"
+  },
+  {
+   "id": "A3",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Le compte rendu d'export n'a pas d'ascenseur",
+   "detail": "La fenêtre impose jusqu'à 1 856 px de haut sur un écran de 1 152, sa dernière ligne est coupée, et un chemin long l'élargit.",
+   "preuve": "Captures 006, 011, 033, 036",
+   "suite": "à corriger",
+   "ref": "QG-11"
+  },
+  {
+   "id": "A4",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Renommer un profil déjà écrit en crée un second",
+   "detail": "L'identifiant suit le nom : l'export suivant part dans un autre dossier, sur le disque comme sur un serveur, sans le dire.",
+   "preuve": "`preuves.json`, « FlatGeobuf et titre »",
+   "suite": "à corriger",
+   "ref": "QG-19, QG-21"
+  },
+  {
+   "id": "A5",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Une clé de serveur d'un autre type passe pour un premier contact",
+   "detail": "Si le serveur connu ne présente qu'une clé d'un type nouveau, le plugin propose de l'accepter au lieu de bloquer.",
+   "preuve": "Reproduit sur `output/sftp.py`",
+   "suite": "à corriger",
+   "ref": "QG-21"
+  },
+  {
+   "id": "A6",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Les données d'un profil ouvert sortent sans contrôle",
+   "detail": "Un chemin du poste ou un mot de passe dans un fichier de données déjà présent ne donne aucun avertissement.",
+   "preuve": "Reproduit sur `output/source.py`",
+   "suite": "à corriger",
+   "ref": "QG-17, QG-19"
+  },
+  {
+   "id": "A7",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Le plafond d'entrées d'une archive se contourne",
+   "detail": "Un long commentaire cache le repère zip64 : 2 Go de mémoire et 12 s avant le refus.",
+   "preuve": "Reproduit",
+   "suite": "à corriger",
+   "ref": "QG-19"
+  },
+  {
+   "id": "A8",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Un WFS qui ne donne pas son compte fait échouer la coche",
+   "detail": "`numberMatched: \"unknown\"`, permis par WFS 2.0, lève une erreur au lieu de copier les données.",
+   "preuve": "Reproduit sur `reader/probe.py`",
+   "suite": "à corriger",
+   "ref": "QG-16"
+  },
+  {
+   "id": "A9",
+   "type": "anomalie",
+   "priorite": "P3",
+   "titre": "Un nom de couche s'interprète dans une infobulle",
+   "detail": "L'infobulle « Annuler » montre le nom d'une couche sans l'échapper.",
+   "preuve": "Lu dans `ui/dock.py`",
+   "suite": "à corriger"
+  },
+  {
+   "id": "A10",
+   "type": "anomalie",
+   "priorite": "P3",
+   "titre": "Un fichier de l'utilisateur est réécrit sans être nommé",
+   "detail": "Un README complété à la main est remplacé en silence ; la liste des serveurs s'efface si son fichier est illisible.",
+   "preuve": "Reproduit",
+   "suite": "à corriger",
+   "ref": "QG-19"
+  },
+  {
+   "id": "A11",
+   "type": "anomalie",
+   "priorite": "P3",
+   "titre": "Un chemin du poste après « = » n'est pas vu",
+   "detail": "`chemin=/home/…` ne donne ni erreur ni avertissement.",
+   "preuve": "Reproduit sur `profile/advice.py`",
+   "suite": "à corriger"
+  },
+  {
+   "id": "A12",
+   "type": "anomalie",
+   "priorite": "P3",
+   "titre": "Deux erreurs ne sont pas traduites",
+   "detail": "Archive abîmée et dossier sans droit de lecture donnent un texte technique.",
+   "preuve": "Reproduit",
+   "suite": "à corriger"
+  },
+  {
+   "id": "A13",
+   "type": "anomalie",
+   "priorite": "P3",
+   "titre": "Textes et accessibilité à finir",
+   "detail": "Trois listes sans nom pour un lecteur d'écran ; note de l'onglet Modules au milieu ; « Oui » près d'une case décochée ; noms internes de QGIS dans les pertes ; « Kio » en anglais ; espace manquante avant « : ».",
+   "preuve": "Captures 011, 015, 022, 031, 041",
+   "suite": "à corriger",
+   "ref": "QG-24"
+  },
+  {
+   "id": "O1",
+   "type": "observation",
+   "priorite": "P3",
+   "titre": "GeoLeaf : la barre des thèmes recouvre le choix du fond",
+   "detail": "Au bureau elle le cache en partie ; au téléphone elle se réduit à une pastille vide. C'est l'interface de GeoLeaf, pas le profil.",
+   "preuve": "Captures 034, 035, 037",
+   "suite": "à décider"
+  },
+  {
+   "id": "O2",
+   "type": "observation",
+   "priorite": "P3",
+   "titre": "Mémoire à l'ouverture d'une archive construite pour nuire",
+   "detail": "Sous les plafonds permis, une archive de 173 Mo peut prendre 4 Go. Ces plafonds sont ceux du studio de GeoLeaf-JS.",
+   "preuve": "Reproduit",
+   "suite": "à décider"
+  },
+  {
+   "id": "I1",
+   "type": "info",
+   "priorite": "P3",
+   "titre": "`clone()` de QGIS vide l'attribution d'une couche",
+   "detail": "Défaut de QGIS 4.2.1 trouvé par le script de recette. Le plugin ne clone aucune couche.",
+   "preuve": "Essai isolé",
+   "suite": "à vérifier"
+  }
+ ],
+ "couverture": {
+  "diagrammes": [
+   {
+    "titre": "Cas d'utilisation",
+    "image": "diagrammes/01-cas-utilisation.svg"
+   },
+   {
+    "titre": "Export",
+    "image": "diagrammes/02-export.svg"
+   },
+   {
+    "titre": "Envoi",
+    "image": "diagrammes/03-envoi.svg"
+   },
+   {
+    "titre": "Lien d'une couche",
+    "image": "diagrammes/04-lien.svg"
+   }
+  ],
+  "lignes": [
+   {
+    "ref": "QG-01",
+    "titre": "Fenêtre et onglets",
+    "etat": "conforme",
+    "captures": "parcours 08"
+   },
+   {
+    "ref": "QG-02",
+    "titre": "Brouillon annulable et gardé",
+    "etat": "conforme",
+    "captures": "parcours 04"
+   },
+   {
+    "ref": "QG-03",
+    "titre": "Liste des couches",
+    "etat": "conforme",
+    "captures": "parcours 01, 08"
+   },
+   {
+    "ref": "QG-04",
+    "titre": "Styles nommés",
+    "etat": "conforme",
+    "captures": "parcours 02"
+   },
+   {
+    "ref": "QG-05",
+    "titre": "GeoJSON, filtre, attributs",
+    "etat": "conforme",
+    "captures": "parcours 01, 06"
+   },
+   {
+    "ref": "QG-06",
+    "titre": "FlatGeobuf",
+    "etat": "conforme",
+    "captures": "parcours 05"
+   },
+   {
+    "ref": "QG-07",
+    "titre": "Symboles",
+    "etat": "conforme",
+    "captures": "parcours 02 ; `test_reference`"
+   },
+   {
+    "ref": "QG-08",
+    "titre": "Règles et expressions",
+    "etat": "conforme",
+    "captures": "parcours 03 ; `test_symbols`"
+   },
+   {
+    "ref": "QG-09",
+    "titre": "Étiquettes",
+    "etat": "conforme",
+    "captures": "parcours 02"
+   },
+   {
+    "ref": "QG-10",
+    "titre": "Seuils d'échelle",
+    "etat": "conforme",
+    "captures": "parcours 05 ; `test_styles`"
+   },
+   {
+    "ref": "QG-11",
+    "titre": "Pertes annoncées",
+    "etat": "partiel",
+    "captures": "parcours 03 (A3)"
+   },
+   {
+    "ref": "QG-12",
+    "titre": "Réglages tirés du descripteur",
+    "etat": "conforme",
+    "captures": "`test_forms`"
+   },
+   {
+    "ref": "QG-13",
+    "titre": "Onglets du cœur",
+    "etat": "conforme",
+    "captures": "parcours 04"
+   },
+   {
+    "ref": "QG-14",
+    "titre": "Modules et greffons",
+    "etat": "partiel",
+    "captures": "parcours 08 (A13)"
+   },
+   {
+    "ref": "QG-15",
+    "titre": "Préremplissage",
+    "etat": "conforme",
+    "captures": "parcours 01"
+   },
+   {
+    "ref": "QG-16",
+    "titre": "Couches servies",
+    "etat": "non-conforme",
+    "captures": "parcours 10 (A2, A8)"
+   },
+   {
+    "ref": "QG-17",
+    "titre": "Validation",
+    "etat": "partiel",
+    "captures": "`make parity` (A6)"
+   },
+   {
+    "ref": "QG-18",
+    "titre": "Dossier et zip",
+    "etat": "non-conforme",
+    "captures": "parcours 08 (A1)"
+   },
+   {
+    "ref": "QG-19",
+    "titre": "Mise à jour",
+    "etat": "partiel",
+    "captures": "parcours 06 (A4, A7, A10)"
+   },
+   {
+    "ref": "QG-20",
+    "titre": "Aperçu",
+    "etat": "conforme",
+    "captures": "parcours 09"
+   },
+   {
+    "ref": "QG-21",
+    "titre": "Envoi",
+    "etat": "partiel",
+    "captures": "parcours 07 (A4, A5)"
+   },
+   {
+    "ref": "QG-22",
+    "titre": "Projet intact",
+    "etat": "conforme",
+    "captures": "toutes les sorties"
+   },
+   {
+    "ref": "QG-23",
+    "titre": "Tâche de fond annulable",
+    "etat": "conforme",
+    "captures": "parcours 05"
+   },
+   {
+    "ref": "QG-24",
+    "titre": "Langues, clavier",
+    "etat": "partiel",
+    "captures": "parcours 11 (A13)"
+   }
+  ]
+ },
+ "parcours": [
+  {
+   "id": "p01",
+   "titre": "01 · M-1, projet neuf",
+   "sous_titre": "Trois projections, cochées, exportées, ouvertes.",
+   "captures": [
+    {
+     "fichier": "parcours/01-m1-projet-neuf/001_qgis_m1-couches.png",
+     "etat": "conforme",
+     "legende": "Trois couches en trois projections, cochées, avec leur poids."
+    },
+    {
+     "fichier": "parcours/01-m1-projet-neuf/002_qgis_m1-export.png",
+     "etat": "partiel",
+     "legende": "Compte rendu juste. Le chemin se coupe mal (A3)."
+    },
+    {
+     "fichier": "parcours/01-m1-projet-neuf/003_qgis_m1-qgis.png",
+     "etat": "conforme",
+     "legende": "La carte dessinée par QGIS."
+    },
+    {
+     "fichier": "parcours/01-m1-projet-neuf/004_geoleaf_m1-geoleaf-emprise.png",
+     "etat": "conforme",
+     "legende": "À la même emprise, GeoLeaf pose contours, routes et points aux mêmes places."
+    }
+   ]
+  },
+  {
+   "id": "p02",
+   "titre": "02 · M-2, deux styles sur cinq",
+   "sous_titre": "QGIS puis GeoLeaf à la même emprise.",
+   "captures": [
+    {
+     "fichier": "parcours/02-m2-trois-styles-deux-coches/005_qgis_m2-couches.png",
+     "etat": "conforme",
+     "legende": "Deux styles cochés sur cinq : la couche est en coche partielle, les attributs utiles sont verrouillés."
+    },
+    {
+     "fichier": "parcours/02-m2-trois-styles-deux-coches/006_qgis_m2-export.png",
+     "etat": "non-conforme",
+     "legende": "Compte rendu juste, mais la fenêtre passe de 430 à 555 px (A3)."
+    },
+    {
+     "fichier": "parcours/02-m2-trois-styles-deux-coches/007_qgis_m2-qgis-popul.png",
+     "etat": "conforme",
+     "legende": "Style Population dans QGIS."
+    },
+    {
+     "fichier": "parcours/02-m2-trois-styles-deux-coches/008_geoleaf_m2-geoleaf-population.png",
+     "etat": "conforme",
+     "legende": "Mêmes classes dans GeoLeaf ; le fond se voit sous la transparence, comme demandé."
+    },
+    {
+     "fichier": "parcours/02-m2-trois-styles-deux-coches/009_qgis_m2-qgis-inter.png",
+     "etat": "conforme",
+     "legende": "Style Intercommunalité dans QGIS."
+    },
+    {
+     "fichier": "parcours/02-m2-trois-styles-deux-coches/010_geoleaf_m2-geoleaf-intercommunalite.png",
+     "etat": "conforme",
+     "legende": "Mêmes groupes dans GeoLeaf, choisis par le visiteur."
+    }
+   ]
+  },
+  {
+   "id": "p03",
+   "titre": "03 · M-3, ce qui n'est pas repris",
+   "sous_titre": "Règles, expression, SVG, dégradé, chaleur, grappes.",
+   "captures": [
+    {
+     "fichier": "parcours/03-m3-non-repris/011_qgis_m3-export.png",
+     "etat": "non-conforme",
+     "legende": "La liste des pertes est exacte, mais sa dernière perte est coupée et la fenêtre atteint 1 475 px (A3)."
+    },
+    {
+     "fichier": "parcours/03-m3-non-repris/012_geoleaf_m3-geoleaf-ouverture.png",
+     "etat": "conforme",
+     "legende": "Couche à expression dessinée, crédit Etalab présent."
+    }
+   ]
+  },
+  {
+   "id": "p04",
+   "titre": "04 · M-4, réglages",
+   "sous_titre": "Un geste par onglet, réouverture, annulation : état exact.",
+   "captures": [
+    {
+     "fichier": "parcours/04-m4-reglages/013_qgis_m4-projet.png",
+     "etat": "conforme",
+     "legende": "Réglage coché, en gras, avec son retour en arrière."
+    },
+    {
+     "fichier": "parcours/04-m4-reglages/014_qgis_m4-couches.png",
+     "etat": "partiel",
+     "legende": "Le réglage coché s'active et s'annule. Des noms de réglages restent techniques, comme dans le studio."
+    },
+    {
+     "fichier": "parcours/04-m4-reglages/015_qgis_m4-carte.png",
+     "etat": "partiel",
+     "legende": "Réglages de l'interface. « Oui » s'affiche aussi près d'une case décochée (A13)."
+    },
+    {
+     "fichier": "parcours/04-m4-reglages/016_qgis_m4-modules.png",
+     "etat": "conforme",
+     "legende": "Module coché, ses quatre réglages paraissent."
+    }
+   ]
+  },
+  {
+   "id": "p05",
+   "titre": "05 · M-5, couche lourde",
+   "sous_titre": "Poids, annulation, FlatGeobuf.",
+   "captures": [
+    {
+     "fichier": "parcours/05-m5-couche-lourde/017_qgis_m5-poids.png",
+     "etat": "conforme",
+     "legende": "19,70 Mio annoncés avant l'export (17,0 écrits), avec le conseil FlatGeobuf."
+    },
+    {
+     "fichier": "parcours/05-m5-couche-lourde/018_qgis_m5-en-cours.png",
+     "etat": "conforme",
+     "legende": "Export en cours, annulable ; QGIS n'a jamais gelé plus de 6 ms."
+    },
+    {
+     "fichier": "parcours/05-m5-couche-lourde/019_qgis_m5-annule.png",
+     "etat": "conforme",
+     "legende": "Annulé : le dossier est vide."
+    },
+    {
+     "fichier": "parcours/05-m5-couche-lourde/052_qgis_fgb-couche.png",
+     "etat": "conforme",
+     "legende": "Couche passée en FlatGeobuf."
+    },
+    {
+     "fichier": "parcours/05-m5-couche-lourde/053_geoleaf_fgb-arbres.png",
+     "etat": "conforme",
+     "legende": "Le fichier `.fgb` de 120 000 points s'affiche à son échelle."
+    }
+   ]
+  },
+  {
+   "id": "p06",
+   "titre": "06 · M-6, mise à jour",
+   "sous_titre": "Profil retouché dans le studio de GeoLeaf-JS.",
+   "captures": [
+    {
+     "fichier": "parcours/06-m6-mise-a-jour/020_qgis_m6-conflit.png",
+     "etat": "a-noter",
+     "legende": "Le refus de remplacer n'écrit rien. La question citait le fichier modifié ailleurs ; elle est dans les preuves."
+    },
+    {
+     "fichier": "parcours/06-m6-mise-a-jour/021_qgis_m6-ouvert.png",
+     "etat": "conforme",
+     "legende": "Profil rouvert : la retouche faite ailleurs est nommée et gardée."
+    },
+    {
+     "fichier": "parcours/06-m6-mise-a-jour/022_qgis_m6-lien.png",
+     "etat": "partiel",
+     "legende": "Avis exact, couche liée. Il manque une espace avant les deux-points (A13)."
+    },
+    {
+     "fichier": "parcours/06-m6-mise-a-jour/023_qgis_m6-donnees.png",
+     "etat": "conforme",
+     "legende": "Mise à jour écrite avec les données filtrées."
+    },
+    {
+     "fichier": "parcours/06-m6-mise-a-jour/024_geoleaf_m6-geoleaf-ouverture.png",
+     "etat": "a-noter",
+     "legende": "Le libellé retouché dans le studio est gardé ; onze communes, car le filtre « plus de 5 000 habitants » a été repris de QGIS."
+    }
+   ]
+  },
+  {
+   "id": "p07",
+   "titre": "07 · M-7, envoi",
+   "sous_titre": "Serveur jetable, coupure, clé changée.",
+   "captures": [
+    {
+     "fichier": "parcours/07-m7-envoi/025_qgis_m7-envoye.png",
+     "etat": "conforme",
+     "legende": "Envoi réel sur un serveur de test : 26 fichiers."
+    },
+    {
+     "fichier": "parcours/07-m7-envoi/026_qgis_m7-coupure.png",
+     "etat": "conforme",
+     "legende": "Ligne coupée à 100 Ko du gros fichier : l'ancienne carte reste en service."
+    },
+    {
+     "fichier": "parcours/07-m7-envoi/027_qgis_m7-cle-changee.png",
+     "etat": "conforme",
+     "legende": "Clé changée : envoi bloqué, sans proposition d'accepter."
+    }
+   ]
+  },
+  {
+   "id": "p08",
+   "titre": "08 · Démonstration entière",
+   "sous_titre": "17 couches, dossier et zip identiques.",
+   "captures": [
+    {
+     "fichier": "parcours/08-demonstration/028_qgis_demo-projet.png",
+     "etat": "conforme",
+     "legende": "Nom, emprise et langue tirés du projet."
+    },
+    {
+     "fichier": "parcours/08-demonstration/029_qgis_demo-couches.png",
+     "etat": "conforme",
+     "legende": "Dix-sept couches cochées, par groupes."
+    },
+    {
+     "fichier": "parcours/08-demonstration/030_qgis_demo-carte.png",
+     "etat": "conforme",
+     "legende": "Réglages de la carte."
+    },
+    {
+     "fichier": "parcours/08-demonstration/031_qgis_demo-modules.png",
+     "etat": "partiel",
+     "legende": "La note « Cochez le module » flotte au milieu (A13)."
+    },
+    {
+     "fichier": "parcours/08-demonstration/032_qgis_demo-validation.png",
+     "etat": "conforme",
+     "legende": "Aucune erreur, un avertissement de poids."
+    },
+    {
+     "fichier": "parcours/08-demonstration/033_qgis_demo-export.png",
+     "etat": "non-conforme",
+     "legende": "Toute la démonstration sort ; le compte rendu impose 1 827 px et se coupe (A3)."
+    },
+    {
+     "fichier": "parcours/08-demonstration/034_geoleaf_demo-geoleaf-ouverture.png",
+     "etat": "a-noter",
+     "legende": "La carte s'ouvre sans erreur, fonds IGN et mairies lus en ligne. La barre des thèmes de GeoLeaf couvre le choix du fond (O1)."
+    },
+    {
+     "fichier": "parcours/08-demonstration/035_geoleaf_demo-telephone-ouverture.png",
+     "etat": "a-noter",
+     "legende": "Au téléphone la carte est juste ; la barre des thèmes de GeoLeaf est une pastille vide (O1)."
+    }
+   ]
+  },
+  {
+   "id": "p09",
+   "titre": "09 · Aperçu",
+   "sous_titre": "Servi au seul poste.",
+   "captures": [
+    {
+     "fichier": "parcours/09-apercu/036_qgis_demo-apercu.png",
+     "etat": "non-conforme",
+     "legende": "L'aperçu est annoncé et se ferme d'un bouton ; le compte rendu déborde (A3)."
+    },
+    {
+     "fichier": "parcours/09-apercu/037_geoleaf_apercu-navigateur.png",
+     "etat": "a-noter",
+     "legende": "L'aperçu montre la même carte que l'export, en thème sombre. Choix du fond peu lisible, côté GeoLeaf (O1)."
+    }
+   ]
+  },
+  {
+   "id": "p10",
+   "titre": "10 · Refus",
+   "sous_titre": "Secrets et archive hostile.",
+   "captures": [
+    {
+     "fichier": "parcours/10-refus/038_qgis_refus-cles.png",
+     "etat": "conforme",
+     "legende": "Raster local et adresse à clé d'accès grisés, la raison en infobulle."
+    },
+    {
+     "fichier": "parcours/10-refus/039_qgis_refus-archive.png",
+     "etat": "conforme",
+     "legende": "Les deux fichiers qui mènent hors du profil sont écartés et nommés ; rien n'a été écrit ailleurs."
+    }
+   ]
+  },
+  {
+   "id": "p11",
+   "titre": "11 · Anglais et thèmes",
+   "sous_titre": "Second QGIS, profil neuf.",
+   "captures": [
+    {
+     "fichier": "parcours/11-anglais-themes/040_qgis_anglais-0.png",
+     "etat": "conforme",
+     "legende": "Projet en anglais."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/041_qgis_anglais-1.png",
+     "etat": "partiel",
+     "legende": "Anglais complet, mais les poids sont en « Kio » (A13)."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/042_qgis_anglais-2.png",
+     "etat": "conforme",
+     "legende": "Carte en anglais."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/043_qgis_anglais-3.png",
+     "etat": "partiel",
+     "legende": "Même défaut de place en anglais (A13)."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/044_qgis_anglais-4.png",
+     "etat": "conforme",
+     "legende": "Validation en anglais."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/045_qgis_anglais-5.png",
+     "etat": "conforme",
+     "legende": "Export en anglais."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/046_qgis_clair-0.png",
+     "etat": "conforme",
+     "legende": "Projet, thème clair."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/047_qgis_clair-1.png",
+     "etat": "partiel",
+     "legende": "Thème clair lisible, poids en « Kio » (A13)."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/048_qgis_clair-2.png",
+     "etat": "conforme",
+     "legende": "Carte, thème clair."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/049_qgis_clair-3.png",
+     "etat": "partiel",
+     "legende": "Même défaut de place en thème clair (A13)."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/050_qgis_clair-4.png",
+     "etat": "conforme",
+     "legende": "Validation, thème clair."
+    },
+    {
+     "fichier": "parcours/11-anglais-themes/051_qgis_clair-5.png",
+     "etat": "conforme",
+     "legende": "Export, thème clair."
+    }
+   ]
+  }
+ ]
+}

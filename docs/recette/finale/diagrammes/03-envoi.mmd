@@ -1,0 +1,12 @@
+%% ui/export_tab.py, output/publish.py, output/sftp.py
+stateDiagram-v2
+  direction LR
+  state "Ancienne carte en service" as Avant
+  state "Fichiers déposés à côté" as Depot
+  state "Nouvelle carte en service" as Apres
+  [*] --> Avant
+  Avant --> Depot : envoyer
+  Depot --> Avant : coupure ou annulation
+  Depot --> Apres : profile.json renommé
+  Apres --> Apres : coupure tardive, ménage
+  note right of Avant : refusé si la clé est inconnue ou changée

@@ -1,0 +1,17 @@
+# Correctifs de la recette finale
+
+Un écart = une tâche = un test qui échoue avant et passe après. Ordre : P1, P2, P3.
+
+- [ ] **A1 (P1)** Un export peut supprimer les données d'une couche non cochée. `sources_in` ne regarde que les couches cochées. Une couche du projet non cochée, dont le fichier est cité par l'ancien profil, est remplacée avec lui. Preuve : Reproduit sur `output/folder.py`, filtre lu dans `ui/studio.py`.
+- [ ] **A2 (P1)** Des mots de passe d'adresse passent sans refus. Les noms `user`, `login`, `pass`, `pw`, `cle` ne sont pas reconnus, ni une clé de 32 caractères dans le chemin. L'adresse sortirait dans un profil public. Preuve : Reproduit sur `profile/url_policy.py`.
+- [ ] **A3 (P2)** Le compte rendu d'export n'a pas d'ascenseur. La fenêtre impose jusqu'à 1 856 px de haut sur un écran de 1 152, sa dernière ligne est coupée, et un chemin long l'élargit. Preuve : Captures 006, 011, 033, 036.
+- [ ] **A4 (P2)** Renommer un profil déjà écrit en crée un second. L'identifiant suit le nom : l'export suivant part dans un autre dossier, sur le disque comme sur un serveur, sans le dire. Preuve : `preuves.json`, « FlatGeobuf et titre ».
+- [ ] **A5 (P2)** Une clé de serveur d'un autre type passe pour un premier contact. Si le serveur connu ne présente qu'une clé d'un type nouveau, le plugin propose de l'accepter au lieu de bloquer. Preuve : Reproduit sur `output/sftp.py`.
+- [ ] **A6 (P2)** Les données d'un profil ouvert sortent sans contrôle. Un chemin du poste ou un mot de passe dans un fichier de données déjà présent ne donne aucun avertissement. Preuve : Reproduit sur `output/source.py`.
+- [ ] **A7 (P2)** Le plafond d'entrées d'une archive se contourne. Un long commentaire cache le repère zip64 : 2 Go de mémoire et 12 s avant le refus. Preuve : Reproduit.
+- [ ] **A8 (P2)** Un WFS qui ne donne pas son compte fait échouer la coche. `numberMatched: "unknown"`, permis par WFS 2.0, lève une erreur au lieu de copier les données. Preuve : Reproduit sur `reader/probe.py`.
+- [ ] **A9 (P3)** Un nom de couche s'interprète dans une infobulle. L'infobulle « Annuler » montre le nom d'une couche sans l'échapper. Preuve : Lu dans `ui/dock.py`.
+- [ ] **A10 (P3)** Un fichier de l'utilisateur est réécrit sans être nommé. Un README complété à la main est remplacé en silence ; la liste des serveurs s'efface si son fichier est illisible. Preuve : Reproduit.
+- [ ] **A11 (P3)** Un chemin du poste après « = » n'est pas vu. `chemin=/home/…` ne donne ni erreur ni avertissement. Preuve : Reproduit sur `profile/advice.py`.
+- [ ] **A12 (P3)** Deux erreurs ne sont pas traduites. Archive abîmée et dossier sans droit de lecture donnent un texte technique. Preuve : Reproduit.
+- [ ] **A13 (P3)** Textes et accessibilité à finir. Trois listes sans nom pour un lecteur d'écran ; note de l'onglet Modules au milieu ; « Oui » près d'une case décochée ; noms internes de QGIS dans les pertes ; « Kio » en anglais ; espace manquante avant « : ». Preuve : Captures 011, 015, 022, 031, 041.

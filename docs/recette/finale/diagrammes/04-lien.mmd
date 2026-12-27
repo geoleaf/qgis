@@ -1,0 +1,13 @@
+%% profile/draft.py, ui/tie_panel.py, reader/opening
+stateDiagram-v2
+  direction LR
+  state "Du profil seul" as Seul
+  state "Liée, rien pris" as Liee
+  state "Liée, suit QGIS" as Suit
+  [*] --> Seul : ouvrir un profil
+  [*] --> Suit : cocher dans QGIS
+  Seul --> Liee : choisir la couche QGIS
+  Liee --> Suit : prendre données, styles ou réglages
+  Suit --> Liee : ne plus prendre
+  Liee --> Seul : délier
+  Suit --> [*] : décocher

@@ -1,0 +1,15 @@
+%% QG-01 à QG-24 ; geoleaf_studio/ui/dock.py et ses onglets
+flowchart LR
+  U((Cartographe))
+  U --> A[Cocher couches et styles]
+  U --> B[Régler projet, carte, modules]
+  U --> C[Vérifier]
+  U --> D[Ouvrir un profil existant]
+  U --> E[Voir l'aperçu]
+  U --> F[Exporter]
+  F --> F1[Dossier]
+  F --> F2[Zip]
+  F --> F3[Serveur SFTP]
+  A -. refus .-> A1[Raster local, adresse à secret]
+  C -. bloque .-> F
+  F3 -. refus .-> F4[Clé inconnue ou changée]
