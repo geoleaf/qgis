@@ -61,7 +61,7 @@ Livrables au format du skill `mpi-documents` ; documents du dépôt voisin selon
 - À chaque commit : le hook pre-commit, qui lance aussi les tests sans QGIS.
 - `make check` : les mêmes contrôles sur tout le dépôt.
 - `make test-qgis` si `reader/`, `output/`, `i18n/` ou la fenêtre change (QGIS de Windows, sans écran).
-- `make parity` si `profile/schema.py` ou le contrat change.
+- `make parity` si `profile/` ou le contrat change : schémas, puis profils entiers (documents, bundle, constats).
 - `make package` si le contenu du paquet ou `metadata.txt` change.
 - Aucun workflow GitHub.
 

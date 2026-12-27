@@ -32,7 +32,7 @@ Dépôt GitHub : `geoleaf/qgis`, privé jusqu'à la publication du plugin, puis 
 ## Contrôles
 
 `make hooks` une fois après le clone. `make check` à chaque commit (ce que lance le hook pre-commit) ;
-`make test-qgis` si `reader/`, `output/`, `i18n/` ou `plugin.py` change ; `make parity` si `schema.py` ou le
+`make test-qgis` si `reader/`, `output/`, `i18n/` ou `plugin.py` change ; `make parity` si `profile/` ou le
 contrat change ; `make package` si le paquet ou `metadata.txt` change. Pas de CI distante ni de workflow GitHub.
 
 `tools/install.sh` copie le plugin dans le profil QGIS de Windows ; QGIS le relit après rechargement.

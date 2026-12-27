@@ -5,7 +5,7 @@ RUN = uv run --frozen
 QT = uvx --from pyside6-essentials==6.12.1
 TS = geoleaf_studio/i18n/geoleaf_studio_fr.ts
 
-.PHONY: hooks check test test-qgis i18n qm install package release demo demo-data contract contract-check parity
+.PHONY: hooks check test test-qgis i18n qm install package release demo demo-data contract contract-check parity parity-schemas parity-profiles
 hooks:
 	uv sync --frozen && $(RUN) pre-commit install
 check:
@@ -38,5 +38,10 @@ contract:
 	$(RUN) python tools/sync_contract.py --source $(GEOLEAF)
 contract-check:
 	$(RUN) python tools/sync_contract.py --source $(GEOLEAF) --check
+# Both comparisons at once: they share nothing.
 parity:
+	$(MAKE) --no-print-directory -j2 parity-schemas parity-profiles
+parity-schemas:
 	node tools/parity.mjs $(GEOLEAF)
+parity-profiles:
+	node tools/parity_profiles.mjs $(GEOLEAF)
