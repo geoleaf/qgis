@@ -4,6 +4,14 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-27
+
+### Fixed
+
+- The basemap is chosen in the layer list, on the right, as in the profiles of GeoLeaf, and no longer with
+  buttons over the map. Both settings are in the Map tab.
+- The layers of a group named “POI”, “Route” or “Basemap” are no longer missing from the layer list.
+
 ## [0.9.5] - 2026-12-27
 
 ### Changed

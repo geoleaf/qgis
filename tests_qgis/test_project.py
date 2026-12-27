@@ -137,6 +137,16 @@ def test_the_project_fills_the_profile_in() -> None:
     assert content(draft, "profile.json")["description"] == "Où aller."
 
 
+def test_a_group_named_as_a_section_of_geoleaf_keeps_its_layers() -> None:
+    """GeoLeaf lists no layer in its own sections `basemap`, `poi` and `route`."""
+    project = QgsProject()
+    towns = cities(project)
+    project.layerTreeRoot().insertGroup(0, "POI").addLayer(towns)
+    draft = studio_of(project, [towns], "Carte").draft
+    entry = content(draft, "config/core/layers.json")["layers"][0]
+    assert entry["layerManagerId"] == "poi_2"
+
+
 def test_the_starting_view_is_that_of_the_project() -> None:
     project, towns, _ = rich()
     box = QgsRectangle(2.0, 48.0, 3.0, 49.0)

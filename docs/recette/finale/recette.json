@@ -4,7 +4,7 @@
  "mode": "finale",
  "titre": "Recette finale",
  "date": "2026-12-27",
- "version": "0.9.5 (zip c94ce676), recette ouverte sur la 0.9.0",
+ "version": "0.9.6 (zip 8b7a3bfe), recette ouverte sur la 0.9.0",
  "contexte": "QGIS 4.2.1 sous Windows piloté par son serveur MCP, projet de démonstration neuf, GeoLeaf 3.34.0 dans un navigateur, serveur SFTP jetable.",
  "profils": [
   {
@@ -20,7 +20,7 @@
  ],
  "synthese": {
   "verdict": "conforme",
-  "texte": "Les sept scénarios passent et les cartes concordent. La recette a relevé treize écarts, dont deux graves ; la contre-recette, jouée par un agent qui n'a rien corrigé, en a trouvé d'autres au fil de quatre tours. Tous sont corrigés avec leur test, et le dernier passage complet, sur la 0.9.5, n'en trouve plus.",
+  "texte": "Les sept scénarios passent et les cartes concordent. La recette a relevé treize écarts, dont deux graves ; la contre-recette, jouée par un agent qui n'a rien corrigé, en a trouvé d'autres au fil de quatre tours. Tous sont corrigés avec leur test. Le dernier passage complet a porté sur la 0.9.5 ; la 0.9.6 reprend la remarque de Mattieu sur le choix du fond, vérifiée à part, avec un envoi réel.",
   "points_forts": [
    "Projet QGIS identique avant et après chaque export",
    "Carte en service entière après une coupure en plein fichier",
@@ -182,12 +182,22 @@
    "suite": "corrigé"
   },
   {
+   "id": "A16",
+   "type": "anomalie",
+   "priorite": "P2",
+   "titre": "Le fond de carte se choisissait par des boutons posés sur la carte",
+   "detail": "Remarque de Mattieu. Le profil écrit ne réglait ni `ui.showBaseLayerControls` ni la section `basemap` de la liste des couches. Corrigé dans la 0.9.6 : boutons éteints, choix dans le panneau de droite. Vu en chemin : un groupe nommé « POI », « Route » ou « Basemap » perdait ses couches dans la liste, corrigé aussi.",
+   "preuve": "Captures 034, 054",
+   "suite": "corrigé",
+   "ref": "QG-13, QG-15"
+  },
+  {
    "id": "O1",
    "type": "observation",
    "priorite": "P3",
-   "titre": "GeoLeaf : la barre des thèmes recouvre le choix du fond",
-   "detail": "Au bureau elle le cache en partie ; au téléphone elle se réduit à une pastille vide. C'est l'interface de GeoLeaf, pas le profil.",
-   "preuve": "Captures 034, 035, 037",
+   "titre": "GeoLeaf : au téléphone, la barre des thèmes est une pastille vide",
+   "detail": "C'est l'interface de GeoLeaf, pas le profil. Le recouvrement du choix du fond, d'abord attribué à GeoLeaf, venait du plugin : voir A16.",
+   "preuve": "Capture 035",
    "suite": "à décider"
   },
   {
@@ -567,6 +577,11 @@
      "fichier": "parcours/07-m7-envoi/027_qgis_m7-cle-changee.png",
      "etat": "conforme",
      "legende": "Clé changée : envoi bloqué, sans proposition d'accepter."
+    },
+    {
+     "fichier": "parcours/07-m7-envoi/055_qgis_envoi-serveur-reel.png",
+     "etat": "conforme",
+     "legende": "Envoi réel sur `srv-dev`, 0.9.6 : interrompu avant la fin, `profile.json` absent ; repris, 59 fichiers, données identiques à l'export."
     }
    ]
   },
@@ -607,13 +622,18 @@
     },
     {
      "fichier": "parcours/08-demonstration/034_geoleaf_demo-geoleaf-ouverture.png",
-     "etat": "a-noter",
-     "legende": "La carte s'ouvre sans erreur, fonds IGN et mairies lus en ligne. La barre des thèmes de GeoLeaf couvre le choix du fond (O1)."
+     "etat": "conforme",
+     "legende": "La carte s'ouvre sans erreur, fonds IGN et mairies lus en ligne ; plus aucun bouton de fond sur la carte. Rejoué sur la 0.9.6."
     },
     {
      "fichier": "parcours/08-demonstration/035_geoleaf_demo-telephone-ouverture.png",
      "etat": "a-noter",
-     "legende": "Au téléphone la carte est juste ; la barre des thèmes de GeoLeaf est une pastille vide (O1)."
+     "legende": "Au téléphone la carte est juste, sans bouton de fond ; la barre des thèmes de GeoLeaf est une pastille vide (O1). Rejoué sur la 0.9.6."
+    },
+    {
+     "fichier": "parcours/08-demonstration/054_geoleaf_demo-choix-du-fond.png",
+     "etat": "conforme",
+     "legende": "Profil revenu de `srv-dev` : le fond se choisit dans le panneau de droite, ici OpenStreetMap."
     }
    ]
   },
@@ -630,7 +650,7 @@
     {
      "fichier": "parcours/09-apercu/037_geoleaf_apercu-navigateur.png",
      "etat": "a-noter",
-     "legende": "L'aperçu montre la même carte que l'export, en thème sombre. Choix du fond peu lisible, côté GeoLeaf (O1)."
+     "legende": "L'aperçu montre la même carte que l'export, en thème sombre. Vue prise avant la 0.9.6 : les boutons de fond n'y sont plus (A16)."
     }
    ]
   },
