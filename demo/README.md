@@ -56,7 +56,7 @@ fabriqueront.
 - **Non repris et non annoncé** : le placement courbe des étiquettes des cours d'eau (à traiter au sprint 3).
 - L'export des 120 000 arbres écrit 17 Mo et bloque QGIS quelques secondes.
 
-### Porte du sprint 0
+### Porte du sprint 0, validée le 27/12/2026
 
 Exporté par le plugin installé dans QGIS, sans retouche, puis ouvert dans GeoLeaf. Les quatre couches
 affichées en catégories (routes, cours d'eau, lieux d'intérêt, aérodromes) y prennent les couleurs de leurs classes.
