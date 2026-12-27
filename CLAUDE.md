@@ -4,10 +4,20 @@ Plugin QGIS (PyQGIS, QGIS 4, Python 3.12) qui écrit un profil GeoLeaf-JS depuis
 Spécification et roadmap : dans le dépôt voisin `geoleaf-js`, `_docs_projet/vision/CDC_plugin-qgis.md`
 et `_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md`. Aucun statut de sprint ici.
 
+Dépôt GitHub : `geoleaf/qgis`, privé jusqu'à la publication du plugin, puis public avec son historique.
+
+## Où lire
+
+- `.claude/rules/workflow.md` (enchaînement des skills, tailles, Git), `code-python.md` (propreté, sécurité),
+  `qgis-plugin.md` (QGIS 4 et dépôt officiel). Lire celle qui convient **avant** de créer un fichier.
+- `.claude/kit.md` : chemins et commandes des skills de session (`/plan-sprint`, `/feature`, `/maj-cdc`,
+  `/roadmap`, `/fin-session`). Ces skills sont des copies de `~/dev/platform/claude/skills` : jamais modifiés ici.
+- `docs/README.md` : index des documents.
+
 ## Règles
 
-- `geoleaf_studio/profile/` n'importe jamais `qgis` : cette partie se teste seule. `reader/` et
-  `plugin.py` portent tout ce qui dépend de QGIS.
+- `geoleaf_studio/profile/` et `output/` n'importent jamais `qgis` : cette partie se teste seule. `reader/`
+  et `plugin.py` portent tout ce qui dépend de QGIS.
 - `geoleaf_studio/contract/` et `tests/fixtures/qml-oracle/` sont des **copies** : `make contract`
   les refait depuis un commit de GeoLeaf-JS, on ne les modifie jamais à la main.
 - Ce que le style QGIS a et que GeoLeaf ne reçoit pas devient une `Loss`, montrée à l'utilisateur.
@@ -21,8 +31,9 @@ et `_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md`. Aucun statut de sprin
 
 ## Contrôles
 
-`make check` à chaque commit ; `make test-qgis` si `reader/`, `output/` ou `plugin.py` change ;
-`make parity` si `schema.py` ou le contrat change. Pas de CI distante.
+`make hooks` une fois après le clone. `make check` à chaque commit (le hook pre-commit en fait l'essentiel) ; `make test-qgis` si `reader/`, `output/` ou `plugin.py` change ;
+`make parity` si `schema.py` ou le contrat change ; `make package` si le paquet ou `metadata.txt` change.
+Pas de CI distante ni de workflow GitHub.
 
 `tools/install.sh` copie le plugin dans le profil QGIS de Windows ; QGIS le relit après rechargement.
 Un essai dans QGIS ouvert (serveur MCP) crée son propre `QgsProject()` et ne touche pas à celui de Mattieu.
