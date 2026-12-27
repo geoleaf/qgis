@@ -1,0 +1,2410 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "geoleaf/layer-config",
+    "title": "GeoLeaf Layer Config",
+    "description": "Per-layer configuration file (layers/*/[name]_config.json). Defines data source, styles, popup, table, clustering. Strict schema (PRF-SCHEMA, Profile Contract v1). Polymorphic / plugin-extended blocks (data, popup.fields, sidepanelConfig.detailLayout, realtimeLayer, write) stay permissive — see PROFILE_CONTRACT_SPEC §7. ⚠️ There is no `formSchema` key: capture is a projection of the single field list (`attributes.fields[].edit`), which is strict rather than permissive. Aliases geometryType↔geometry and tooltipMode↔tooltip.mode are tolerated.",
+    "$comment": "Every `required` inside a conditional or combinator branch (`if`, `then`, `anyOf`, `contains`…) names its keys in that branch's `properties`, as `true`. The marker constrains nothing; without it, ajv's `strictRequired` refuses to compile the schema. The repository's validator compiles every schema under `strict: true`.",
+    "type": "object",
+    "required": ["id"],
+    "additionalProperties": false,
+    "patternProperties": {
+        "^_comment": {}
+    },
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "id": {
+            "type": "string",
+            "description": "Unique layer identifier. Must match the key in layers.json."
+        },
+        "label": {
+            "type": "string",
+            "description": "Display label shown in the layer manager."
+        },
+        "labels": {
+            "$ref": "#/definitions/labelConfig",
+            "description": "Map labels declared on the layer itself — the same object as a style file's `label`, with the same meaning. A style that carries its own `label` object keeps priority; this block applies otherwise, including when the default style file is missing. `visibleByDefault` defaults to false, as in a style file."
+        },
+        "zIndex": {
+            "type": "number",
+            "description": "Rendering z-order. Higher values render on top."
+        },
+        "geometry": {
+            "type": "string",
+            "enum": [
+                "polygon",
+                "polyline",
+                "line",
+                "point",
+                "multipolygon",
+                "multiline",
+                "multipoint",
+                "fill-extrusion",
+                "mixed"
+            ],
+            "description": "Geometry type of this layer's features. `mixed` is for a vector-tile layer whose source-layer holds points, lines and polygons at once — it is refused on any other layer, where it names no geometry."
+        },
+        "geometryType": {
+            "type": "string",
+            "enum": [
+                "polygon",
+                "polyline",
+                "line",
+                "point",
+                "multipolygon",
+                "multiline",
+                "multipoint",
+                "fill-extrusion",
+                "mixed"
+            ],
+            "description": "Root-level alias of `geometry`. Canonical form READ BY THE CODE (editor layer-dropdown.ts, storage data-fetching.ts) — do NOT migrate. Enum mirrors `geometry` (gate-safe: profile values ⊆ enum)."
+        },
+        "interactiveShape": {
+            "type": "boolean",
+            "description": "Whether features are clickable/hoverable."
+        },
+        "interaction": {
+            "type": "object",
+            "description": "How a click or a hover lands on the layer's features.",
+            "additionalProperties": false,
+            "patternProperties": { "^_comment": {} },
+            "properties": {
+                "lineHitTolerance": {
+                    "oneOf": [
+                        { "type": "number", "minimum": 0 },
+                        { "type": "boolean", "const": false }
+                    ],
+                    "description": "Pixels on each side of a line's axis that a click or a hover still lands on the line: a transparent band, twice as wide, is drawn under it. Lines only — a polygon is clicked through its fill. `0` or `false`: the drawn stroke only. Absent: `ui.lineHitTolerance`, else 6. Ignored when `interactiveShape` is false."
+                }
+            }
+        },
+        "showIconsOnMap": {
+            "type": "boolean",
+            "description": "Show custom icons on the map (requires taxonomy icon config)."
+        },
+        "showInLayerManager": {
+            "type": "boolean",
+            "default": true,
+            "description": "`false` keeps the layer out of the layer manager, and out of it only: the layer still loads, follows its theme's visibility, keeps its legend and stays drivable through `GeoLeaf.GeoJSON` / `GeoLeaf.Layers`. For a layer that must not be offered as a toggle (a snapping support, a computation layer). A section left with no listed layer is not created — unless `layerManagerConfig.sections` declares it, in which case its title shows with no rows."
+        },
+        "themeable": {
+            "type": "boolean",
+            "default": true,
+            "description": "`false` puts the layer out of the themes' reach: applying a theme neither hides it for not listing it, nor changes its visibility or style when it lists it. For a technical layer whose visibility no theme decides (a clustering support, a computation layer) — typically paired with `showInLayerManager: false`, which leaves no toggle to switch it back on. Its visibility stays drivable through `GeoLeaf.GeoJSON` / `GeoLeaf.Layers`."
+        },
+        "searchable": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fields"],
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "description": "Makes the layer findable by `GeoLeaf.Layers.search` — and by the geocoding search box when its `provider` lists `layers` — on the feature's id and on `fields`. Searches what the map holds, so it works off-network for a layer read from the device store; a layer never loaded, or a vector-tile layer, is not found. Accents, case and word order are ignored. Absent: the layer is never searched.",
+            "properties": {
+                "fields": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "description": "Property names searched besides the id, bare (`ref`) or dotted (`properties.ref`). The first non-empty one is what a result displays."
+                }
+            }
+        },
+        "edition": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What this layer permits, PER OPERATION. Replaces the pair `enableEdition`/`enableEditionFull`: the second name did not mean what it said — it was read once usefully, as `canDelete()`, so \"full edition\" was in fact the right to DELETE. ⚠️ ABSENT MEANS REFUSED, and so does an empty object: declaring the block grants nothing. Each key is independent — `update` does not imply `delete`, `create` does not imply `update`. Deriving one from another is the exact mechanism by which the old pair acquired a name that lied. The permission is enforced on EVERY write path, online included: the editor's persistence factory wraps every adapter it returns with a gate that consults `GeoLeaf.Storage.mayEdit()` before choosing a route — `online`, `offline` and `auto` modes alike, whatever the write dialect. ⚠️ The editor toolbar gates its delete TOOL on its own `enabledTools`, never on the layer — the button may be offered where the write is refused.",
+            "properties": {
+                "create": {
+                    "type": "boolean",
+                    "description": "Right to create a feature. Absent or false = refused."
+                },
+                "update": {
+                    "type": "boolean",
+                    "description": "Right to modify an existing feature. Absent or false = refused."
+                },
+                "delete": {
+                    "type": "boolean",
+                    "description": "Right to delete a feature — what `enableEditionFull` actually gated."
+                },
+                "accuracyField": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Property the capture's GPS accuracy (metres) is written into, when the position came from the device rather than a map tap. ⚠️ DECLARATIVE ON PURPOSE, and inert until set: `buildCollectionBody` only copies the keys `write.properties` whitelists, so a property no profile declared is dropped on the wire — an undeclared magic key would look like it worked and reach nothing. Naming the field here is what makes the intent, the whitelist and the server column line up. ⚠️ Nothing is written for a point placed by tapping the map: attributing a GPS precision to a finger-placed position would be a false measurement, which is worse than a missing one. The value must also appear in `write.properties` for it to reach the server."
+                }
+            }
+        },
+        "editableGeometryTypes": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "enum": ["Point", "LineString", "Polygon"]
+            },
+            "description": "Allowed geometry types for edition, in CANONICAL GeoJSON casing. ⚠️ This is NOT the same vocabulary as `geometry`/`geometryType`, which are domain lowercase — the two are deliberately kept apart (contracts/attributes.contract.ts: GeometryCanonicalType vs GeometryDomainName). The editor maps a drawing mode back to this casing (editor mode-names.ts geometryTypeForMode), so a lowercase value here matches nothing and drops the layer out of the edition picker with no error. The enum is what makes that failure loud."
+        },
+        "plugin": {
+            "type": "string",
+            "description": "Optional plugin tag associated with this layer."
+        },
+        "defaultVisible": {
+            "type": "boolean",
+            "default": true,
+            "description": "FlatGeobuf layers only (`plugin: \"flatgeobuf\"`): whether the layer is visible once loaded. Read by the plugin's loader, and by nothing else — the schema refuses the key on any other layer, whose visibility belongs to the themes (`layers[].visible`)."
+        },
+        "cluster": {
+            "type": "boolean",
+            "default": false,
+            "description": "FlatGeobuf layers only (`plugin: \"flatgeobuf\"`): point clustering on or off. Read by the plugin's loader, and by nothing else — the schema refuses the key on any other layer, where clustering is the `clustering` object. The plugin does not read `clustering`."
+        },
+        "colorMap": {
+            "type": "array",
+            "minItems": 256,
+            "maxItems": 256,
+            "items": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": { "type": "integer", "minimum": 0, "maximum": 255 }
+            },
+            "description": "COG layers only (`plugin: \"cog\"`): colour table of a single-band image — 256 entries `[r, g, b, a]`, each channel an integer from 0 to 255. The lowest value of the image takes entry 0, the highest entry 255. Absent: greyscale. Read by the plugin's loader, and by nothing else — the schema refuses the key on any other layer."
+        },
+        "type": {
+            "type": "string",
+            "description": "Optional layer type tag."
+        },
+        "inlineData": {
+            "type": "object",
+            "description": "A layer born empty: an EMPTY GeoJSON FeatureCollection that makes the layer exist at boot without any request, its features written afterwards by the host with `Layers.setData`. Read by the GeoJSON loader (`loader/profile.ts`) and by the theme applier (`theme-applier/deferred.ts`). ⚠️ Empty only: a profile is a static document, and features frozen into it are what `dataFile` exists to avoid — a payload is handed over at runtime (`Layers.create`), never declared here.",
+            "required": ["type", "features"],
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "type": {
+                    "const": "FeatureCollection",
+                    "description": "Always `FeatureCollection`."
+                },
+                "features": {
+                    "type": "array",
+                    "maxItems": 0,
+                    "description": "Always empty: the features are written at runtime with `Layers.setData`."
+                }
+            }
+        },
+        "data": {
+            "type": "object",
+            "description": "Data source configuration. Extensible block (local GeoJSON, remote URL, vector tiles, realtime, OGC…) — kept permissive.",
+            "additionalProperties": true,
+            "properties": {
+                "directory": {
+                    "type": "string",
+                    "description": "Relative directory containing data files (local layers)."
+                },
+                "file": {
+                    "type": "string",
+                    "description": "GeoJSON filename, relative to `data.directory` — or an absolute http(s) URL (an open-data link, another server), used as-is."
+                },
+                "dataUrl": {
+                    "type": "string",
+                    "description": "Remote GeoJSON URL fetched by the core loader (WFS, opendata APIs). Read by the GeoJSON loader's `_resolveLayerUrl` and by the theme applier's `_resolveDataFilePath`."
+                },
+                "url": {
+                    "type": "string",
+                    "description": "Source URL of a PLUGIN-BACKED layer (e.g. flatgeobuf), resolved by the plugin rather than the core loader. ⚠️ NOT an alias of `dataUrl`: the theme applier's `_resolveDataFilePath` reads it ONLY when `plugin` is set, and falls through to `dataUrl` otherwise. The two keys select two different loaders — merging them would break the plugin path."
+                },
+                "attribution": {
+                    "type": "string",
+                    "description": "Where the layer's data comes from — the producer, the dataset. Shown in the map's attribution while the layer is drawn, followed by `licence`: \"© IGN France — BD TOPO · Licence Ouverte 2.0\". HTML is cleaned: inline formatting and links with a safe URL are kept. A raster layer's `raster.attribution`, when given, stands for it."
+                },
+                "licence": {
+                    "type": "string",
+                    "description": "The licence of the layer's data (\"Licence Ouverte 2.0\", \"ODbL\"). Shown in the map's attribution while the layer is drawn, after `attribution` — alone when the layer declares no credit."
+                },
+                "format": {
+                    "type": "string",
+                    "deprecated": true,
+                    "description": "No effect: nothing reads it, the format of a source is inferred. Still accepted so that existing profiles stay valid."
+                },
+                "limit": {
+                    "type": "number"
+                },
+                "autoRefresh": {
+                    "type": ["boolean", "number"]
+                },
+                "vectorTiles": {
+                    "type": "object",
+                    "description": "Optional vector tile source (MVT).",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "tilesDirectory": {
+                            "type": "string"
+                        },
+                        "tilesUrl": {
+                            "type": "string",
+                            "description": "Remote tile URL — MVT template ({z}/{x}/{y}) or .pmtiles file."
+                        },
+                        "layerName": {
+                            "type": "string"
+                        },
+                        "minZoom": {
+                            "type": "number"
+                        },
+                        "maxNativeZoom": {
+                            "type": "number"
+                        },
+                        "maxZoom": {
+                            "type": "number"
+                        },
+                        "interactive": {
+                            "type": "boolean"
+                        },
+                        "scheme": {
+                            "type": "string",
+                            "enum": ["xyz", "tms"],
+                            "description": "Tile grid scheme (vector-tiles.ts). \"xyz\" (MapLibre default, y-down) or \"tms\" (y-up — e.g. IGN Géoplateforme)."
+                        }
+                    }
+                },
+                "ogcApi": {
+                    "type": "object",
+                    "description": "OGC API Features source — when present, the layer is loaded from an OGC API Features endpoint (single-layer.ts → _loadFromOgcApi).",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "required": ["url"],
+                    "properties": {
+                        "cursorPath": {
+                            "type": "string",
+                            "description": "Dot-path to the next-page cursor in the response envelope (e.g. \"pagination.next_cursor\"). Consulted before the standard links[rel=next] relation; when absent, that relation drives pagination alone. The resolved value must be an absolute http(s) URL — anything else stops pagination with a warning."
+                        },
+                        "url": {
+                            "type": "string",
+                            "description": "Base endpoint URL of the OGC API Features service (may include the collection items path)."
+                        },
+                        "collectionId": {
+                            "type": "string",
+                            "description": "Collection id appended as /collections/{id}/items when `url` lacks the items path."
+                        },
+                        "bbox": {
+                            "type": "array",
+                            "items": {
+                                "type": "number"
+                            },
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "description": "BBox filter [minLon, minLat, maxLon, maxLat] (WGS-84)."
+                        },
+                        "maxFeatures": {
+                            "type": "number",
+                            "description": "Max features accumulated across pages (anti-DoS). Default 10000, which is also the maximum: a larger value is read as 10000."
+                        },
+                        "limit": {
+                            "type": "number",
+                            "description": "Features per page (limit query param). Default 1000; never above `maxFeatures`."
+                        },
+                        "autoRefresh": {
+                            "type": "boolean",
+                            "description": "Re-fetch on moveend (viewport bbox). Default false."
+                        },
+                        "autoRefreshDebounce": {
+                            "type": "number",
+                            "description": "Debounce (ms) for moveend refreshes. Default 300."
+                        },
+                        "headers": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "Additional HTTP request headers (e.g. Authorization)."
+                        }
+                    }
+                },
+                "raster": {
+                    "type": "object",
+                    "description": "Raster overlay source: an image drawn as a LAYER — ranked by `zIndex` among the vector layers, switched by themes, shown in the layer manager and the legend. Not a basemap: the basemap stays alone of its kind. `kind` selects the source; each kind accepts its own keys only. Loaded by the in-core `raster-layer` capability.",
+                    "$comment": "The keys of each kind mirror the basemap blocks they share a resolver with (`wms`, `wmts`, `imageSource` in basemaps.schema.json): `kernel/basemaps/wmts-resolver.ts` and `kernel/basemaps/image-source.ts` read them for both. `offline` is refused on an `image` source: the offline preparation enumerates tiles only, and an image declared offline would be missing in the field without a word. The cases live in `packages/core/__tests__/config/layer-raster-schema.test.ts`.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "required": ["kind"],
+                    "properties": {
+                        "kind": {
+                            "type": "string",
+                            "enum": ["xyz", "wms", "wmts", "image"],
+                            "description": "Source kind: `xyz` (tile URL template, also TMS through `scheme`), `wms` (GetMap requested tile by tile), `wmts` (tile URL resolved from GetCapabilities, as for basemaps), `image` (one georeferenced image, placed by its four corners)."
+                        },
+                        "url": {
+                            "type": "string",
+                            "description": "`xyz`: tile URL template ({z}/{x}/{y}, optional {s}). `wms`: service base URL, without query string. `image`: image URL (http, https or data), or a `geoleaf-<name>://` address a plugin registered with the engine."
+                        },
+                        "tiles": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "minItems": 1,
+                            "description": "`xyz` only: explicit tile URLs, instead of `url`."
+                        },
+                        "subdomains": {
+                            "type": ["string", "array"],
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "`xyz` only: values of `{s}` in `url`."
+                        },
+                        "scheme": {
+                            "type": "string",
+                            "enum": ["xyz", "tms"],
+                            "description": "`xyz` only: tile grid scheme, y-down (`xyz`, default) or y-up (`tms`)."
+                        },
+                        "tileSize": {
+                            "type": "number",
+                            "description": "Tile size in pixels, for `xyz`, `wms` and `wmts`. Default 256."
+                        },
+                        "layers": {
+                            "type": "string",
+                            "description": "`wms` only, required: comma-separated WMS layer names."
+                        },
+                        "version": {
+                            "type": "string",
+                            "description": "`wms` only: WMS version. Default `1.3.0`."
+                        },
+                        "crs": {
+                            "type": "string",
+                            "description": "`wms` only: coordinate reference system of the request. Default `EPSG:3857`."
+                        },
+                        "format": {
+                            "type": "string",
+                            "description": "`wms` and `wmts`: image MIME type. Default `image/png`."
+                        },
+                        "transparent": {
+                            "type": "boolean",
+                            "description": "`wms` only: transparent background. Default true."
+                        },
+                        "styles": {
+                            "type": "string",
+                            "description": "`wms` only: comma-separated WMS style names. Default empty."
+                        },
+                        "getCapabilitiesUrl": {
+                            "type": "string",
+                            "description": "`wmts` only, required: URL of the GetCapabilities document."
+                        },
+                        "layer": {
+                            "type": "string",
+                            "description": "`wmts` only: WMTS layer identifier. The first layer when omitted."
+                        },
+                        "tileMatrixSet": {
+                            "type": "string",
+                            "description": "`wmts` only: TileMatrixSet identifier. The first one when omitted."
+                        },
+                        "coordinates": {
+                            "type": "array",
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "items": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": {
+                                    "type": "number"
+                                }
+                            },
+                            "description": "`image` only, required: the image corners as [lng, lat], in the order top-left, top-right, bottom-right, bottom-left."
+                        },
+                        "opacity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Initial opacity, 0 to 1. Default 1. The layer manager's slider starts from it."
+                        },
+                        "blend": {
+                            "type": "string",
+                            "enum": [
+                                "normal",
+                                "multiply",
+                                "color",
+                                "luminosity",
+                                "plus-lighter",
+                                "screen",
+                                "overlay",
+                                "difference",
+                                "exclusion",
+                                "soft-light",
+                                "hard-light",
+                                "darken",
+                                "lighten",
+                                "color-dodge",
+                                "color-burn",
+                                "hue",
+                                "saturation"
+                            ],
+                            "description": "Blend mode of the layer with what lies under it (MapLibre `raster-layer-blend`, engine 6.22 or later), for every kind. One value for the whole layer, not interpolated by zoom. Omitted, the layer draws over (`normal`)."
+                        },
+                        "attribution": {
+                            "type": "string",
+                            "description": "Credit shown in the map attribution, in place of `data.attribution`; `data.licence` follows it."
+                        },
+                        "minZoom": {
+                            "type": "number",
+                            "description": "Zoom under which the layer is not drawn."
+                        },
+                        "maxZoom": {
+                            "type": "number",
+                            "description": "Zoom above which the layer is not drawn."
+                        },
+                        "legendUrl": {
+                            "type": "string",
+                            "description": "Legend image of the layer: an image URL, or `auto` on a `wms` source to ask the service for it (GetLegendGraphic). An image that fails to load removes the entry, never the legend."
+                        },
+                        "offline": {
+                            "type": "boolean",
+                            "description": "Tiled kinds only (`xyz`, `wms`, `wmts`): the offline preparation downloads the layer's tiles within `offlineBounds`, like an offline basemap. Refused on `image`."
+                        },
+                        "offlineBounds": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["north", "south", "east", "west"],
+                            "properties": {
+                                "north": {
+                                    "type": "number"
+                                },
+                                "south": {
+                                    "type": "number"
+                                },
+                                "east": {
+                                    "type": "number"
+                                },
+                                "west": {
+                                    "type": "number"
+                                }
+                            },
+                            "description": "Extent of the tiles prepared offline. Required when `offline` is true."
+                        },
+                        "cacheMinZoom": {
+                            "type": "number",
+                            "description": "Lowest zoom prepared offline. Default: `minZoom`, else 1."
+                        },
+                        "cacheMaxZoom": {
+                            "type": "number",
+                            "description": "Highest zoom prepared offline. Default: `maxZoom`, else 15."
+                        }
+                    },
+                    "allOf": [
+                        {
+                            "if": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {
+                                        "const": "xyz"
+                                    }
+                                }
+                            },
+                            "then": {
+                                "type": "object",
+                                "anyOf": [
+                                    {
+                                        "type": "object",
+                                        "required": ["url"],
+                                        "properties": {
+                                            "url": true
+                                        }
+                                    },
+                                    {
+                                        "type": "object",
+                                        "required": ["tiles"],
+                                        "properties": {
+                                            "tiles": true
+                                        }
+                                    }
+                                ],
+                                "properties": {
+                                    "layers": false,
+                                    "version": false,
+                                    "crs": false,
+                                    "format": false,
+                                    "transparent": false,
+                                    "styles": false,
+                                    "getCapabilitiesUrl": false,
+                                    "layer": false,
+                                    "tileMatrixSet": false,
+                                    "coordinates": false
+                                }
+                            }
+                        },
+                        {
+                            "if": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {
+                                        "const": "wms"
+                                    }
+                                }
+                            },
+                            "then": {
+                                "type": "object",
+                                "required": ["url", "layers"],
+                                "properties": {
+                                    "tiles": false,
+                                    "subdomains": false,
+                                    "scheme": false,
+                                    "getCapabilitiesUrl": false,
+                                    "layer": false,
+                                    "tileMatrixSet": false,
+                                    "coordinates": false,
+                                    "url": true,
+                                    "layers": true
+                                }
+                            }
+                        },
+                        {
+                            "if": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {
+                                        "const": "wmts"
+                                    }
+                                }
+                            },
+                            "then": {
+                                "type": "object",
+                                "required": ["getCapabilitiesUrl"],
+                                "properties": {
+                                    "url": false,
+                                    "tiles": false,
+                                    "subdomains": false,
+                                    "scheme": false,
+                                    "layers": false,
+                                    "version": false,
+                                    "crs": false,
+                                    "transparent": false,
+                                    "styles": false,
+                                    "coordinates": false,
+                                    "getCapabilitiesUrl": true
+                                }
+                            }
+                        },
+                        {
+                            "if": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {
+                                        "const": "image"
+                                    }
+                                }
+                            },
+                            "then": {
+                                "type": "object",
+                                "required": ["url", "coordinates"],
+                                "properties": {
+                                    "tiles": false,
+                                    "subdomains": false,
+                                    "scheme": false,
+                                    "tileSize": false,
+                                    "layers": false,
+                                    "version": false,
+                                    "crs": false,
+                                    "format": false,
+                                    "transparent": false,
+                                    "styles": false,
+                                    "getCapabilitiesUrl": false,
+                                    "layer": false,
+                                    "tileMatrixSet": false,
+                                    "offline": false,
+                                    "offlineBounds": false,
+                                    "cacheMinZoom": false,
+                                    "cacheMaxZoom": false,
+                                    "url": true,
+                                    "coordinates": true
+                                }
+                            }
+                        },
+                        {
+                            "if": {
+                                "type": "object",
+                                "required": ["legendUrl"],
+                                "properties": {
+                                    "legendUrl": {
+                                        "const": "auto"
+                                    }
+                                }
+                            },
+                            "then": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {
+                                        "const": "wms"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "if": {
+                                "type": "object",
+                                "required": ["offline"],
+                                "properties": {
+                                    "offline": {
+                                        "const": true
+                                    }
+                                }
+                            },
+                            "then": {
+                                "type": "object",
+                                "required": ["offlineBounds"],
+                                "properties": {
+                                    "offlineBounds": true
+                                }
+                            }
+                        }
+                    ]
+                },
+                "realtime": {
+                    "type": "object",
+                    "description": "Realtime data block (realtime-layer/websocket plugins) — kept permissive (plugin-owned).",
+                    "additionalProperties": true
+                },
+                "headers": {
+                    "type": "object",
+                    "description": "Arbitrary HTTP headers for remote fetches.",
+                    "additionalProperties": true
+                },
+                "mapping": {
+                    "description": "Name of a per-source block declared in mapping.json (string, e.g. \"gbif\"). When set, raw fetched data is normalized to the GeoLeaf POI shape via that block before rendering. (A legacy inline object form is tolerated.)",
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    ]
+                },
+                "itemsPath": {
+                    "type": "string",
+                    "description": "Dot-path to the items array inside a non-array response (e.g. \"results\" for the GBIF Occurrence API). Used with `mapping` when the raw response wraps the array."
+                },
+                "mappingFile": {
+                    "type": "string",
+                    "deprecated": true,
+                    "description": "No effect: nothing reads it on a layer. The mapping file is declared once for the profile, by `Files.mappingFile`, and a layer names its block by `data.mapping`. Still accepted so that existing profiles stay valid."
+                }
+            }
+        },
+        "styles": {
+            "type": "object",
+            "description": "Style references for this layer.",
+            "required": ["directory", "default"],
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "directory": {
+                    "type": "string",
+                    "description": "Relative directory containing style JSON files."
+                },
+                "default": {
+                    "type": "string",
+                    "description": "Filename of the default style (e.g. \"defaut.json\")."
+                },
+                "available": {
+                    "type": "array",
+                    "description": "All available styles for this layer.",
+                    "items": {
+                        "type": "object",
+                        "required": ["id", "file"],
+                        "additionalProperties": false,
+                        "patternProperties": {
+                            "^_comment": {}
+                        },
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "file": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "clustering": {
+            "type": "object",
+            "description": "Point clustering configuration.",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "maxClusterRadius": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "disableClusteringAtZoom": {
+                    "type": "number"
+                },
+                "style": {
+                    "title": "Cluster style",
+                    "type": "object",
+                    "description": "How this layer's clusters are drawn. Each key absent here follows `modules.cluster.style`.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "steps": {
+                            "type": "array",
+                            "minItems": 1,
+                            "description": "Look by number of points: each step applies from its `from` on, in strictly increasing order, the first at 0. Replaced as a whole. Absent: `modules.cluster.style`.",
+                            "items": {
+                                "title": "Cluster step",
+                                "type": "object",
+                                "required": ["from", "fillColor", "radius"],
+                                "additionalProperties": false,
+                                "patternProperties": {
+                                    "^_comment": {}
+                                },
+                                "properties": {
+                                    "from": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "description": "Number of points from which the step applies. 0 for the first step."
+                                    },
+                                    "fillColor": {
+                                        "type": "string",
+                                        "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                        "description": "Colour of the disc."
+                                    },
+                                    "radius": {
+                                        "type": "number",
+                                        "minimum": 2,
+                                        "maximum": 80,
+                                        "description": "Radius of the disc in pixels. The outline adds its own width around it."
+                                    },
+                                    "color": {
+                                        "type": "string",
+                                        "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                        "description": "Outline colour of this step. Absent: the style's `color`."
+                                    }
+                                }
+                            }
+                        },
+                        "fillOpacity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Opacity of the disc. Absent: `modules.cluster.style`."
+                        },
+                        "blur": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Blur of the disc and its outline: above 0, the edge fades out. Absent: `modules.cluster.style`."
+                        },
+                        "color": {
+                            "type": "string",
+                            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                            "description": "Outline colour, for the steps that declare none. Absent: `modules.cluster.style`."
+                        },
+                        "weight": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 30,
+                            "description": "Outline width in pixels. A wide and translucent one draws a halo. Absent: `modules.cluster.style`."
+                        },
+                        "opacity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Outline opacity. Absent: `modules.cluster.style`."
+                        },
+                        "label": {
+                            "type": "object",
+                            "description": "The number drawn on the cluster. Same keys as a layer's labels. Its font is not a key: it comes from the basemap's glyph server.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "color": {
+                                    "type": "string",
+                                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                    "description": "Colour of the number. Keep it readable on every step's `fillColor`. Absent: `modules.cluster.style`."
+                                },
+                                "font": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "patternProperties": {
+                                        "^_comment": {}
+                                    },
+                                    "properties": {
+                                        "sizePt": {
+                                            "type": "number",
+                                            "minimum": 1,
+                                            "maximum": 72,
+                                            "description": "Size of the number in points. Absent: `modules.cluster.style`."
+                                        }
+                                    }
+                                },
+                                "buffer": {
+                                    "type": "object",
+                                    "description": "Halo around the number.",
+                                    "additionalProperties": false,
+                                    "patternProperties": {
+                                        "^_comment": {}
+                                    },
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "description": "Draws the halo. Absent: `modules.cluster.style`."
+                                        },
+                                        "color": {
+                                            "type": "string",
+                                            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                            "description": "Colour of the halo. Absent: `modules.cluster.style`."
+                                        },
+                                        "sizePx": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 10,
+                                            "description": "Width of the halo in pixels. Absent: `modules.cluster.style`."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "table": {
+            "type": "object",
+            "description": "Data table panel configuration.",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "columns": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["field"],
+                        "additionalProperties": false,
+                        "patternProperties": {
+                            "^_comment": {}
+                        },
+                        "properties": {
+                            "field": {
+                                "type": "string"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "sortable": {
+                                "type": "boolean"
+                            },
+                            "width": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": ["string", "number", "date"],
+                                "description": "How the cell is formatted: `number` in the active language's digits (thousands separated), `date` as a local date (an ISO string or epoch milliseconds). Unset, the value is shown as it comes."
+                            }
+                        }
+                    }
+                },
+                "searchFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "defaultSort": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "field": {
+                            "type": "string"
+                        },
+                        "order": {
+                            "type": "string",
+                            "enum": ["asc", "desc"]
+                        }
+                    }
+                }
+            }
+        },
+        "realtimeLayer": {
+            "type": "object",
+            "description": "Read by nothing: @geoleaf-plugins/realtime-layer takes its per-layer configuration from `data.realtime`. Kept only so that a layer which already sets this key is not refused.",
+            "additionalProperties": true
+        },
+        "write": {
+            "type": "object",
+            "description": "Per-layer write target: where this layer's edits are pushed. Declared per layer because on many backends each layer is a distinct collection. Shape mirrors contracts/sync.contract.ts (LayerWriteTarget) and what the persistence adapters actually read.",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "required": ["enabled"],
+            "$comment": "`endpoint` is required ONLY when `enabled` is true, and the condition is not a convenience. When the deploy build unbinds a layer from the development backend, it deletes `endpoint` and sets `enabled` back to false. An unconditional `required` would make that intended output invalid against this very schema. The condition keeps what matters: an ACTIVE write target without a URL is still an error.",
+            "if": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
+            "then": { "properties": { "endpoint": true }, "required": ["endpoint"] },
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Gate — only `true` lets the drain send. A layer whose write target is absent, disabled or without an `endpoint` still KEEPS the edits made on it, locally; the drain then sets each one aside as `layerNoLongerWritable`, until the target is enabled and the edits are requeued."
+                },
+                "endpoint": {
+                    "type": "string",
+                    "description": "URL edits are pushed to."
+                },
+                "dialect": {
+                    "type": "string",
+                    "enum": ["rest", "collection"],
+                    "default": "collection",
+                    "description": "`collection` (the default, and the only one the offline queue sends): rows addressed by query filters — `POST {endpoint}`, `PATCH` and `DELETE {endpoint}?id=eq.<id>` with the freshness marker as a filter — carrying a flat body of the whitelisted properties, the geometry under `geometryProperty` and the client identity `local_id`; authentication is the connector's. `rest`: spoken by the editor plugin's ONLINE adapter only — `POST|PUT|DELETE {api.baseUrl}/features[/<id>]?layerId=<layer>` with a `{ feature, layerId }` body, addressed by the plugin's own `api.baseUrl` — and a layer declaring it has its offline writes set aside under `dialectNotSupported`. Exactly the two the code dispatches on: a third value would be indistinguishable from a typo. The full wire contract is `packages/core/docs/SERVER_CONTRACT.md`."
+                },
+                "auth": {
+                    "type": "string",
+                    "enum": ["bearer", "none"],
+                    "description": "How the endpoint is authenticated. `none`: it takes no credential — the connector plugin attaches no token to the layer's writes, even under its base URL. `bearer`: it requires a session — while no session is open the capture stays queued instead of being sent without one. Absent: the request goes out, with the connector's token when it falls under its base URL. The core sends no authentication header of its own. `csrf` was removed in core 3.4.0 with the CSRF module, which no server could verify."
+                },
+                "geometryProperty": {
+                    "type": "string",
+                    "default": "geom",
+                    "description": "Property key carrying the geometry in a `collection` body."
+                },
+                "properties": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Whitelist of property keys sent in a `collection` body. Absent: EVERY property of the feature is sent. Nothing checks that the list names the fields the form edits (`edit`) or `edition.accuracyField`: a field left out is edited on the device and never reaches the server."
+                }
+            }
+        },
+        "legends": {
+            "type": "object",
+            "description": "Legend file references for this layer (unused by current profiles).",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "directory": {
+                    "type": "string",
+                    "description": "Relative directory containing legend JSON files.",
+                    "default": "legends"
+                },
+                "default": {
+                    "type": "string",
+                    "description": "Filename of the default legend."
+                }
+            }
+        },
+        "capabilities": {
+            "type": "object",
+            "description": "Plugin capability bindings keyed by capability id. `feature-info` is typed below because it is the LEGACY attribute model, superseded by the root `attributes` block: it stays valid for the migration window (both shapes are live) and disappears with the dry switch. Any other capability id stays opaque and plugin-owned.",
+            "additionalProperties": true
+        },
+        "attributes": {
+            "type": "object",
+            "description": "The layer's attribute model: one list of fields, two projections (`display` for reading, `edit` for capture). Lives at the layer root rather than under `capabilities` so the edition rule below stays pure JSON Schema and no entry can outlive its layer. Types mirror contracts/attributes.contract.ts.",
+            "additionalProperties": false,
+            "required": ["fields"],
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "titleField": {
+                    "type": "string",
+                    "description": "Names one entry of `fields`, by its `field` path. That field becomes the title of each surface it is displayed on: a popup or a side panel whose `display.surfaces` does not list it opens without a title."
+                },
+                "fields": {
+                    "type": "array",
+                    "description": "The fields, in declaration order.",
+                    "items": {
+                        "$ref": "#/definitions/attributeField"
+                    }
+                }
+            }
+        },
+        "offline": {
+            "type": "object",
+            "description": "Per-layer offline READ declaration. `enabled: true` makes the layer loader read its entities from the IndexedDB `features` store instead of refetching. ⚠️ Declares a READ, never write access: pull never grants editability, which is decided by the layer's online edition flags alone. A layer whose store is empty falls back to the network, so declaring is safe before the first pull.",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "required": ["enabled"],
+            "$comment": "`maxFeatures` is required AS SOON AS `enabled` is true, and the reason is not rigour: without the key, the OGC API loader falls back to its default cap of 10 000 (`DEFAULT_MAX_FEATURES`, `packages/core/src/kernel/geojson/loader/ogc-api-loader.ts`), and a larger layer is served truncated, SILENTLY — the map looks complete. Requiring the declaration makes the integrator choose the cap when enabling offline, rather than suffer it. The requirement is anchored on `enabled`, not on `source`. ⚠️ The cap itself bounds the PULL only: the local read returns whatever the store holds, so on a layer that declares no `offline.source`, `maxFeatures` and `maxAgeMs` have no effect. The repository's own offline layers all declare the key, so its negative cases live in `packages/core/__tests__/config/offline-maxfeatures-opposability.test.ts`.",
+            "if": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
+            "then": { "properties": { "maxFeatures": true }, "required": ["maxFeatures"] },
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Gate. When false or absent the layer always loads from the network."
+                },
+                "maxFeatures": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Hard cap on entities pulled for this layer (LayerSyncConfig.maxFeatures), and REQUIRED as soon as `enabled` is true. Without it the OGC loader falls back to its own default of 10 000 and a larger layer is truncated in silence. The loader cuts at the bound and reports it through the collection's `truncated` member; the pull reads that member and cuts nothing itself."
+                },
+                "maxAgeMs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Staleness threshold in milliseconds. A layer whose last successful pull is older than this is reported `pulledStale` by GeoLeaf.Storage.getSyncReport(). ⚠️ Deliberately WITHOUT a default: absent means a pulled layer is reported `pulled` forever. Inventing a default would make the report raise staleness warnings no integrator asked for and none could silence — a status that cannot be computed is not guessed."
+                },
+                "source": {
+                    "type": "object",
+                    "description": "Where `GeoLeaf.Storage.pullLayer()` fetches this layer's entities — an OGC API Features collection. 🛑 Deliberately NOT `data.ogcApi`, and the reason is measured: `data.*` is the DISPLAY source, and the loader's `data.ogcApi` early exit returns before the local-read branch, silently bypassing the very store this pull fills. `loader/profile.ts` also drops a layer whose only source is `ogcApi`. After a pull, the display source IS the local store — the two are different by nature.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "required": ["url"],
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "description": "Landing URL of the OGC API Features service (e.g. https://host/ogc). The collection path is appended from `collectionId`."
+                        },
+                        "collectionId": {
+                            "type": "string",
+                            "description": "Collection to pull. Defaults to the layer id when absent."
+                        },
+                        "versionProperty": {
+                            "type": "string",
+                            "description": "Feature property carrying the per-entity freshness marker recorded as VersionMarker (kind `timestamp`), which the sync compares. Defaults to `updated_at`. Declarable because it varies by backend — the sync contract names `updated_at` and `write_date` among the forms it has seen."
+                        },
+                        "delta": {
+                            "type": "object",
+                            "description": "Declares that the source serves CHANGES and DELETIONS, so a pull after a complete one asks only for what changed. Absent, every pull is complete (the fallback): it rewrites only the entities whose `versionProperty` changed, and removes from the device the synchronised ones it no longer returns. Present, once a complete pull of the same source and extent has recorded the greatest marker it was served, the next pull sends OGC API Features `datetime=<marker>/..` and removes the tombstones it receives — it removes nothing else, since a delta answers only what changed. What the server must guarantee is written in `packages/core/docs/SERVER_CONTRACT.md`.",
+                            "$comment": "Both keys are required together, and the reason is not rigour: a freshness filter without tombstones would NEVER see a deletion — the layer would keep forever what the server deleted, with nothing to say so. `freshness` is a one-value enum: `datetime` is the only temporal filter OGC API Features Part 1 requires of a server, and the key leaves room for a second mechanism without a rename. Negative cases in `packages/core/__tests__/config/offline-delta-opposability.test.ts`.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "required": ["freshness", "deletedProperty"],
+                            "properties": {
+                                "freshness": {
+                                    "type": "string",
+                                    "enum": ["datetime"],
+                                    "description": "How the source filters by freshness. `datetime`: the OGC API Features Part 1 parameter, as an open interval `<marker>/..`, closed at its start. The server's temporal property for this collection must be the `versionProperty` marker."
+                                },
+                                "deletedProperty": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Property whose presence marks a served entity as DELETED — a tombstone. Set (anything but absent, `null` or `false`), the entity is never written, and its synchronised copy leaves the device; a copy holding local work is kept for the write queue."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "join": {
+            "type": "object",
+            "description": "Attribute join: a table without geometry (CSV or JSON) joined to this layer's features by a shared code. The table is read when the layer loads; the joined fields read like native properties. A join report (`geoleaf:join:report`) says what was joined and what was not, on both sides; it cannot be switched off. Requires the `join` capability in the bundle — without it the layer loads without the joined values and a warning says so.",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "table": {
+                    "type": "object",
+                    "description": "Where the table is, and how to read it.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "`https:` URL, or a relative path read from the profile folder (a path beginning with `profiles/` is read from the page, unless it names this very profile). Read without credentials."
+                        },
+                        "format": {
+                            "type": "string",
+                            "enum": ["csv", "json"],
+                            "description": "Table format. A SDMX-CSV file is a CSV."
+                        },
+                        "delimiter": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1,
+                            "default": ",",
+                            "description": "CSV only — the field separator."
+                        },
+                        "itemsPath": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "JSON only — dot path to the array of rows; a numeric segment indexes an array. Absent: the document itself is the array."
+                        },
+                        "decimal": {
+                            "type": "string",
+                            "enum": [".", ","],
+                            "default": ".",
+                            "description": "Decimal separator of the numeric cells."
+                        },
+                        "limits": {
+                            "type": "object",
+                            "description": "Per-layer override of the size limits. A limit can be moved, never switched off.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "maxBytes": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Bytes read from the network, counted on the stream itself."
+                                },
+                                "maxRows": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Data rows, header excluded."
+                                },
+                                "maxColumns": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Columns of the header."
+                                },
+                                "maxCellLength": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Characters in one cell."
+                                }
+                            }
+                        }
+                    },
+                    "required": ["url", "format"]
+                },
+                "on": {
+                    "type": "object",
+                    "description": "The key on each side.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "feature": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The feature property that carries the code."
+                        },
+                        "table": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The table column that carries the code."
+                        }
+                    },
+                    "required": ["feature", "table"]
+                },
+                "where": {
+                    "type": "object",
+                    "description": "Rows kept before the join, by equality on dimension columns: one admitted value, or a list of them, per column. A long table (one row per territory, measure and period) needs it, or every key is a duplicate.",
+                    "propertyNames": {
+                        "not": {
+                            "enum": ["__proto__", "constructor", "prototype"]
+                        }
+                    },
+                    "additionalProperties": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "minItems": 1
+                            }
+                        ]
+                    }
+                },
+                "keys": {
+                    "type": "object",
+                    "description": "Explicit key normalization, per side. Only surrounding spaces are trimmed implicitly.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "feature": {
+                            "type": "object",
+                            "description": "Explicit key normalization for one side. Literal operations only: no regular expression is accepted from a profile. Applied in this order: unwrap, trim (always), stripPrefix, case, padStart; `ignore` is compared to the result.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "stripPrefix": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "description": "Literal prefixes removed from the start of the key — the first that matches."
+                                },
+                                "padStart": {
+                                    "type": "object",
+                                    "description": "Left padding, for the leading zeros a spreadsheet drops.",
+                                    "additionalProperties": false,
+                                    "patternProperties": {
+                                        "^_comment": {}
+                                    },
+                                    "properties": {
+                                        "length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 64,
+                                            "description": "Target length."
+                                        },
+                                        "char": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 1,
+                                            "default": "0",
+                                            "description": "Padding character."
+                                        }
+                                    },
+                                    "required": ["length"]
+                                },
+                                "case": {
+                                    "type": "string",
+                                    "enum": ["upper", "lower"],
+                                    "description": "Case folding."
+                                },
+                                "unwrap": {
+                                    "type": "boolean",
+                                    "default": false,
+                                    "description": "A one-element array becomes its element."
+                                },
+                                "ignore": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "description": "Sentinel keys that never join, counted apart in the report."
+                                }
+                            }
+                        },
+                        "table": {
+                            "type": "object",
+                            "description": "Explicit key normalization for one side. Literal operations only: no regular expression is accepted from a profile. Applied in this order: unwrap, trim (always), stripPrefix, case, padStart; `ignore` is compared to the result.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "stripPrefix": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "description": "Literal prefixes removed from the start of the key — the first that matches."
+                                },
+                                "padStart": {
+                                    "type": "object",
+                                    "description": "Left padding, for the leading zeros a spreadsheet drops.",
+                                    "additionalProperties": false,
+                                    "patternProperties": {
+                                        "^_comment": {}
+                                    },
+                                    "properties": {
+                                        "length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 64,
+                                            "description": "Target length."
+                                        },
+                                        "char": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 1,
+                                            "default": "0",
+                                            "description": "Padding character."
+                                        }
+                                    },
+                                    "required": ["length"]
+                                },
+                                "case": {
+                                    "type": "string",
+                                    "enum": ["upper", "lower"],
+                                    "description": "Case folding."
+                                },
+                                "unwrap": {
+                                    "type": "boolean",
+                                    "default": false,
+                                    "description": "A one-element array becomes its element."
+                                },
+                                "ignore": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "description": "Sentinel keys that never join, counted apart in the report."
+                                }
+                            }
+                        }
+                    }
+                },
+                "fields": {
+                    "type": "object",
+                    "description": "The fields added to each feature, named by the key of this object — never by the source header. A field named like an existing property replaces it, and the report lists it.",
+                    "minProperties": 1,
+                    "propertyNames": {
+                        "not": {
+                            "enum": ["__proto__", "constructor", "prototype"]
+                        }
+                    },
+                    "additionalProperties": {
+                        "type": "object",
+                        "description": "One joined field.",
+                        "additionalProperties": false,
+                        "patternProperties": {
+                            "^_comment": {}
+                        },
+                        "properties": {
+                            "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The table column it is read from."
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": ["number", "string"],
+                                "description": "Converted once, when the table is read; an unreadable cell becomes null and is counted."
+                            },
+                            "kind": {
+                                "type": "string",
+                                "enum": ["rate", "count"],
+                                "description": "What a number counts: a rate, or a raw count."
+                            }
+                        },
+                        "required": ["column", "type"]
+                    }
+                },
+                "recode": {
+                    "type": "object",
+                    "description": "A correspondence table between two vintages of codes (a merged territory, a renumbered one), supplied by the integrator and read like `join.table`. Applied after the key normalization, on one side, by exact match: a source with two different targets, and a target that is itself rewritten (a chain, a cycle), are refused and listed in the report. A row whose two codes are equal rewrites nothing. A table that cannot be read rewrites no key; the join goes on and the report says why.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "table": {
+                            "type": "object",
+                            "description": "Where the correspondence table is, and how to read it: the keys of `join.table` but `decimal`, a correspondence table carrying codes only.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "`https:` URL, or a relative path read from the profile folder (a path beginning with `profiles/` is read from the page, unless it names this very profile). Read without credentials."
+                                },
+                                "format": {
+                                    "type": "string",
+                                    "enum": ["csv", "json"],
+                                    "description": "Table format. A SDMX-CSV file is a CSV."
+                                },
+                                "delimiter": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1,
+                                    "default": ",",
+                                    "description": "CSV only — the field separator."
+                                },
+                                "itemsPath": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "JSON only — dot path to the array of rows; a numeric segment indexes an array. Absent: the document itself is the array."
+                                },
+                                "limits": {
+                                    "type": "object",
+                                    "description": "Per-layer override of the size limits. A limit can be moved, never switched off.",
+                                    "additionalProperties": false,
+                                    "patternProperties": {
+                                        "^_comment": {}
+                                    },
+                                    "properties": {
+                                        "maxBytes": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "description": "Bytes read from the network, counted on the stream itself."
+                                        },
+                                        "maxRows": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "description": "Data rows, header excluded."
+                                        },
+                                        "maxColumns": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "description": "Columns of the header."
+                                        },
+                                        "maxCellLength": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "description": "Characters in one cell."
+                                        }
+                                    }
+                                }
+                            },
+                            "required": ["url", "format"]
+                        },
+                        "from": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The column of the codes to rewrite, normalized by the rule of the rewritten side."
+                        },
+                        "to": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The column of the codes they become, normalized by the rule of the other side."
+                        },
+                        "apply": {
+                            "type": "string",
+                            "enum": ["feature", "table"],
+                            "default": "feature",
+                            "description": "The side whose keys are rewritten. After a merge, on the feature side each former outline receives the merged territory's values (a count included); on the table side the former rows meet as duplicates, refused."
+                        }
+                    },
+                    "required": ["table", "from", "to"]
+                }
+            },
+            "required": ["table", "on", "fields"]
+        }
+    },
+    "allOf": [
+        {
+            "$comment": "A `join` enriches the features the loader holds in memory. A plugin-backed layer (FlatGeobuf) and a vector-tile layer hold none: the join would be ignored, and the joined fields absent from the style, the popup and the filter without a word. Refused here, and said in the console by the loader for a definition that reaches it unvalidated. `required` in the `if` is what keeps a layer WITHOUT `join` from matching vacuously.",
+            "if": { "type": "object", "required": ["join"], "properties": { "join": true } },
+            "then": {
+                "not": {
+                    "anyOf": [
+                        { "required": ["plugin"], "properties": { "plugin": true } },
+                        {
+                            "required": ["data"],
+                            "properties": {
+                                "data": {
+                                    "type": "object",
+                                    "required": ["vectorTiles"],
+                                    "properties": {
+                                        "vectorTiles": {
+                                            "type": "object",
+                                            "required": ["enabled"],
+                                            "properties": { "enabled": { "const": true } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "$comment": "`defaultVisible` and `cluster` are the FlatGeobuf plugin's own keys: its loader reads them, no other does. Declared at the root because the schema is closed, and confined here so that a GeoJSON layer cannot carry a key nothing would read — the class the closed schema exists to refuse. `required` in the `if` is what keeps a layer WITHOUT `plugin` from matching vacuously. The negative cases live in `packages/core/__tests__/config/layer-show-in-layer-manager-schema.test.ts`.",
+            "if": {
+                "type": "object",
+                "required": ["plugin"],
+                "properties": { "plugin": { "const": "flatgeobuf" } }
+            },
+            "else": {
+                "properties": { "defaultVisible": false, "cluster": false }
+            }
+        },
+        {
+            "$comment": "`colorMap` is the COG plugin's own key: its loader reads it, no other does. Declared at the root for the reason `defaultVisible` and `cluster` are, and confined the same way. The cases live in `packages/core/__tests__/config/layer-show-in-layer-manager-schema.test.ts`.",
+            "if": {
+                "type": "object",
+                "required": ["plugin"],
+                "properties": { "plugin": { "const": "cog" } }
+            },
+            "else": {
+                "properties": { "colorMap": false }
+            }
+        },
+        {
+            "$comment": "`mixed` is a geometry only a VECTOR-TILE layer can mean: the adapter builds a fill, a line and a circle sub-layer over one source-layer. Anywhere else it names no geometry family, so the legend, the editor and the offline selector would have nothing to read. The `if` asks for a tile block that names its URL — without `tilesUrl` the layer falls back to GeoJSON — and `required` at each level is what keeps a layer WITHOUT a tile block from matching vacuously. The cases live in `packages/core/__tests__/config/layer-geometry-mixed-schema.test.ts`.",
+            "if": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "required": ["vectorTiles"],
+                        "properties": {
+                            "vectorTiles": {
+                                "type": "object",
+                                "required": ["tilesUrl"],
+                                "properties": { "tilesUrl": true }
+                            }
+                        }
+                    }
+                }
+            },
+            "else": {
+                "properties": {
+                    "geometry": { "not": { "const": "mixed" } },
+                    "geometryType": { "not": { "const": "mixed" } }
+                }
+            }
+        },
+        {
+            "$comment": "A field in edition obliges its layer to declare BOTH its editability (`edition.update: true`) and its write target (`write`). Pure schema, no script: `required` in the `if` is what stops a layer WITHOUT attributes from matching vacuously. Anchored on `update` and NOT on `create`, deliberately: `edit` on an attribute describes modifying an EXISTING value, so anchoring on `create` would let a layer that can only create declare fields it will never be able to edit. The repository's profiles only exercise the positive case; the negative ones live in `packages/core/__tests__/config/attributes-opposability.test.ts`.",
+            "if": {
+                "type": "object",
+                "required": ["attributes"],
+                "properties": {
+                    "attributes": {
+                        "type": "object",
+                        "required": ["fields"],
+                        "properties": {
+                            "fields": {
+                                "type": "array",
+                                "contains": {
+                                    "type": "object",
+                                    "properties": { "edit": true },
+                                    "required": ["edit"]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "then": {
+                "required": ["edition", "write"],
+                "properties": {
+                    "write": true,
+                    "edition": {
+                        "type": "object",
+                        "required": ["update"],
+                        "properties": {
+                            "update": {
+                                "const": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "$comment": "A raster layer is an image, not features: every block that reads features, styles them or writes them has nothing to act on, and the layer would ignore it without a word. Refused together, with the data blocks of another kind of layer. `required` in the `if` is what keeps a layer WITHOUT `data.raster` from matching vacuously. The cases live in `packages/core/__tests__/config/layer-raster-schema.test.ts`.",
+            "if": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "required": ["raster"],
+                        "properties": {
+                            "raster": true
+                        }
+                    }
+                }
+            },
+            "then": {
+                "type": "object",
+                "properties": {
+                    "styles": false,
+                    "join": false,
+                    "cluster": false,
+                    "clustering": false,
+                    "table": false,
+                    "write": false,
+                    "offline": false,
+                    "plugin": false,
+                    "realtimeLayer": false,
+                    "inlineData": false,
+                    "edition": false,
+                    "editableGeometryTypes": false,
+                    "attributes": false,
+                    "labels": false,
+                    "searchable": false,
+                    "geometry": false,
+                    "geometryType": false
+                },
+                "not": {
+                    "type": "object",
+                    "properties": {
+                        "data": {
+                            "anyOf": [
+                                {
+                                    "type": "object",
+                                    "required": ["file"],
+                                    "properties": {
+                                        "file": true
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "required": ["dataUrl"],
+                                    "properties": {
+                                        "dataUrl": true
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "required": ["url"],
+                                    "properties": {
+                                        "url": true
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "required": ["directory"],
+                                    "properties": {
+                                        "directory": true
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "required": ["vectorTiles"],
+                                    "properties": {
+                                        "vectorTiles": true
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "required": ["ogcApi"],
+                                    "properties": {
+                                        "ogcApi": true
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    ],
+    "definitions": {
+        "labelConfig": {
+            "type": "object",
+            "description": "Label/text configuration for map features of this layer.",
+            "required": ["enabled"],
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Enable/disable these labels."
+                },
+                "visibleByDefault": {
+                    "type": "boolean",
+                    "description": "Labels visible on layer load without user action. When set, it WINS over the caller: a plugin asking for its labels (routing's step numbers) is overridden by `false`. When absent, the caller decides — shown if it asks for them, hidden until the user toggles them otherwise."
+                },
+                "maxPitch": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 85,
+                    "description": "Tilt of the map, in degrees, above which these labels are hidden (MapLibre `[\"pitch\"]` in the label layer's filter, engine 6.22 or later). Not `map.maxPitch`, which caps how far the camera tilts. Absent: labels at every tilt."
+                },
+                "field": {
+                    "type": "string",
+                    "description": "GeoJSON properties field name to display as label text."
+                },
+                "font": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "sizePt": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 72,
+                            "default": 9,
+                            "description": "Label text size in points, mapped to MapLibre `text-size`. Absent: 12 px, which is 9 pt. It is the only font key: the font stack comes from the loaded map style."
+                        }
+                    }
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "default": "#000000"
+                },
+                "opacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 1
+                },
+                "buffer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "color": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$",
+                            "default": "#ffffff"
+                        },
+                        "sizePx": {
+                            "type": "number",
+                            "minimum": 0,
+                            "default": 2
+                        }
+                    }
+                },
+                "offset": {
+                    "type": "object",
+                    "description": "Label placement relative to the feature — LIVE (mapped to MapLibre text-anchor + text-radial-offset by _buildLabelOffsetLayout). Absent, or placement 'center', renders exactly as before: no anchor property is emitted at all.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "placement": {
+                            "type": "string",
+                            "enum": [
+                                "center",
+                                "top",
+                                "bottom",
+                                "left",
+                                "right",
+                                "top-left",
+                                "top-right",
+                                "bottom-left",
+                                "bottom-right"
+                            ],
+                            "default": "center",
+                            "description": "Side the LABEL sits on, NOT the MapLibre anchor (whose vocabulary is the opposite: a label above its feature anchors by its 'bottom'). The renderer holds the conversion table."
+                        },
+                        "distancePx": {
+                            "type": "number",
+                            "minimum": 0,
+                            "default": 12,
+                            "description": "Gap in CSS pixels between the feature and the nearest edge of the text box; converted to ems of text-size. Ignored when placement is 'center'. Rule of thumb: at least the marker radius plus 3 px, or half the drawn icon height. Below roughly 0.3 x text-size the engine's baseline correction cancels it out."
+                        }
+                    }
+                }
+            }
+        },
+        "attributeChoice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "label"],
+            "properties": {
+                "value": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "attributeTableColumn": {
+            "type": "object",
+            "description": "A table column. Columns belong to the layer, rows to the feature — a per-feature column set would make the table irregular and give the whitelist no fixed shape to validate.",
+            "additionalProperties": false,
+            "required": ["key", "label"],
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "attributeOptions": {
+            "type": "object",
+            "description": "Per-widget extras. Every key here is read by a field-renderer component, EXCEPT `locale` (date) and `format` (number), which are declared by the contract and land with the rendering slice, and the six `action` keys, which are read by the core popup renderer — field-renderer has no action component. `additionalProperties: false` is what turns a typo into a build error instead of silence.",
+            "$comment": "⚠️ Known asymmetry: this definition is FLAT, so the schema checks 'is this key known at all', not 'is this key legal for this widget' — while the TypeScript contract IS per widget (`AttributeWidgetOptions[W]`). A legal key on the wrong widget is therefore accepted; it is inert at render, since a renderer reads the keys it knows and ignores the others. A typo, the dangerous case, is refused. Per-widget rules exist only where an option or a widget choice is load-bearing, in `attributeField.allOf`.",
+            "additionalProperties": false,
+            "properties": {
+                "actionId": {
+                    "type": "string",
+                    "description": "`action` only — identifier carried in the emitted event. Opaque to the core: never interpreted, only forwarded."
+                },
+                "addLabel": {
+                    "type": "string"
+                },
+                "confirm": {
+                    "type": "string",
+                    "description": "`action` only — literal confirmation text shown before the event is emitted."
+                },
+                "confirmKey": {
+                    "type": "string",
+                    "description": "`action` only — i18n key of the confirmation text. Takes precedence over `confirm`."
+                },
+                "labelKey": {
+                    "type": "string",
+                    "description": "`action` only — i18n key of the button's text, resolved in the active language. Takes precedence over the field's `label`, shown when no dictionary holds the key."
+                },
+                "payloadFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "`action` only — whitelist of properties joined to the emitted event. ⚠️ Without it, NO property is joined: the event is a document event any script on the page can listen to, so the default goes to confidentiality."
+                },
+                "requiresPlugin": {
+                    "type": "string",
+                    "description": "`action` only — the button is NOT rendered when the named plugin is absent."
+                },
+                "variant": {
+                    "type": "string",
+                    "enum": ["primary", "secondary", "danger"],
+                    "description": "`action` only — visual weight of the button: `primary` is the filled accent button (also the look of a button declaring none), `secondary` and `danger` are outlined. Rendered as the `gl-poi-popup__action--<variant>` modifier plus `data-gl-variant`; the legacy `capabilities.feature-info` descriptor carries the same key flat."
+                },
+                "columns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/attributeTableColumn"
+                    }
+                },
+                "currencies": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "emptyLabel": {
+                    "type": "string"
+                },
+                "fetchOptions": {
+                    "type": "string",
+                    "description": "URL of a JSON array `[{ value, label }]` — the choices of a `dropdown`, loaded instead of `options`. Kept on the device for off-network use: by the offline preparation, and by any form opened online; read from the device first, refreshed behind the answer while online. An `options` list declared beside it is the fallback when the list cannot load."
+                },
+                "firstDay": {
+                    "type": "string",
+                    "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["integer", "decimal"]
+                },
+                "halfStars": {
+                    "type": "boolean"
+                },
+                "locale": {
+                    "type": "string"
+                },
+                "max": {
+                    "type": ["number", "string"]
+                },
+                "maxCount": {
+                    "type": "number"
+                },
+                "maxItems": {
+                    "type": "number"
+                },
+                "maxLength": {
+                    "type": "number"
+                },
+                "maxReviews": {
+                    "type": "number"
+                },
+                "maxRows": {
+                    "type": "number"
+                },
+                "maxSizeMb": {
+                    "type": "number",
+                    "description": "Taille VISÉE après compression, en Mo (défaut 5). Une image plus lourde est redimensionnée et recompressée pour tenir sous cette borne ; elle n'est refusée que si elle dépasse 5 fois cette valeur AVANT compression, ou si elle dépasse encore après. ⚠️ C'était d'abord un plafond de refus sec — une photo de téléphone (4 à 12 Mo) était alors refusée sans recours."
+                },
+                "maxStars": {
+                    "type": "number"
+                },
+                "maxTags": {
+                    "type": "number"
+                },
+                "min": {
+                    "type": ["number", "string"]
+                },
+                "minItems": {
+                    "type": "number"
+                },
+                "minTags": {
+                    "type": "number"
+                },
+                "multiple": {
+                    "type": "boolean"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/attributeChoice"
+                    }
+                },
+                "ordered": {
+                    "type": "boolean"
+                },
+                "placeholder": {
+                    "type": "string"
+                },
+                "prefix": {
+                    "type": "string"
+                },
+                "restricted": {
+                    "type": "boolean"
+                },
+                "rows": {
+                    "type": "number"
+                },
+                "showLabel": {
+                    "type": "boolean"
+                },
+                "step": {
+                    "type": "number"
+                },
+                "suffix": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "uploadEndpoint": {
+                    "type": "string"
+                }
+            }
+        },
+        "attributeField": {
+            "type": "object",
+            "description": "One field. `primitive` says what the value IS, `widget` says how it is shown or captured — two columns, because a single 'representation' column would give the whitelist below nothing to confront.",
+            "additionalProperties": false,
+            "required": ["field", "label", "primitive", "widget"],
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "description": "Dotted path to the value inside the feature (e.g. \"properties.statut\")."
+                },
+                "label": {
+                    "type": "string"
+                },
+                "primitive": {
+                    "type": "string",
+                    "enum": ["string", "number", "boolean", "string[]", "object", "object[]"],
+                    "description": "What the value IS in the GeoJSON. ⚠️ `badge`, `link` and `price` hold OBJECTS, not scalars — handing one to a plain text renderer is what produces `[object Object]`."
+                },
+                "widget": {
+                    "type": "string",
+                    "enum": [
+                        "action",
+                        "badge",
+                        "checkbox",
+                        "coordinates",
+                        "date",
+                        "dropdown",
+                        "email",
+                        "gallery",
+                        "hours",
+                        "image",
+                        "link",
+                        "list",
+                        "longtext",
+                        "metric",
+                        "number",
+                        "phone",
+                        "price",
+                        "radio",
+                        "rating",
+                        "reviews",
+                        "table",
+                        "tags",
+                        "text",
+                        "url"
+                    ],
+                    "description": "23 components registered by field-renderer, plus `action` — which is NOT one: field-renderer has no action component. It is a core-only reading widget, a button emitting `geoleaf:popup:action`. This list is the reference vocabulary; the core render tables align on it."
+                },
+                "computed": {
+                    "type": "string",
+                    "enum": [
+                        "geometry.length",
+                        "geometry.area",
+                        "geometry.centroid",
+                        "geometry.vertexCount"
+                    ],
+                    "description": "Fills the value from the drawn geometry instead of from user input."
+                },
+                "options": {
+                    "$ref": "#/definitions/attributeOptions"
+                },
+                "display": {
+                    "type": "object",
+                    "description": "Reading projection. Omitted when the field is capture-only.",
+                    "additionalProperties": false,
+                    "required": ["surfaces"],
+                    "properties": {
+                        "mode": {
+                            "type": "string",
+                            "enum": ["rendered", "raw"],
+                            "default": "rendered",
+                            "description": "There is deliberately no mode delegating reading to field-renderer: capture is its role, reading belongs to the core."
+                        },
+                        "surfaces": {
+                            "type": "array",
+                            "uniqueItems": true,
+                            "items": {
+                                "type": "string",
+                                "enum": ["tooltip", "popup", "sidepanel"]
+                            },
+                            "description": "The three surfaces are addressable one by one. A single 'displayed yes/no' boolean is refused: it could not express 'in the side panel, not in the tooltip'."
+                        },
+                        "emptyText": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "description": "Text shown in place of an empty value, e.g. 'No data'. Omitted, an empty field is left out of the surface. Meant for a field whose absence is information (a joined field on a feature without a table row). Never applied to the title."
+                        },
+                        "presentation": {
+                            "type": "object",
+                            "description": "Presentation modifiers that belong to the SURFACE, not to the value — which is why they are not per-widget options.",
+                            "additionalProperties": false,
+                            "properties": {
+                                "accordion": {
+                                    "type": "boolean",
+                                    "description": "Wraps the field in a collapsible section. Side panel only."
+                                },
+                                "defaultOpen": {
+                                    "type": "boolean",
+                                    "description": "Whether that collapsible section starts open. Meaningless without `accordion`."
+                                },
+                                "emphasis": {
+                                    "type": "string",
+                                    "enum": ["title", "category", "subcategory"],
+                                    "description": "The ONLY three values the render code branches on, out of the 29 the legacy `FieldStyle` union declared. The other 26 produced neither a branch nor a CSS class — measured, and the reason they are not carried over."
+                                },
+                                "hero": {
+                                    "type": "boolean",
+                                    "description": "Lifts an image out of the field flow, as a header image. `image` widget, side panel only."
+                                },
+                                "label": {
+                                    "type": "boolean",
+                                    "description": "Shows the field's label beside its value, on the popup, the side panel and the tooltip. A bare value reads well when the title says what it is; a measure does not. Opt-in, so no existing surface changes."
+                                }
+                            }
+                        }
+                    }
+                },
+                "edit": {
+                    "type": "object",
+                    "description": "Capture projection. Declaring it on ANY field obliges the layer to declare `edition.update: true` and `write` (a rule at the root of this schema). `widget` and `options` are OVERRIDES: absent, the capture reuses the field-level pair, which is why they are optional rather than required.",
+                    "$comment": "⚠️ Why a SECOND (widget, options) pair rather than a derivation from the display one: `AttributeWidgetOptions` is indexed BY WIDGET. `BadgeOptions` is `{placeholder?}` and has nowhere to hold a choice list; `DropdownOptions` carries `options`. One `widget` slot therefore admits exactly one typed options bag, so two projections that need two widgets need two pairs — a hard-coded badge→dropdown table could not supply a field's choices, and a widget field-renderer does not know falls back SILENTLY to its `text` component. Aligning the display widget on the capture one would cost the coloured pill a badge is read as. So `edit` is a real projection, symmetric with `display`.",
+                    "additionalProperties": false,
+                    "dependencies": {
+                        "options": ["widget"]
+                    },
+                    "properties": {
+                        "required": {
+                            "type": "boolean"
+                        },
+                        "widget": {
+                            "type": "string",
+                            "description": "Capture widget, when it differs from the reading one. `action` is absent from this list on purpose: field-renderer registers no action component, so it has no capture form at all.",
+                            "enum": [
+                                "badge",
+                                "checkbox",
+                                "coordinates",
+                                "date",
+                                "dropdown",
+                                "email",
+                                "gallery",
+                                "hours",
+                                "image",
+                                "link",
+                                "list",
+                                "longtext",
+                                "metric",
+                                "number",
+                                "phone",
+                                "price",
+                                "radio",
+                                "rating",
+                                "reviews",
+                                "table",
+                                "tags",
+                                "text",
+                                "url"
+                            ]
+                        },
+                        "options": {
+                            "$ref": "#/definitions/attributeOptions",
+                            "description": "Options of the CAPTURE widget. `dependencies` above makes `widget` mandatory alongside it — an options bag with no capture widget would be typed by the reading widget, that is, by something other than what it configures."
+                        }
+                    }
+                }
+            },
+            "anyOf": [
+                {
+                    "$comment": "A field neither read (`display`) nor captured (`edit`) has no reason to be declared. A field that is only a table column is named by `table.columns[]`, which needs no entry here.",
+                    "properties": { "display": true },
+                    "required": ["display"]
+                },
+                {
+                    "properties": { "edit": true },
+                    "required": ["edit"]
+                }
+            ],
+            "allOf": [
+                {
+                    "$comment": "The whitelist of legal (primitive, widget) pairs, grouped by primitive: one branch per primitive rather than one per widget, because the constraint IS the pair. The same branches constrain `edit.widget` as well: the captured value has the same `primitive` as the read one, so the pair table is the same table. Stating it in the same branches is what stops the two projections from drifting apart.",
+                    "if": {
+                        "properties": {
+                            "primitive": {
+                                "const": "string"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "widget": {
+                                "enum": [
+                                    "action",
+                                    "badge",
+                                    "date",
+                                    "dropdown",
+                                    "email",
+                                    "image",
+                                    "link",
+                                    "longtext",
+                                    "phone",
+                                    "price",
+                                    "radio",
+                                    "text",
+                                    "url"
+                                ]
+                            },
+                            "edit": {
+                                "type": "object",
+                                "properties": {
+                                    "widget": {
+                                        "$comment": "The ONE branch where capture is narrower than reading, and the reason is the value SHAPE: `badge` captures `{label, color}`, `link` captures `{href, label?}`, `price` captures an amount object — handing any of them a `string` property writes an object into a scalar column, which `write.properties` then ships flat to the backend. Reading tolerates the scalar (widget-dispatch.ts `textOfBadge`/`textOfLink` branch on the type, deliberately); capture cannot.",
+                                        "enum": [
+                                            "date",
+                                            "dropdown",
+                                            "email",
+                                            "image",
+                                            "longtext",
+                                            "phone",
+                                            "radio",
+                                            "text",
+                                            "url"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "$comment": "A field whose READING widget holds an object (`badge`, `link`, `price`) while its value is a `string` MUST name its capture widget explicitly. Without this, `edit` with no `widget` inherits the reading one and silently captures an object into a scalar.",
+                    "if": {
+                        "type": "object",
+                        "required": ["widget", "edit"],
+                        "properties": {
+                            "primitive": {
+                                "const": "string"
+                            },
+                            "widget": {
+                                "enum": ["badge", "link", "price"]
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "edit": {
+                                "type": "object",
+                                "properties": { "widget": true },
+                                "required": ["widget"]
+                            }
+                        }
+                    }
+                },
+                {
+                    "$comment": "`action` carries its own option rule: without `actionId` the button renders nothing at all, so a field declaring it is a silent no-op. And it is display-only — field-renderer registers no action component, and a button is a gesture, not a value to type in.",
+                    "if": {
+                        "properties": {
+                            "widget": {
+                                "const": "action"
+                            }
+                        },
+                        "required": ["widget"]
+                    },
+                    "then": {
+                        "required": ["options"],
+                        "not": {
+                            "required": ["edit"]
+                        },
+                        "properties": {
+                            "options": {
+                                "type": "object",
+                                "properties": { "actionId": true },
+                                "required": ["actionId"]
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "primitive": {
+                                "const": "number"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "widget": {
+                                "enum": ["metric", "number", "rating"]
+                            },
+                            "edit": {
+                                "type": "object",
+                                "properties": {
+                                    "widget": {
+                                        "enum": ["metric", "number", "rating"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "primitive": {
+                                "const": "boolean"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "widget": {
+                                "enum": ["checkbox"]
+                            },
+                            "edit": {
+                                "type": "object",
+                                "properties": {
+                                    "widget": {
+                                        "enum": ["checkbox"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "primitive": {
+                                "const": "string[]"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "widget": {
+                                "enum": ["checkbox", "gallery", "list", "tags"]
+                            },
+                            "edit": {
+                                "type": "object",
+                                "properties": {
+                                    "widget": {
+                                        "enum": ["checkbox", "gallery", "list", "tags"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "primitive": {
+                                "const": "object"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "widget": {
+                                "enum": ["badge", "coordinates", "hours", "link", "price"]
+                            },
+                            "edit": {
+                                "type": "object",
+                                "properties": {
+                                    "widget": {
+                                        "$comment": "Identical to the reading list, and that is the point: here the value IS an object, so `badge` and `link` capture the very shape they read. The narrowing lives in the `string` branch only.",
+                                        "enum": ["badge", "coordinates", "hours", "link", "price"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "primitive": {
+                                "const": "object[]"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "widget": {
+                                "enum": ["reviews", "table"]
+                            },
+                            "edit": {
+                                "type": "object",
+                                "properties": {
+                                    "widget": {
+                                        "enum": ["reviews", "table"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

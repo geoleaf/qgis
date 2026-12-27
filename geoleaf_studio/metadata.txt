@@ -1,0 +1,17 @@
+[general]
+name=GeoLeaf Studio
+qgisMinimumVersion=4.0
+qgisMaximumVersion=4.99
+description=Turns the layers and styles of a QGIS project into a complete GeoLeaf profile
+about=Tick the layers and styles of your project and write a GeoLeaf-JS profile, ready to host. Early development: not for production.
+version=0.0.1
+author=Mattieu Pottier
+email=
+repository=
+homepage=https://geoleaf.dev
+tracker=
+license=GPL-2.0-or-later
+category=Web
+tags=geoleaf,web map,maplibre,geojson,export
+experimental=True
+deprecated=False

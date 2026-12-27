@@ -1,0 +1,488 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "geoleaf/profile",
+    "title": "GeoLeaf Profile",
+    "description": "profile.json — core profile metadata and configuration. UI, basemaps, search and table config live in separate files referenced via the Files section. Strict schema (PRF-SCHEMA, Profile Contract v1): additionalProperties:false on fixed-shape objects, _comment* tolerated. modules.<id> blocks stay open (plugin-owned, INV-CONFIG).",
+    "type": "object",
+    "required": ["id", "map"],
+    "additionalProperties": false,
+    "patternProperties": {
+        "^_comment": {}
+    },
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "id": {
+            "type": "string",
+            "description": "Unique profile identifier. Must match the directory name."
+        },
+        "label": {
+            "type": "string",
+            "description": "Human-readable profile label."
+        },
+        "displayLabel": {
+            "type": "string",
+            "description": "Short label shown in the profile switcher (capability `profile-switcher`). Optional — falls back to `label`, then to the profile id. Kept separate from `label` because the latter is descriptive ('Réseau ferroviaire France') where a selector needs to be terse ('France Rail')."
+        },
+        "icon": {
+            "type": "string",
+            "description": "Emoji of the profile, harvested into `data.availableProfiles` and returned by `GeoLeaf.ProfileSwitcher.list()`. The selector does not draw it: an option holds text only, and a screen reader spelled the emoji out. Optional."
+        },
+        "listed": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether the profile appears in the profile switcher (capability `profile-switcher`). `false` keeps it deployed and bootable — by `localStorage['gl-profile']` or the `profile` boot option — but out of the list: a test bench, a profile being written. Read at deploy time, when `data.availableProfiles` is harvested. The active profile (`data.activeProfile`) must stay listed."
+        },
+        "listOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Position of the profile in the profile switcher, ascending. Optional — profiles without it come after those that have it, by id. Read at deploy time, when `data.availableProfiles` is harvested."
+        },
+        "description": {
+            "type": "string",
+            "description": "Profile description."
+        },
+        "bundleFile": {
+            "type": "string",
+            "description": "INJECTÉE PAR LE BUILD, jamais écrite à la main : nom du bundle de configuration agrégé, déposé à côté de ce fichier par l'étape de groupage. ⚠️ Elle n'existe que dans les profils DÉPLOYÉS ; un profil de `profiles/` qui la porte est le signe qu'un artefact a été recopié vers la source. Déclarée ici parce que le schéma est `additionalProperties: false` et que le profil déployé doit valider — sans quoi le build produit, à chaque exécution, un artefact que le schéma du dépôt interdit."
+        },
+        "version": {
+            "type": "string",
+            "description": "Profile version (SemVer).",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "Files": {
+            "type": "object",
+            "description": "Relative paths to companion config files loaded at startup (profile layout v2: config/core/*.json + config/plugins/<moduleId>.json).",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "themesFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the themes file (layout v2: config/core/themes.json)."
+                },
+                "layersFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the layers registry (layout v2: config/core/layers.json)."
+                },
+                "basemapsFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the basemaps file (layout v2: config/core/basemaps.json)."
+                },
+                "uiFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the UI config file (layout v2: config/core/ui.json)."
+                },
+                "featuresFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the core features file (mapOptions…) — spread at the merged profile root (layout v2: config/core/features.json)."
+                },
+                "mappingFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the POI data normalization mapping (multi-source named blocks — layout v2: config/core/mapping.json). Consumed by ConfigNormalizer for layers declaring data.mapping."
+                },
+                "modules": {
+                    "type": "object",
+                    "description": "Module id -> plugin config file path (layout v2: config/plugins/<moduleId>.json). Each file content is merged into modules.<id> (Plugin Contract v1, INV-CONFIG).",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "map": {
+            "type": "object",
+            "description": "Map view configuration. Required, with the extent the map starts on: `bounds`, or `center` with `zoom` - the core creates no map without one.",
+            "anyOf": [
+                { "required": ["bounds"], "properties": { "bounds": true } },
+                { "required": ["center", "zoom"], "properties": { "center": true, "zoom": true } }
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "bounds": {
+                    "type": "array",
+                    "description": "Geographic bounds [[south, west], [north, east]], in degrees: latitudes within ±90, longitudes within ±360.",
+                    "items": {
+                        "type": "array",
+                        "items": [
+                            { "type": "number", "minimum": -90, "maximum": 90 },
+                            { "type": "number", "minimum": -360, "maximum": 360 }
+                        ],
+                        "minItems": 2,
+                        "maxItems": 2
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "center": {
+                    "type": "array",
+                    "description": "Starting centre [latitude, longitude], in degrees.",
+                    "items": [
+                        { "type": "number", "minimum": -90, "maximum": 90 },
+                        { "type": "number", "minimum": -360, "maximum": 360 }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "zoom": {
+                    "type": "number"
+                },
+                "maxZoom": {
+                    "type": "number"
+                },
+                "minZoom": {
+                    "type": "number"
+                },
+                "initialMaxZoom": {
+                    "type": "number",
+                    "description": "Ceiling on the zoom of the initial framing: a map that starts on an extent - `map.bounds`, or the `view.bounds` of the start theme - never frames closer than this zoom. Only a declared key caps. It caps neither the user's zoom (`maxZoom` does) nor a later theme switch, and has no effect when the map starts on a centre and a zoom."
+                },
+                "padding": {
+                    "description": "Map padding in pixels - array [horizontal, vertical] (left and right, then top and bottom; only the first two numbers are read) or object {top, right, bottom, left}, an edge it does not name being 0.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 4
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "top": {
+                                    "type": "number"
+                                },
+                                "right": {
+                                    "type": "number"
+                                },
+                                "bottom": {
+                                    "type": "number"
+                                },
+                                "left": {
+                                    "type": "number"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "positionFixed": {
+                    "type": "boolean"
+                },
+                "boundsMargin": {
+                    "type": "number"
+                },
+                "sky": {
+                    "type": "object",
+                    "description": "Sky, horizon and fog of the tilted map, the default of every basemap: replaces the `sky` of the basemap style and is put back after each basemap switch. Constant values only. With a sky the engine fogs the ground even without a 3D terrain: `fogGroundBlend: 1` keeps it clear.",
+                    "additionalProperties": false,
+                    "patternProperties": { "^_comment": {} },
+                    "properties": {
+                        "skyColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$",
+                            "description": "Color of the sky (`sky-color`). Engine default: `#88C6FC`."
+                        },
+                        "horizonColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$",
+                            "description": "Color of the horizon (`horizon-color`). Engine default: `#ffffff`."
+                        },
+                        "fogColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$",
+                            "description": "Color of the fog (`fog-color`). Engine default: `#ffffff`."
+                        },
+                        "fogGroundBlend": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Where the fog starts on the ground (`fog-ground-blend`): 0 at the camera, 1 at the horizon - no fog on the ground. Engine default: 0.5."
+                        },
+                        "horizonFogBlend": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Blend of the fog into the horizon (`horizon-fog-blend`). Engine default: 0.8."
+                        },
+                        "skyHorizonBlend": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Blend of the sky into the horizon (`sky-horizon-blend`). Engine default: 0.8."
+                        },
+                        "atmosphereBlend": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Blend of the atmosphere seen from far out (`atmosphere-blend`). Engine default: 0.8."
+                        }
+                    }
+                },
+                "maxPitch": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 85,
+                    "description": "Maximum map pitch in degrees (0-85). MapLibre default: 60."
+                },
+                "target": {
+                    "type": "string",
+                    "description": "Id of the HTML element that hosts the map, without `#` - it is resolved with `document.getElementById`, not as a CSS selector. Read by `GeoLeaf.boot()`; absent, the boot looks for `geoleaf-map`. `GeoLeaf.mount()` hosts the map in the element it is given and does not read this key."
+                },
+                "id": {
+                    "type": "string",
+                    "description": "Alias of `target`, read only when `target` is absent."
+                }
+            }
+        },
+        "performance": {
+            "type": "object",
+            "description": "Loading tuning. One key: the three once documented here (`maxConcurrentLayers`, `layerLoadDelay`, `fitBoundsOnThemeChange`) have no reader and are refused.",
+            "additionalProperties": false,
+            "patternProperties": { "^_comment": {} },
+            "properties": {
+                "themeBatchSize": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 6,
+                    "description": "How many layers of a theme are revealed at a time when a theme is applied. Read by the theme applier; absent, 6."
+                }
+            }
+        },
+        "modules": {
+            "type": "object",
+            "description": "Configuration blocks keyed by module id — in-core capabilities such as `offline`, and plugins (Plugin Contract v1, INV-CONFIG). Every block stays additionalProperties:true: the schema does not describe its keys. A block is named below only if something reads it. For a plugin block, neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored.",
+            "additionalProperties": {
+                "type": "object"
+            },
+            "properties": {
+                "offline": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "In-core offline capability — modules.offline.{enabled,cache}. Kept additionalProperties:true (opaque to the schema)."
+                },
+                "editor": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/editor, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "geocoding": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/geocoding, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "measure": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/measure, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "isochrone": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/isochrone, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored. ⚠️ A profile is a served file: no key of a routing engine is ever written here, neither in `endpoint` nor elsewhere — it is given at runtime."
+                },
+                "elevation-profile": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/elevation-profile, whose README lists its keys. Elevation tiles it cannot use — an address that is not https, no attribution — are refused and reported, never replaced in silence; a misspelled key is silently ignored."
+                },
+                "spatial-join": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/spatial-join, whose README lists its keys. A join it cannot run is refused and reported (`GeoLeaf.SpatialJoin.getReport`), never dropped in silence; a misspelled key outside `joins` is silently ignored."
+                },
+                "navigation": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/navigation, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "offline-ui": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "One key is read here, by the core's toolbar guard rather than by the plugin: `showButton` (boolean, default false) shows the cache button of @geoleaf-plugins/offline-ui, with `ui.showCacheButton` as legacy fallback. Nothing else in this block is read, and nothing reports a key it does not know."
+                },
+                "position-share": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/position-share, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "print": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/print, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "routing": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/routing, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored. ⚠️ `labelField` names a feature property that must ALSO appear in the `payloadFields` of the `action` widget declaring the entry-point button: the two are a cross-file rule no schema expresses, and a profile valid on both sides can still render a panel with no destination name."
+                },
+                "studio": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/studio, the in-app profile editor, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                },
+                "cluster": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "In-core clustering capability. Only `style` is described here; the other keys (`enabled`, `clustering`, `clusterRadius`, `disableClusteringAtZoom`, `clusterStrategy`, `clusterStrategies`) are listed in the configuration reference.",
+                    "properties": {
+                        "style": {
+                            "title": "Cluster style",
+                            "type": "object",
+                            "description": "How clusters are drawn. A layer's `clustering.style` overrides it key by key.",
+                            "additionalProperties": false,
+                            "patternProperties": {
+                                "^_comment": {}
+                            },
+                            "properties": {
+                                "steps": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "description": "Look by number of points: each step applies from its `from` on, in strictly increasing order, the first at 0. Replaced as a whole. Default: three steps, at 0, 100 and 750 points.",
+                                    "items": {
+                                        "title": "Cluster step",
+                                        "type": "object",
+                                        "required": ["from", "fillColor", "radius"],
+                                        "additionalProperties": false,
+                                        "patternProperties": {
+                                            "^_comment": {}
+                                        },
+                                        "properties": {
+                                            "from": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "description": "Number of points from which the step applies. 0 for the first step."
+                                            },
+                                            "fillColor": {
+                                                "type": "string",
+                                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                                "description": "Colour of the disc."
+                                            },
+                                            "radius": {
+                                                "type": "number",
+                                                "minimum": 2,
+                                                "maximum": 80,
+                                                "description": "Radius of the disc in pixels. The outline adds its own width around it."
+                                            },
+                                            "color": {
+                                                "type": "string",
+                                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                                "description": "Outline colour of this step. Absent: the style's `color`."
+                                            }
+                                        }
+                                    }
+                                },
+                                "fillOpacity": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Opacity of the disc. Default: 1."
+                                },
+                                "blur": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Blur of the disc and its outline: above 0, the edge fades out. Default: 0."
+                                },
+                                "color": {
+                                    "type": "string",
+                                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                    "description": "Outline colour, for the steps that declare none. Default: #ffffff."
+                                },
+                                "weight": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 30,
+                                    "description": "Outline width in pixels. A wide and translucent one draws a halo. Default: 2."
+                                },
+                                "opacity": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Outline opacity. Default: 1."
+                                },
+                                "label": {
+                                    "type": "object",
+                                    "description": "The number drawn on the cluster. Same keys as a layer's labels. Its font is not a key: it comes from the basemap's glyph server.",
+                                    "additionalProperties": false,
+                                    "patternProperties": {
+                                        "^_comment": {}
+                                    },
+                                    "properties": {
+                                        "color": {
+                                            "type": "string",
+                                            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                            "description": "Colour of the number. Keep it readable on every step's `fillColor`. Default: #333333."
+                                        },
+                                        "font": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "patternProperties": {
+                                                "^_comment": {}
+                                            },
+                                            "properties": {
+                                                "sizePt": {
+                                                    "type": "number",
+                                                    "minimum": 1,
+                                                    "maximum": 72,
+                                                    "description": "Size of the number in points. Default: 9, which is 12 px."
+                                                }
+                                            }
+                                        },
+                                        "buffer": {
+                                            "type": "object",
+                                            "description": "Halo around the number.",
+                                            "additionalProperties": false,
+                                            "patternProperties": {
+                                                "^_comment": {}
+                                            },
+                                            "properties": {
+                                                "enabled": {
+                                                    "type": "boolean",
+                                                    "description": "Draws the halo. Default: false."
+                                                },
+                                                "color": {
+                                                    "type": "string",
+                                                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                                    "description": "Colour of the halo. Default: #ffffff."
+                                                },
+                                                "sizePx": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 10,
+                                                    "description": "Width of the halo in pixels. Default: 2."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "table": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Read by @geoleaf-plugins/table, whose README lists its keys. Neither the core nor the plugin reports a key it does not know: a misspelled key is silently ignored."
+                }
+            }
+        }
+    }
+}

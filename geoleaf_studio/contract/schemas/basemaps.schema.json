@@ -1,0 +1,427 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "geoleaf/basemaps",
+    "title": "GeoLeaf Basemaps",
+    "description": "basemaps.json — basemap tile source definitions for a GeoLeaf profile. Strict schema (PRF-SCHEMA, Profile Contract v1). The `type` enum holds the 7 values the runtime maps, and every one of them is rendered — image, hillshade, wmts and wms included.",
+    "type": "object",
+    "required": ["basemaps"],
+    "additionalProperties": false,
+    "patternProperties": {
+        "^_comment": {}
+    },
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "basemaps": {
+            "type": "object",
+            "description": "Map of basemap entries keyed by basemap ID.",
+            "additionalProperties": {
+                "$ref": "#/definitions/basemapEntry"
+            }
+        }
+    },
+    "definitions": {
+        "basemapEntry": {
+            "type": "object",
+            "description": "A single basemap source definition.",
+            "required": ["id"],
+            "additionalProperties": false,
+            "patternProperties": {
+                "^_comment": {}
+            },
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "Basemap ID (mirrors the key in the parent object)."
+                },
+                "label": {
+                    "type": "string",
+                    "description": "Display label."
+                },
+                "type": {
+                    "type": "string",
+                    "enum": ["tile", "raster", "maplibre", "image", "hillshade", "wmts", "wms"],
+                    "description": "Source type — the 7 values the runtime maps (`_resolveBasemapType` and its dispatch). `raster` is a runtime alias of `tile` (default raster path). When omitted, defaults to the raster path."
+                },
+                "url": {
+                    "type": "string",
+                    "description": "Tile URL template with {s}, {z}, {x}, {y} placeholders."
+                },
+                "fallbackUrl": {
+                    "type": "string",
+                    "description": "Raster tile URL fallback when MapLibre GL is unavailable."
+                },
+                "style": {
+                    "type": "string",
+                    "description": "MapLibre GL style URL. Only for type: \"maplibre\"."
+                },
+                "tiles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Explicit tile URL array for MapLibre raster sources. Overrides url + subdomains expansion."
+                },
+                "encoding": {
+                    "type": "string",
+                    "deprecated": true,
+                    "description": "No effect: nothing reads it. The encoding of elevation tiles is declared by `demEncoding`. Still accepted so that existing profiles stay valid."
+                },
+                "attribution": {
+                    "type": "string",
+                    "description": "HTML attribution string."
+                },
+                "minZoom": {
+                    "type": "number"
+                },
+                "maxZoom": {
+                    "type": "number"
+                },
+                "subdomains": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    ],
+                    "description": "Tile subdomains."
+                },
+                "tileSize": {
+                    "type": "number",
+                    "default": 256
+                },
+                "defaultBasemap": {
+                    "type": "boolean",
+                    "description": "Set to true to make this the active basemap on startup."
+                },
+                "offline": {
+                    "type": "boolean",
+                    "description": "Whether the offline preparation downloads this basemap. Its resources are only downloaded from the application's own origin or from an origin declared `cacheable: true` and `prefetch: true` in `modules.offline.dataOrigins` - declare a third-party origin only if its terms allow downloading ahead of use (OpenStreetMap forbids offline use of tile.openstreetmap.org)."
+                },
+                "offlineBounds": {
+                    "type": "object",
+                    "description": "Geographic bounds for offline caching.",
+                    "required": ["north", "south", "east", "west"],
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "north": {
+                            "type": "number"
+                        },
+                        "south": {
+                            "type": "number"
+                        },
+                        "east": {
+                            "type": "number"
+                        },
+                        "west": {
+                            "type": "number"
+                        }
+                    }
+                },
+                "cacheMinZoom": {
+                    "type": "number"
+                },
+                "cacheMaxZoom": {
+                    "type": "number"
+                },
+                "wmts": {
+                    "type": "object",
+                    "description": "WMTS source configuration (GetCapabilities-driven).",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "getCapabilitiesUrl": {
+                            "type": "string"
+                        },
+                        "layer": {
+                            "type": "string"
+                        },
+                        "tileMatrixSet": {
+                            "type": "string"
+                        },
+                        "format": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "wms": {
+                    "type": "object",
+                    "description": "WMS source configuration.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "url": {
+                            "type": "string"
+                        },
+                        "layers": {
+                            "type": "string"
+                        },
+                        "format": {
+                            "type": "string"
+                        },
+                        "version": {
+                            "type": "string"
+                        },
+                        "transparent": {
+                            "type": "boolean"
+                        },
+                        "crs": {
+                            "type": "string",
+                            "description": "Coordinate reference system requested from the WMS server (e.g. `EPSG:3857`)."
+                        },
+                        "styles": {
+                            "type": "string",
+                            "description": "WMS `STYLES` parameter. Empty string requests the server default."
+                        },
+                        "tileSize": {
+                            "type": "number",
+                            "description": "Tile size in pixels requested from the WMS server. Falls back to 256 when absent."
+                        }
+                    }
+                },
+                "imageSource": {
+                    "type": "object",
+                    "description": "Static image overlay source (georeferenced by coordinates).",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "url": {
+                            "type": "string"
+                        },
+                        "coordinates": {
+                            "type": "array"
+                        },
+                        "opacity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                        }
+                    }
+                },
+                "hillshade": {
+                    "type": "object",
+                    "description": "Relief shading drawn from a raster-dem source. Read in two ways. On a basemap of `type: \"hillshade\"` the shading IS the basemap. On a basemap of any other type it is read only when `overlay` is true, and is then drawn OVER that basemap, which stays what it is.",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "properties": {
+                        "overlay": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Draws the shading as an overlay of this basemap: just above the basemap's layer when it is an image (tiles, WMS, WMTS), inside the style when it is vector — see `beforeLayer`. Without it, a `hillshade` block on a basemap that is not of `type: \"hillshade\"` is ignored. Ignored on `type: \"hillshade\"`, whose shading is the basemap itself. The overlay reads a raster-dem source of its own, apart from the one of `terrain`: the same `demUrl` is then requested twice, for a shading one zoom level finer."
+                        },
+                        "onlyWithTerrain": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Overlay only: the shading is shown only while a 3D terrain is on the map, and hidden the rest of the time. Hidden, it requests no elevation tile: with a `terrain` block whose `activation` is `pitch`, a flat map stays exactly what it is without either block. On a basemap without an enabled `terrain` the overlay never shows. Without this key the overlay is always drawn. Ignored without `overlay`."
+                        },
+                        "beforeLayer": {
+                            "type": "string",
+                            "description": "Vector basemap only: id of the layer of the basemap's style the overlay is inserted before — typically its first water or road layer, so that the shading covers the land fills and stays under water, roads and labels. Absent, or naming a layer the style does not have: the overlay goes before the first `symbol` layer of the style, which keeps the labels readable but shades whatever is drawn under them, water and roads included."
+                        },
+                        "demUrl": {
+                            "type": "string"
+                        },
+                        "demEncoding": {
+                            "type": "string",
+                            "enum": ["terrarium", "mapbox"],
+                            "default": "terrarium"
+                        },
+                        "demMaxZoom": {
+                            "type": "number"
+                        },
+                        "demAttribution": {
+                            "type": "string",
+                            "description": "Credit of the elevation tiles, shown by the map while they are drawn, beside the basemap's own `attribution`. HTML allowed: inline formatting and links."
+                        },
+                        "exaggeration": {
+                            "type": "number"
+                        },
+                        "illuminationDirection": {
+                            "type": "number"
+                        },
+                        "highlightColor": {
+                            "type": "string"
+                        },
+                        "shadowColor": {
+                            "type": "string"
+                        },
+                        "accentColor": {
+                            "type": "string",
+                            "description": "Accent colour of the hillshade layer (`hillshade-accent-color`). Any CSS colour."
+                        },
+                        "illuminationAnchor": {
+                            "type": "string",
+                            "enum": ["viewport", "map"],
+                            "description": "Whether the light source follows the viewport or is anchored to the map. MapLibre default: `viewport`."
+                        }
+                    }
+                },
+                "sky": {
+                    "description": "Sky of this basemap: replaces the map's `sky` and the one its style may carry. `false` draws no sky on it at all. Absent: the map's `sky`, or else the style's own.",
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "description": "Sky, horizon and fog of this basemap. Constant values only.",
+                            "additionalProperties": false,
+                            "patternProperties": { "^_comment": {} },
+                            "properties": {
+                                "skyColor": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$",
+                                    "description": "Color of the sky (`sky-color`). Engine default: `#88C6FC`."
+                                },
+                                "horizonColor": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$",
+                                    "description": "Color of the horizon (`horizon-color`). Engine default: `#ffffff`."
+                                },
+                                "fogColor": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$",
+                                    "description": "Color of the fog (`fog-color`). Engine default: `#ffffff`."
+                                },
+                                "fogGroundBlend": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Where the fog starts on the ground (`fog-ground-blend`): 0 at the camera, 1 at the horizon - no fog on the ground. Engine default: 0.5."
+                                },
+                                "horizonFogBlend": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Blend of the fog into the horizon (`horizon-fog-blend`). Engine default: 0.8."
+                                },
+                                "skyHorizonBlend": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Blend of the sky into the horizon (`sky-horizon-blend`). Engine default: 0.8."
+                                },
+                                "atmosphereBlend": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Blend of the atmosphere seen from far out (`atmosphere-blend`). Engine default: 0.8."
+                                }
+                            }
+                        },
+                        { "const": false }
+                    ]
+                },
+                "terrain": {
+                    "type": "object",
+                    "description": "3D terrain / raster-dem configuration, read whatever the basemap type. What puts the relief on is `activation`: the selection of the basemap, when `default3D` is true, or the tilt of the camera.",
+                    "required": ["enabled"],
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^_comment": {}
+                    },
+                    "if": {
+                        "properties": { "activation": { "const": "pitch" } },
+                        "required": ["activation"]
+                    },
+                    "then": {
+                        "properties": {
+                            "default3D": { "const": false },
+                            "pitch": false,
+                            "bearing": false
+                        }
+                    },
+                    "else": {
+                        "properties": {
+                            "activateFromPitch": false,
+                            "deactivateBelowPitch": false
+                        }
+                    },
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean",
+                            "description": "Enables 3D terrain rendering for this basemap."
+                        },
+                        "demUrl": {
+                            "type": "string",
+                            "description": "URL template for the raster-dem tile source (may contain {z}/{x}/{y} placeholders). Required when enabled is true."
+                        },
+                        "demEncoding": {
+                            "type": "string",
+                            "enum": ["terrarium", "mapbox"],
+                            "default": "terrarium",
+                            "description": "Tile encoding format for elevation data."
+                        },
+                        "exaggeration": {
+                            "type": "number",
+                            "minimum": 0.1,
+                            "maximum": 10,
+                            "default": 1.5,
+                            "description": "Vertical exaggeration factor. Recommended range: 1.0–3.0."
+                        },
+                        "activation": {
+                            "type": "string",
+                            "enum": ["basemap", "pitch"],
+                            "default": "basemap",
+                            "description": "What puts the terrain on. `basemap`: selecting the basemap does, when `default3D` is true; the camera is then posted to `pitch` and `bearing`, and eased back flat when the basemap is left. `pitch`: the terrain follows the tilt of the camera — absent while the map is flat, when no elevation tile is requested; put on once the camera comes to rest tilted to `activateFromPitch` or more; removed once it comes to rest under `deactivateBelowPitch`. The decision is taken when a movement ends, never during it, and the camera is never moved: `pitch`, `bearing` and `default3D: true` are refused with `pitch`."
+                        },
+                        "activateFromPitch": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 85,
+                            "default": 12,
+                            "description": "With `activation: \"pitch\"` only, and refused without it: tilt, in degrees, from which the terrain is put on. Keep it at or under the map's `maxPitch`, or the terrain can never show."
+                        },
+                        "deactivateBelowPitch": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 85,
+                            "description": "With `activation: \"pitch\"` only, and refused without it: tilt, in degrees, under which the terrain is removed. Must be lower than `activateFromPitch` — a value that is not is reported at start-up and replaced by the default. Default: half of `activateFromPitch`."
+                        },
+                        "default3D": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "When true, 3D terrain activates automatically when this basemap is selected. Not read — and refused when true — with `activation: \"pitch\"`."
+                        },
+                        "pitch": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 85,
+                            "default": 45,
+                            "description": "Camera pitch in degrees, posted when the terrain is activated by the selection of the basemap. Refused with `activation: \"pitch\"`, which never moves the camera."
+                        },
+                        "bearing": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180,
+                            "default": 0,
+                            "description": "Camera bearing in degrees, posted when the terrain is activated by the selection of the basemap. Refused with `activation: \"pitch\"`, which never moves the camera."
+                        },
+                        "demMaxZoom": {
+                            "type": "number",
+                            "description": "Maximum zoom of the DEM tile source. Falls back to 15 when absent."
+                        },
+                        "demAttribution": {
+                            "type": "string",
+                            "description": "Credit of the elevation tiles, shown by the map while they are drawn, beside the basemap's own `attribution`. HTML allowed: inline formatting and links."
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

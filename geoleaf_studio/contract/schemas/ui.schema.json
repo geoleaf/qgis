@@ -1,0 +1,84 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "geoleaf/ui",
+    "title": "GeoLeaf UI Config",
+    "description": "ui.json — UI controls, search/filter panel, layer manager and scale configuration. The data table panel config lives in modules.table (plugin-table). The theme selector flag lives in modules.theme-selector (in-core capability). The legend config (showLegend + legendConfig) lives in modules.legend (in-core capability). The share button flag (showShareButton) lives in modules.permalink.share (sub-feature of the in-core permalink capability). Strict schema (PRF-SCHEMA, Profile Contract v1). The real search section key is `searchConfig` (the previous `search` was a never-matched ghost — corrected here). Filter items stay permissive (polymorphic by type).",
+    "type": "object",
+    "additionalProperties": false,
+    "patternProperties": { "^_comment": {} },
+    "properties": {
+        "$schema": { "type": "string" },
+        "ui": {
+            "type": "object",
+            "description": "UI control visibility flags and global settings.",
+            "additionalProperties": false,
+            "patternProperties": { "^_comment": {} },
+            "properties": {
+                "theme": { "type": "string", "enum": ["light", "dark", "auto"] },
+                "language": { "type": "string" },
+                "syncDocumentLang": {
+                    "type": "boolean",
+                    "description": "Publish the resolved language to the page's `<html lang>` attribute. Default true (opt-out). Set false when GeoLeaf is embedded in a host that owns `<html lang>` for its own session — a map mounted in such a host would otherwise rewrite the attribute for the whole page. Does NOT change which language the map itself uses: `ui.language`, `?lang=` and the stored preference resolve exactly as before, only the document attribute stops being written."
+                },
+                "showBaseLayerControls": { "type": "boolean" },
+                "showLayerManager": { "type": "boolean" },
+                "showCacheButton": { "type": "boolean" },
+                "showCredentialButton": { "type": "boolean" },
+                "showEditor": { "type": "boolean" },
+                "showPrint": {
+                    "type": "boolean",
+                    "description": "Legacy alias of modules.print.showButton (@geoleaf-plugins/print): shows or hides the print button. Read ONLY when modules.print.showButton is absent — the module key wins whenever present. Prefer the module key in a new profile."
+                },
+                "showMeasure": {
+                    "type": "boolean",
+                    "description": "Legacy alias of modules.measure.showButton (@geoleaf-plugins/measure): shows or hides the measure button. Read ONLY when modules.measure.showButton is absent — the module key wins whenever present. Prefer the module key in a new profile."
+                },
+                "showGeocoding": {
+                    "type": "boolean",
+                    "description": "Legacy alias of modules.geocoding.showButton (@geoleaf-plugins/geocoding): shows or hides the geocoding button. Read ONLY when modules.geocoding.showButton is absent — the module key wins whenever present. Prefer the module key in a new profile."
+                },
+                "showPanelThemeToggle": {
+                    "type": "boolean",
+                    "description": "Show the light/dark theme toggle owned by the desktop side panel. Default true (opt-out). Governs BOTH of its placements: the bottom of the tab strip, and the copy injected into the mobile toolbar. Does NOT govern the map control (modules.theme-toggle.enabled), an integrator-supplied [data-gl-role=\"theme-toggle\"] button, or the initial theme (ui.theme). Hiding it does not reclaim a visitor who already toggled: the stored choice still wins."
+                },
+                "interactiveShapes": {
+                    "type": "boolean",
+                    "description": "Make GeoJSON shapes / accuracy circle interactive (clickable). Default false. Read by the GeoJSON style resolver, geolocation accuracy layer and route layers."
+                },
+                "lineHitTolerance": {
+                    "oneOf": [
+                        { "type": "number", "minimum": 0 },
+                        { "type": "boolean", "const": false }
+                    ],
+                    "default": 6,
+                    "description": "Default, for every layer, of `interaction.lineHitTolerance`: pixels on each side of a line's axis that a click or a hover still lands on the line, through a transparent band drawn under it. `0` or `false`: the drawn stroke only. A layer's own value wins."
+                }
+            }
+        },
+        "layerManagerConfig": {
+            "type": "object",
+            "description": "Layer manager panel configuration.",
+            "additionalProperties": false,
+            "patternProperties": { "^_comment": {} },
+            "properties": {
+                "title": { "type": "string" },
+                "collapsedByDefault": { "type": "boolean" },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["id"],
+                        "additionalProperties": false,
+                        "patternProperties": { "^_comment": {} },
+                        "properties": {
+                            "id": { "type": "string" },
+                            "label": { "type": "string" },
+                            "order": { "type": "number" },
+                            "collapsedByDefault": { "type": "boolean" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
