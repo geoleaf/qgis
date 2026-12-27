@@ -28,4 +28,7 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 - Passwords and paths of your computer never go out in the settings, and are pointed out in the data.
 - Export to a folder or a zip, with a README. A former profile is replaced only if you agree, all or
   nothing, and the files you added to it are kept.
+- Every GeoLeaf setting has a field, in the Project, Map and Modules tabs and under each layer and
+  style: what is off shows its default, a search finds a key, and each change can be undone.
+- Colours, scales and attributes are chosen with the fields of QGIS.
 - English interface with a French translation.

@@ -5,9 +5,9 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Couches, styles, étiquettes, seuils et icônes de QGIS sortent dans un profil GeoLeaf ; le profil part vérifié, en dossier ou en zip."
-next_action: "Finir les onglets de configuration générés depuis le descripteur (sprint 5)"
+next_action: "Déclarer les services et les fonds de carte par leur adresse (sprint 6)"
 waiting_on: ai
-gate: "Chaque clé du descripteur a un champ ou un motif, et un réglage de chaque onglet survit à l'enregistrement"
+gate: "XYZ, WMS, WMTS et WFS du projet de démonstration s'affichent dans GeoLeaf ; une adresse à identifiants est refusée"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -27,9 +27,10 @@ links:
 - Sprint 2 clos : fenêtre ancrable, cases par groupe, couche et style, export annulable, brouillon gardé avec le projet.
 - Sprint 3 clos : classes, règles, expressions, étiquettes, seuils et icônes repris ; les pertes sont dites en clair. Quinze styles de référence, écarts nommés.
 - Sprint 4 clos : préremplissage depuis QGIS, onglet Validation, dossier ou zip, remplacement sans perte. Relecture indépendante corrigée.
+- Sprint 5 clos : tous les réglages du studio dans la fenêtre, générés depuis le descripteur, jusqu'au style de chaque classe.
 
 ## Ensuite
 
-1. Enchaîner les sprints 5 à 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
+1. Enchaîner les sprints 6 à 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
 2. Recette finale, correctifs et contre-recette, puis validation par Mattieu.
 3. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
