@@ -72,8 +72,8 @@
         <translation>L&apos;export a échoué : {0}</translation>
     </message>
     <message>
-        <source>{layer}, style {style}: {loss}</source>
-        <translation>{layer}, style {style} : {loss}</translation>
+        <source>{layer}, style {style}:</source>
+        <translation>{layer}, style {style} :</translation>
     </message>
     <message>
         <source>Everything was carried over.</source>
@@ -103,12 +103,20 @@
         <translation>Données</translation>
     </message>
     <message>
+        <source>Not carried over</source>
+        <translation>Non repris</translation>
+    </message>
+    <message>
         <source>No ticked layer selected</source>
         <translation>Aucune couche cochée sélectionnée</translation>
     </message>
     <message>
         <source>Used by a style</source>
         <translation>Utilisé par un style</translation>
+    </message>
+    <message>
+        <source>Everything is carried over.</source>
+        <translation>Tout est repris.</translation>
     </message>
     <message>
         <source>A lighter file; the site needs the “flatgeobuf” plugin of GeoLeaf.</source>
@@ -148,6 +156,173 @@
     <message>
         <source>default</source>
         <translation>par défaut</translation>
+    </message>
+</context>
+<context>
+    <name>LossText</name>
+    <message>
+        <source>Rendering “{0}” has no equivalent: the layer gets a plain look</source>
+        <translation>Rendu « {0} » sans équivalent : la couche prend un aspect simple</translation>
+    </message>
+    <message>
+        <source>“{0}”: a rule cannot have scales of its own, it shows at every scale</source>
+        <translation>« {0} » : une règle ne peut pas avoir ses propres échelles, elle se voit à toutes</translation>
+    </message>
+    <message>
+        <source>{0} feature(s) drawn by several rules: only the top one shows</source>
+        <translation>{0} entité(s) dessinée(s) par plusieurs règles : seule celle du dessus se voit</translation>
+    </message>
+    <message>
+        <source>{0} changes with the view: it is not known at export</source>
+        <translation>{0} change avec la vue : sa valeur est inconnue à l&apos;export</translation>
+    </message>
+    <message>
+        <source>Drawing order of the features</source>
+        <translation>Ordre de dessin des entités</translation>
+    </message>
+    <message>
+        <source>Blending mode</source>
+        <translation>Mode de fusion</translation>
+    </message>
+    <message>
+        <source>Effect “{0}”</source>
+        <translation>Effet « {0} »</translation>
+    </message>
+    <message>
+        <source>Diagrams</source>
+        <translation>Diagrammes</translation>
+    </message>
+    <message>
+        <source>Reference scale: sizes stay the same at every scale</source>
+        <translation>Échelle de référence : les tailles restent les mêmes à toute échelle</translation>
+    </message>
+    <message>
+        <source>Symbol layer “{0}”</source>
+        <translation>Couche de symbole « {0} »</translation>
+    </message>
+    <message>
+        <source>{0} symbol layer(s) too many</source>
+        <translation>{0} couche(s) de symbole en trop</translation>
+    </message>
+    <message>
+        <source>Value driven by data ({0}): GeoLeaf takes a fixed one</source>
+        <translation>Valeur définie par les données ({0}) : GeoLeaf en prend une fixe</translation>
+    </message>
+    <message>
+        <source>Size in “{0}”: it would follow the map, a fixed one is used</source>
+        <translation>Taille en « {0} » : elle suivrait la carte, une taille fixe la remplace</translation>
+    </message>
+    <message>
+        <source>Offset ({0})</source>
+        <translation>Décalage ({0})</translation>
+    </message>
+    <message>
+        <source>Line style “{0}”</source>
+        <translation>Style de trait « {0} »</translation>
+    </message>
+    <message>
+        <source>Line ends that differ between classes</source>
+        <translation>Extrémités de trait différentes selon les classes</translation>
+    </message>
+    <message>
+        <source>Line casing: GeoLeaf draws one for a whole layer only</source>
+        <translation>Liseré de trait : GeoLeaf n&apos;en dessine qu&apos;un pour toute la couche</translation>
+    </message>
+    <message>
+        <source>Fill pattern “{0}”</source>
+        <translation>Motif de remplissage « {0} »</translation>
+    </message>
+    <message>
+        <source>Diagonal hatching: GeoLeaf draws it as short dashes</source>
+        <translation>Hachure diagonale : GeoLeaf la dessine en petits tirets</translation>
+    </message>
+    <message>
+        <source>Point pattern: drawn as small dots</source>
+        <translation>Motif de points : dessiné en petits points</translation>
+    </message>
+    <message>
+        <source>Fill {0} under a hatching: only the hatching is drawn</source>
+        <translation>Fond {0} sous une hachure : seule la hachure est dessinée</translation>
+    </message>
+    <message>
+        <source>Marker “{0}”: drawn as a disc</source>
+        <translation>Marqueur « {0} » : dessiné en disque</translation>
+    </message>
+    <message>
+        <source>This marker can go out as an icon if a single style of the layer is ticked</source>
+        <translation>Ce marqueur peut sortir en icône si un seul style de la couche est coché</translation>
+    </message>
+    <message>
+        <source>Labels of type “{0}”</source>
+        <translation>Étiquettes de type « {0} »</translation>
+    </message>
+    <message>
+        <source>Label font “{0}”: GeoLeaf uses that of the basemap</source>
+        <translation>Police d&apos;étiquette « {0} » : GeoLeaf prend celle du fond de carte</translation>
+    </message>
+    <message>
+        <source>Label size {0}: 72 pt at most</source>
+        <translation>Taille d&apos;étiquette {0} : 72 pt au plus</translation>
+    </message>
+    <message>
+        <source>Long labels are cut into lines</source>
+        <translation>Les étiquettes longues passent à la ligne</translation>
+    </message>
+    <message>
+        <source>Labels along the lines ({0}): set flat, on each stretch</source>
+        <translation>Étiquettes le long des lignes ({0}) : posées à plat, sur chaque tronçon</translation>
+    </message>
+    <message>
+        <source>Labels are repeated on each part of a surface</source>
+        <translation>Les étiquettes se répètent sur chaque partie d&apos;une surface</translation>
+    </message>
+    <message>
+        <source>Label placement ({0}): at a fixed side of the point</source>
+        <translation>Placement des étiquettes ({0}) : d&apos;un côté fixe du point</translation>
+    </message>
+    <message>
+        <source>Label rotation</source>
+        <translation>Rotation des étiquettes</translation>
+    </message>
+    <message>
+        <source>Labels “{0}”: they take the look of the first rule</source>
+        <translation>Étiquettes « {0} » : elles prennent l&apos;aspect de la première règle</translation>
+    </message>
+    <message>
+        <source>Label rules with different scales: the widest are kept</source>
+        <translation>Règles d&apos;étiquettes aux échelles différentes : la plage la plus large est gardée</translation>
+    </message>
+    <message>
+        <source>{0} feature(s) with several labels: only the first shows</source>
+        <translation>{0} entité(s) à plusieurs étiquettes : seule la première se voit</translation>
+    </message>
+    <message>
+        <source>Label settings driven by data</source>
+        <translation>Réglages d&apos;étiquette définis par les données</translation>
+    </message>
+    <message>
+        <source>Label background</source>
+        <translation>Fond d&apos;étiquette</translation>
+    </message>
+    <message>
+        <source>Label shadow</source>
+        <translation>Ombre d&apos;étiquette</translation>
+    </message>
+    <message>
+        <source>Label callouts</source>
+        <translation>Lignes de rappel des étiquettes</translation>
+    </message>
+    <message>
+        <source>HTML in the labels: shown as plain text</source>
+        <translation>HTML dans les étiquettes : montré comme du texte</translation>
+    </message>
+    <message>
+        <source>Labels placed by a geometry generator</source>
+        <translation>Étiquettes placées par un générateur de géométrie</translation>
+    </message>
+    <message>
+        <source>Labels hidden by size or number</source>
+        <translation>Étiquettes masquées selon la taille ou le nombre</translation>
     </message>
 </context>
 <context>

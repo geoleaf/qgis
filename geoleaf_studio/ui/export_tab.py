@@ -24,6 +24,7 @@ from ..profile.spec import LayerSpec
 from ..reader.data import CancelledError, DataWriteError
 from ..reader.layers import LayerMissingError
 from ..reader.task import Exported
+from .losses import LossText
 from .studio import NothingTickedError, Studio
 
 FGB_CEILING = 50 * 1024 * 1024
@@ -100,7 +101,7 @@ class ExportTab(QWidget):  # type: ignore[misc]
                     "{file}: over 50 MB, GeoLeaf will not load it; keep fewer attributes"
                 )
                 lines.append(text.format(file=asset.path))
-        self.report.setText("\n".join([*lines, *self._losses(self._studio.specs)]))
+        self.report.setText("\n".join([*lines, *self._losses(self._studio.specs, result)]))
 
     def _explain(self, error: Exception) -> str:
         if isinstance(error, ProfileInvalidError):
@@ -122,16 +123,16 @@ class ExportTab(QWidget):  # type: ignore[misc]
         text = known.get(type(error), self.tr("The export failed: {0}"))
         return str(text).format(error)
 
-    def _losses(self, layers: list[LayerSpec]) -> list[str]:
-        line = self.tr("{layer}, style {style}: {loss}")
-        lines = [
-            line.format(
-                layer=layer.label, style=style.label, loss=f"{loss.kind} {loss.detail}".rstrip()
-            )
-            for layer in layers
-            for style in layer.styles
-            for loss in style.lost
-        ]
+    def _losses(self, layers: list[LayerSpec], result: Exported) -> list[str]:
+        """What was left behind, by layer and by style."""
+        lines, texts = [], LossText(self)
+        for layer in layers:
+            for style in layer.styles:
+                found = texts.of([*style.lost, *result.lost.get((layer.id, style.id), ())])
+                if found:
+                    title = self.tr("{layer}, style {style}:")
+                    lines.append(title.format(layer=layer.label, style=style.label))
+                    lines += [f"  • {text}" for text in found]
         if not lines:
             return [str(self.tr("Everything was carried over."))]
         return [str(self.tr("Not carried over:")), *lines]

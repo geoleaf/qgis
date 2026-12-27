@@ -225,7 +225,8 @@ class LayersTab(QWidget):  # type: ignore[misc]
     def _selected(self, *_: Any) -> None:
         row = self.tree.currentItem()
         kind = row.data(0, KIND) if row is not None else ""
-        self.panel.show_layer(row.data(0, SOURCE) if kind in (LAYER, STYLE) else "")
+        source = row.data(0, SOURCE) if kind in (LAYER, STYLE) else ""
+        self.panel.show_layer(source, row.text(0) if kind == STYLE else "")
         ticked = kind == STYLE and row.checkState(0) == _STATES.Checked
         self.default.setEnabled(ticked and not row.text(1))
 

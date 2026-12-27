@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""What GeoLeaf does not receive of a style, in words the user can act on."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from qgis.PyQt.QtCore import QObject
+
+from ..profile.spec import Loss
+
+
+class LossText(QObject):  # type: ignore[misc]
+    """Says each kind of loss; `{0}` is what QGIS calls the thing lost."""
+
+    def _classes(self) -> dict[str, str]:
+        return {
+            "renderer": self.tr("Rendering “{0}” has no equivalent: the layer gets a plain look"),
+            "rule-scale": self.tr(
+                "“{0}”: a rule cannot have scales of its own, it shows at every scale"
+            ),
+            "several-rules": self.tr(
+                "{0} feature(s) drawn by several rules: only the top one shows"
+            ),
+            "map-variable": self.tr("{0} changes with the view: it is not known at export"),
+            "draw-order": self.tr("Drawing order of the features"),
+            "blend-mode": self.tr("Blending mode"),
+            "effect": self.tr("Effect “{0}”"),
+            "diagrams": self.tr("Diagrams"),
+            "reference-scale": self.tr("Reference scale: sizes stay the same at every scale"),
+        }
+
+    def _symbols(self) -> dict[str, str]:
+        return {
+            "symbol-layer": self.tr("Symbol layer “{0}”"),
+            "extra-layers": self.tr("{0} symbol layer(s) too many"),
+            "data-defined": self.tr("Value driven by data ({0}): GeoLeaf takes a fixed one"),
+            "unit": self.tr("Size in “{0}”: it would follow the map, a fixed one is used"),
+            "offset": self.tr("Offset ({0})"),
+            "line-style": self.tr("Line style “{0}”"),
+            "line-ends": self.tr("Line ends that differ between classes"),
+            "casing-by-class": self.tr("Line casing: GeoLeaf draws one for a whole layer only"),
+            "brush": self.tr("Fill pattern “{0}”"),
+            "hatch-diagonal": self.tr("Diagonal hatching: GeoLeaf draws it as short dashes"),
+            "hatch-dots": self.tr("Point pattern: drawn as small dots"),
+            "hatch-background": self.tr("Fill {0} under a hatching: only the hatching is drawn"),
+            "marker-shape": self.tr("Marker “{0}”: drawn as a disc"),
+            "icons-one-style": self.tr(
+                "This marker can go out as an icon if a single style of the layer is ticked"
+            ),
+        }
+
+    def _labels(self) -> dict[str, str]:
+        return {
+            "labeling": self.tr("Labels of type “{0}”"),
+            "label-font": self.tr("Label font “{0}”: GeoLeaf uses that of the basemap"),
+            "label-size": self.tr("Label size {0}: 72 pt at most"),
+            "label-wrap": self.tr("Long labels are cut into lines"),
+            "label-line": self.tr("Labels along the lines ({0}): set flat, on each stretch"),
+            "label-parts": self.tr("Labels are repeated on each part of a surface"),
+            "label-placement": self.tr("Label placement ({0}): at a fixed side of the point"),
+            "label-rotation": self.tr("Label rotation"),
+            "label-rule-look": self.tr("Labels “{0}”: they take the look of the first rule"),
+            "label-rule-scale": self.tr("Label rules with different scales: the widest are kept"),
+            "several-labels": self.tr("{0} feature(s) with several labels: only the first shows"),
+            "label-data-defined": self.tr("Label settings driven by data"),
+            "label-background": self.tr("Label background"),
+            "label-shadow": self.tr("Label shadow"),
+            "label-callout": self.tr("Label callouts"),
+            "label-html": self.tr("HTML in the labels: shown as plain text"),
+            "label-geometry": self.tr("Labels placed by a geometry generator"),
+            "label-limits": self.tr("Labels hidden by size or number"),
+        }
+
+    def known(self) -> dict[str, str]:
+        return {**self._classes(), **self._symbols(), **self._labels()}
+
+    def of(self, losses: Iterable[Loss]) -> list[str]:
+        """One line for each, without repeating one."""
+        texts = self.known()
+        lines = [texts.get(x.kind, x.kind + " {0}").format(x.detail) for x in losses]
+        return list(dict.fromkeys(lines))

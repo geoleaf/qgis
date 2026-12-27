@@ -15,6 +15,7 @@ from qgis.PyQt.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QPlainTextEdit,
     QSizePolicy,
     QSpinBox,
     QWidget,
@@ -23,6 +24,7 @@ from qgis.PyQt.QtWidgets import (
 from ..profile.checks import HEAVY_FILE
 from ..profile.session import MAX_PRECISION
 from ..profile.spec import FLATGEOBUF, GEOJSON
+from .losses import LossText
 from .studio import Studio
 
 _CHECKED = Qt.CheckState.Checked
@@ -50,19 +52,24 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         self.weight.setWordWrap(True)
         self.weight.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.weight.setMinimumHeight(_TEXT_LINES * self.fontMetrics().lineSpacing())
+        self.lost = QPlainTextEdit()
+        self.lost.setReadOnly(True)
+        self.lost.setMaximumHeight(_VISIBLE_FIELDS)
+        self.lost.setTabChangesFocus(True)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         form = QFormLayout(self)
         form.addRow(self.tr("Attributes"), self.fields)
         form.addRow(self.tr("Decimals of the coordinates"), self.precision)
         form.addRow(self.tr("Format"), self.format)
         form.addRow(self.tr("Data"), self.weight)
+        form.addRow(self.tr("Not carried over"), self.lost)
         self.fields.itemChanged.connect(self._changed)
         self.precision.valueChanged.connect(self._changed)
         self.format.currentIndexChanged.connect(self._changed)
         self.show_layer("")
 
-    def show_layer(self, source: str) -> None:
-        """Fills the panel with how a layer goes out."""
+    def show_layer(self, source: str, style: str = "") -> None:
+        """Fills the panel with how a layer goes out; what is lost is that of one style, or all."""
         held = self._studio.linked(source) if source else None
         layer = self._studio.project.mapLayer(source) if held else None
         self._source = source if layer is not None else ""
@@ -73,12 +80,14 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
             if held is None or layer is None:
                 self.fields.clear()
                 self.weight.clear()
+                self.lost.clear()
                 return
             self._fill_fields(layer, held[1].fields, self._studio.needed(held[0]))
             self.precision.setValue(held[1].precision)
             self.precision.setEnabled(held[1].format == GEOJSON)
             self.format.setCurrentIndex(self.format.findData(held[1].format))
             self.weight.setText(self._weight(held[1].format))
+            self.lost.setPlainText(self._lost(style))
         finally:
             self._filling = False
 
@@ -96,6 +105,14 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
             flags = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable
             item.setFlags(flags if name in needed else flags | Qt.ItemFlag.ItemIsEnabled)
             item.setToolTip(self.tr("Used by a style") if name in needed else "")
+
+    def _lost(self, only: str) -> str:
+        texts, lines = LossText(self), []
+        for style, losses in self._studio.losses(self._source).items():
+            found = texts.of(losses) if only in ("", style) else []
+            lines += [f"{style}:"] if found and not only else []
+            lines += [f"• {text}" for text in found]
+        return "\n".join(lines) or str(self.tr("Everything is carried over."))
 
     def _weight(self, form: str) -> str:
         size = self._studio.weight(self._source)
