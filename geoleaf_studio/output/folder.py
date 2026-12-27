@@ -7,14 +7,14 @@ happened by its type and its fields, and the window puts it into words.
 
 from __future__ import annotations
 
-import json
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from ..profile.build import ProfileSpec, check, documents
-from ..profile.schema import Finding
+from ..profile.compile import Compiled
+from ..profile.json_text import source_text
 
 
 class FolderMissingError(Exception):
@@ -33,39 +33,32 @@ class TargetExistsError(Exception):
         self.path = path
 
 
-class ProfileRefusedError(Exception):
-    """The profile does not conform to the GeoLeaf schemas; nothing was written."""
-
-    def __init__(self, path: str, finding: Finding) -> None:
-        self.where = f"{path}{finding.pointer}"
-        self.reason = f"{finding.keyword} {finding.detail}".rstrip()
-        super().__init__(f"{self.where}: {self.reason}")
-
-
-def export_folder(parent: Path, read: Callable[[Path], ProfileSpec]) -> tuple[Path, ProfileSpec]:
-    """Lets `read` write the data in a staging folder, adds the documents, moves it all in place.
-
-    An existing folder of the same name is never replaced.
-    """
+@contextmanager
+def staging(parent: Path) -> Iterator[Path]:
+    """A hidden folder next to the target, gone at the end whatever happens."""
     if not parent.is_dir():
         raise FolderMissingError(parent)
-    staging = Path(tempfile.mkdtemp(prefix=".geoleaf-", dir=parent))
+    folder = Path(tempfile.mkdtemp(prefix=".geoleaf-", dir=parent))
     try:
-        spec = read(staging)
-        target = parent / spec.id
-        if target.exists():
-            raise TargetExistsError(target)
-        files = documents(spec)
-        refused = check(files)
-        if refused:
-            path, findings = next(iter(refused.items()))
-            raise ProfileRefusedError(path, findings[0])
-        for name, content in files.items():
-            out = staging / name
-            out.parent.mkdir(parents=True, exist_ok=True)
-            text = json.dumps(content, ensure_ascii=False, indent=2)
-            out.write_text(text + "\n", encoding="utf-8", newline="\n")
-        staging.rename(target)
-        return target, spec
+        yield folder
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def write_documents(root: Path, profile: Compiled) -> None:
+    """Adds the documents and the bundle to a folder that already holds the data."""
+    for name, document in profile.documents.items():
+        write_text(root / name, source_text(document))
+    write_text(root / profile.bundle_file, profile.bundle_text)
+
+
+def settle(folder: Path, target: Path) -> None:
+    """Moves a finished folder to its place; one already there is never replaced."""
+    if target.exists():
+        raise TargetExistsError(target)
+    folder.rename(target)

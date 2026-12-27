@@ -21,7 +21,8 @@ from qgis.core import (
     QgsVectorLayerSimpleLabeling,
 )
 
-from ..profile.build import Json, Loss
+from ..profile.json_text import Json
+from ..profile.spec import Loss
 
 # Screen pixels per unit, at the 96 dpi CSS assumes; the names are those of the QGIS files.
 _PX = {"MM": 96 / 25.4, "Point": 96 / 72, "Pixel": 1.0}

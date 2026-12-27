@@ -32,9 +32,9 @@ from qgis.PyQt.QtGui import QAction
 from qgis.PyQt.QtWidgets import QMainWindow, QPushButton
 
 from demo.build import DemoError, build
-from geoleaf_studio.output.folder import export_folder
 from geoleaf_studio.plugin import GeoLeafStudio, StudioDock
-from geoleaf_studio.reader.layers import read_profile
+from geoleaf_studio.profile.validate import checker
+from geoleaf_studio.reader.layers import export_profile, read_styles
 
 ORACLE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "qml-oracle"
 
@@ -86,16 +86,12 @@ def test_export() -> None:
     project.setDirty(False)
     before = (layer.styleManager().currentStyle(), layer.renderer().type(), layer.subsetString())
     with tempfile.TemporaryDirectory() as folder:
-        target, spec = export_folder(
-            Path(folder), lambda root: read_profile("Ma carte", [layer], project, root)
-        )
+        target, layers = export_profile("Ma carte", [layer], project, Path(folder))
         data = json.loads(
             (target / "layers/villes_a_voir/data/villes_a_voir.geojson").read_text("utf-8")
         )
         folder_styles = target / "layers/villes_a_voir/styles"
-        style = json.loads(
-            (folder_styles / f"{spec.layers[0].styles[0].id}.json").read_text("utf-8")
-        )
+        style = json.loads((folder_styles / f"{layers[0].styles[0].id}.json").read_text("utf-8"))
         assert target.name == "ma_carte" and [p.name for p in Path(folder).iterdir()] == [
             "ma_carte"
         ]
@@ -108,23 +104,15 @@ def test_export() -> None:
     assert style["scaleConfig"] == {"minScale": 20000000, "maxScale": 1000}
     assert style["labelScale"] == {"minScale": 9000000, "maxScale": None}
     assert style["label"]["field"] == "nom" and style["label"]["font"]["sizePt"] == 11
-    assert len(spec.layers[0].styles) == 2
-    assert "star" in {loss.detail for loss in spec.layers[0].styles[1].lost}, "perte listée"
+    assert len(layers[0].styles) == 2
+    assert "star" in {loss.detail for loss in layers[0].styles[1].lost}, "perte listée"
     after = (layer.styleManager().currentStyle(), layer.renderer().type(), layer.subsetString())
     assert before == after and not project.isDirty(), "projet modifié par l'export"
 
 
 def test_reference_styles() -> None:
     """Every reference style reads into a file the schemas accept."""
-    from geoleaf_studio.profile.build import (  # noqa: PLC0415
-        LayerSpec,
-        ProfileSpec,
-        StyleSpec,
-        check,
-        documents,
-    )
-    from geoleaf_studio.reader.style import read_style  # noqa: PLC0415
-
+    judge = checker("style")
     seen = 0
     for path in sorted(ORACLE.glob("*/*.qml")):
         for kind in ("Point", "LineString", "Polygon"):
@@ -133,9 +121,8 @@ def test_reference_styles() -> None:
                 break
         else:
             raise AssertionError(f"style illisible : {path}")
-        content, _ = read_style(layer)
-        spec = LayerSpec("x", "x", "point", "x.geojson", (StyleSpec("s", "s", content),))
-        refused = check(documents(ProfileSpec("p", "p", (0, 0, 1, 1), (spec,))))
+        style = read_styles(layer)[0]
+        refused = judge.check({"id": style.id, **style.content})
         assert not refused, f"{path} : {refused}"
         seen += 1
     assert seen == 15
@@ -199,22 +186,20 @@ def test_demo_project() -> None:
         ]
         assert len(vectors) == 10 and all(layer.isValid() for layer in vectors)
         assert len(project.mapThemeCollection().mapThemes()) == 5
-        _, spec = export_folder(
-            Path(folder), lambda root: read_profile("Démo", vectors, project, root)
-        )
+        _, layers = export_profile("Démo", vectors, project, Path(folder))
         try:
             build(Path(folder) / "projet", online=False)
             raise AssertionError("un dossier occupé a été écrasé")
         except DemoError:
             pass
         project.clear()
-    styles = {layer.id: layer.styles for layer in spec.layers}
+    styles = {layer.id: layer.styles for layer in layers}
     assert [len(styles[i]) for i in ("communes", "routes", "lieux_d_interet")] == [5, 3, 5]
     areas = {style.label: style.content["style"] for style in styles["communes"]}
     for name in ("Population", "Dégradé (non repris)"):
         assert areas[name]["fillOpacity"] == 0.1, f"{name} : le fond de carte est caché"
     assert areas["Limites"]["fillOpacity"] == 0, "un style repris ne change pas"
-    lost = {loss.kind for layer in spec.layers for style in layer.styles for loss in style.lost}
+    lost = {loss.kind for layer in layers for style in layer.styles for loss in style.lost}
     assert {"renderer", "extra-layers", "data-defined", "label-expression"} <= lost
 
 

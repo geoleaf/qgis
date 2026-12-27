@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -22,14 +21,10 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from .output.folder import (
-    FolderMissingError,
-    ProfileRefusedError,
-    TargetExistsError,
-    export_folder,
-)
-from .profile.build import ProfileSpec
-from .reader.layers import ExportError, read_profile
+from .output.folder import FolderMissingError, TargetExistsError
+from .profile.compile import ProfileInvalidError
+from .profile.spec import LayerSpec
+from .reader.layers import ExportError, export_profile
 
 TITLE = "GeoLeaf Studio"
 _HERE = Path(__file__).resolve().parent
@@ -95,20 +90,20 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         if not self.folder.filePath():
             self.report.setText(self.tr("Choose a destination folder."))
             return None
-        read = partial(read_profile, self.name.text(), self.chosen(), self._project)
+        parent = Path(self.folder.filePath())
         try:
-            target, spec = export_folder(Path(self.folder.filePath()), read)
+            target, layers = export_profile(self.name.text(), self.chosen(), self._project, parent)
         except (
             ExportError,
             FolderMissingError,
-            ProfileRefusedError,
+            ProfileInvalidError,
             TargetExistsError,
             OSError,
         ) as error:
             self.report.setText(self._explain(error))
             return None
         written = self.tr("Profile written: {folder}").format(folder=target)
-        self.report.setText(f"{written}\n{self._losses(spec)}")
+        self.report.setText(f"{written}\n{self._losses(layers)}")
         return target
 
     def _explain(self, error: Exception) -> str:
@@ -116,19 +111,20 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
             return str(self.tr("Folder not found: {folder}")).format(folder=error.path)
         if isinstance(error, TargetExistsError):
             return str(self.tr("The folder already exists: {folder}")).format(folder=error.path)
-        if isinstance(error, ProfileRefusedError):
+        if isinstance(error, ProfileInvalidError):
+            first = error.validation.errors[0]
             return str(self.tr("GeoLeaf would refuse this profile, at {where}: {reason}")).format(
-                where=error.where, reason=error.reason
+                where=f"{first.path}{first.pointer}", reason=f"{first.key} {first.detail}".rstrip()
             )
         return str(error)
 
-    def _losses(self, spec: ProfileSpec) -> str:
+    def _losses(self, layers: list[LayerSpec]) -> str:
         line = self.tr("{layer}, style {style}: {loss}")
         lines = [
             line.format(
                 layer=layer.label, style=style.label, loss=f"{loss.kind} {loss.detail}".rstrip()
             )
-            for layer in spec.layers
+            for layer in layers
             for style in layer.styles
             for loss in style.lost
         ]

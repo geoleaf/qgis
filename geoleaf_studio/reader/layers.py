@@ -7,6 +7,7 @@ The project is never touched: styles are switched on a clone of the layer.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from qgis.core import (
@@ -20,7 +21,15 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
-from ..profile.build import LayerSpec, ProfileSpec, StyleSpec, identifier
+from ..output.folder import settle, staging, write_documents
+from ..profile.build import first_draft
+from ..profile.compile import compile_profile
+from ..profile.descriptor import load_descriptor
+from ..profile.draft import DataAsset, Draft
+from ..profile.inspect_data import summarize
+from ..profile.json_text import parse_object
+from ..profile.paths import identifier, layer_data_dir
+from ..profile.spec import LayerSpec, StyleSpec
 from .style import read_style
 
 WGS84 = "EPSG:4326"
@@ -77,15 +86,25 @@ def write_data(layer: QgsVectorLayer, project: QgsProject, target: Path) -> None
         )
 
 
+def _data(layer: QgsVectorLayer, project: QgsProject, layer_id: str, root: Path) -> DataAsset:
+    path = f"{layer_data_dir(layer_id)}/{layer_id}.geojson"
+    target = root / path
+    target.parent.mkdir(parents=True)
+    write_data(layer, project, target)
+    content = target.read_bytes()
+    return DataAsset(path, len(content), summary=summarize(parse_object(content)))
+
+
 def read_profile(
     name: str, layers: Sequence[QgsVectorLayer], project: QgsProject, data_root: Path
-) -> ProfileSpec:
-    """Describes the profile of these layers, top first, and writes their data under `data_root`."""
+) -> tuple[Draft, list[LayerSpec]]:
+    """The draft of a profile of these layers, top first; their data goes under `data_root`."""
     if not layers:
         raise ExportError(QCoreApplication.translate("Reader", "No layer is ticked."))
     specs: list[LayerSpec] = []
+    assets: list[DataAsset] = []
     boxes: list[QgsRectangle] = []
-    for layer in layers:
+    for rank, layer in enumerate(layers):
         if layer.geometryType() not in _GEOMETRY:
             raise ExportError(
                 QCoreApplication.translate("Reader", "The layer “{layer}” has no geometry.").format(
@@ -93,19 +112,11 @@ def read_profile(
                 )
             )
         layer_id = identifier(layer.name(), (s.id for s in specs))
-        folder = data_root / "layers" / layer_id / "data"
-        folder.mkdir(parents=True)
-        file_name = f"{layer_id}.geojson"
-        write_data(layer, project, folder / file_name)
-        specs.append(
-            LayerSpec(
-                layer_id,
-                layer.name(),
-                _GEOMETRY[layer.geometryType()],
-                file_name,
-                read_styles(layer),
-            )
-        )
+        assets.append(_data(layer, project, layer_id, data_root))
+        config = {"data": {"directory": "data", "file": f"{layer_id}.geojson"}}
+        geometry = _GEOMETRY[layer.geometryType()]
+        styles, order = read_styles(layer), len(layers) - rank
+        specs.append(LayerSpec(layer_id, layer.name(), geometry, styles, config, order))
         if layer.featureCount():
             boxes.append(_to_wgs84(layer, project).transformBoundingBox(layer.extent()))
     if not boxes:
@@ -116,4 +127,16 @@ def read_profile(
     for box in boxes[1:]:
         extent.combineExtentWith(box)
     bounds = (extent.xMinimum(), extent.yMinimum(), extent.xMaximum(), extent.yMaximum())
-    return ProfileSpec(identifier(name), name, bounds, tuple(specs))
+    draft = first_draft(name, bounds, specs)
+    return replace(draft, assets={a.path: a for a in assets}), specs
+
+
+def export_profile(
+    name: str, layers: Sequence[QgsVectorLayer], project: QgsProject, parent: Path
+) -> tuple[Path, list[LayerSpec]]:
+    """Writes the profile of these layers in a new folder of `parent`."""
+    with staging(parent) as folder:
+        draft, specs = read_profile(name, layers, project, folder)
+        write_documents(folder, compile_profile(draft, load_descriptor()))
+        settle(folder, parent / draft.id)
+    return parent / draft.id, specs

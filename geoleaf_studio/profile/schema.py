@@ -50,7 +50,8 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
-def _is_type(value: Any, name: str) -> bool:
+def is_type(value: Any, name: str) -> bool:
+    """Whether a value has a JSON Schema type; an unknown type accepts anything."""
     if name == "number":
         return _is_number(value) and math.isfinite(value)
     if name == "integer":
@@ -62,7 +63,7 @@ def _is_type(value: Any, name: str) -> bool:
         "boolean": bool,
         "null": type(None),
     }
-    return isinstance(value, kinds[name])
+    return name not in kinds or isinstance(value, kinds[name])
 
 
 def same(a: Any, b: Any) -> bool:
@@ -139,7 +140,7 @@ class Checker:
 
     def _type(self, _s: Any, want: Any, v: Any, at: str) -> Iterator[Finding]:
         names = want if isinstance(want, list) else [want]
-        if not any(_is_type(v, n) for n in names):
+        if not any(is_type(v, n) for n in names):
             yield Finding(at, "type", "|".join(names))
 
     def _enum(self, _s: Any, want: Any, v: Any, at: str) -> Iterator[Finding]:
