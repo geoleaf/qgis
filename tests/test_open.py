@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Opening a profile: nothing lost, nothing trusted."""
 
+import hashlib
 import io
 import json
 import os
@@ -14,7 +15,7 @@ import pytest
 from geoleaf_studio.output import source
 from geoleaf_studio.output.archive import pack
 from geoleaf_studio.output.folder import write_documents
-from geoleaf_studio.output.memory import Memory, Seen, moved, see
+from geoleaf_studio.output.memory import Memory, Seen, moved, reopened, see
 from geoleaf_studio.output.source import (
     OpenRefusedError,
     OriginChangedError,
@@ -23,6 +24,7 @@ from geoleaf_studio.output.source import (
     read_profile,
     texts_at,
 )
+from geoleaf_studio.profile.advice import PRIVATE
 from geoleaf_studio.profile.build import ProjectSpec, ThemeSpec, first_draft, put_project
 from geoleaf_studio.profile.changes import CHANGED, REMOVED, compare
 from geoleaf_studio.profile.commands import put_back, put_layer, remove_layer, set_value
@@ -502,6 +504,82 @@ def test_a_second_list_of_files_is_refused(tmp_path: Path) -> None:
     path.write_bytes(held[:at] + b"PK\x06\x07" + bytes(16) + held[at:])
     with pytest.raises(OpenRefusedError, match="too-many-entries"):
         read_profile(path)
+
+
+def test_a_long_comment_hides_no_second_list(tmp_path: Path) -> None:
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(PROFILE_FILE, "{}")
+        archive.comment = b"x" * 65_535
+    held = path.read_bytes()
+    at = held.rfind(b"PK\x05\x06")
+    path.write_bytes(held[:at] + b"PK\x06\x07" + bytes(16) + held[at:])
+    with pytest.raises(OpenRefusedError, match="too-many-entries"):
+        read_profile(path)
+
+
+def test_a_name_that_cannot_be_decoded_is_a_broken_archive(tmp_path: Path) -> None:
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(PROFILE_FILE, "{}")
+    held = bytearray(path.read_bytes())
+    held[7] |= 0x08  # its name is said to be in UTF-8
+    held[30:32] = b"\xff\xff"
+    path.write_bytes(held)
+    assert documents_at(path) == {}
+    with pytest.raises(OpenRefusedError, match="corrupt"):
+        read_profile(path)
+
+
+def test_what_the_data_of_an_opened_profile_gives_away_is_counted(tmp_path: Path) -> None:
+    folder = _profile(tmp_path)
+    data = next(folder.rglob("*.geojson"))
+    held = json.loads(data.read_text("utf-8"))
+    held["features"][0]["properties"]["photo"] = "C:\\Users\\lea\\a.jpg"
+    data.write_text(json.dumps(held), "utf-8")
+    beside = data.parent
+    (beside / "note.csv").write_text("a;b\n1;/home/lea/x.gpkg\n", "utf-8")
+    (beside / "p.fgb").write_bytes(b"fgb\x03\xff\xfeC:\\Users\\lea\x00a:\\\x01\xff")
+    (beside / "q.fgb").write_bytes(b"fgb\x03\xff\xfea:\\x\x01\xff /data/x")
+    found = {Path(a.path).name: (a.summary or {}).get(PRIVATE) for a in read_profile(folder).assets}
+    assert found[data.name] == {"photo": 1}
+    assert found["p.fgb"] == {"": 1} and found["q.fgb"] is None
+    assert found.get("note.csv", {"": 1}) == {"": 1}
+
+
+def test_a_note_added_to_the_readme_is_named(tmp_path: Path) -> None:
+    folder = _profile(tmp_path)
+    (folder / "README.md").write_text("du profil", "utf-8")
+    seen = see(folder, "carte", "p.qgz", {})
+    memory = Memory(tmp_path / "memoire")
+    memory.put(
+        replace(
+            seen,
+            digests={**{a.path: a.digest for a in read_profile(folder).assets}, **seen.digests},
+        )
+    )
+    kept = memory.at(folder)
+    assert kept is not None and moved(kept, documents_at(folder)) == ()
+    (folder / "README.md").write_text("du profil, et mes notes", "utf-8")
+    assert moved(kept, documents_at(folder)) == ("README.md",)
+    again, edited = reopened(see(folder, "carte", "p.qgz", {}), kept, "")
+    memory.put(again)
+    held = memory.at(folder)
+    assert edited and held is not None and "README.md" in moved(held, documents_at(folder))
+    first, edited = reopened(see(folder, "carte", "p.qgz", {}), None, "autre")
+    assert edited and "README.md" in moved(first, documents_at(folder)), "jamais vu ici"
+    own = hashlib.sha256(b"du profil, et mes notes").hexdigest()
+    first, edited = reopened(see(folder, "carte", "p.qgz", {}), None, own)
+    assert not edited and moved(first, documents_at(folder)) == (), "celui du plugin"
+
+
+def test_a_project_saved_late_keeps_its_profiles(tmp_path: Path) -> None:
+    memory = Memory(tmp_path)
+    memory.put(Seen("/a", "ma_carte", "", {}))
+    memory.put(Seen("/b", "ma_carte", "", {}))
+    memory.adopt([Path("/a"), Path("/jamais")], "p.qgz")
+    found = memory.of(Path("/x"), "ma_carte", "p.qgz")
+    assert found is not None and found.path == "/a"
 
 
 def test_names_apart_by_case_only_and_files_beside_the_folder(tmp_path: Path) -> None:

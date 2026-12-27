@@ -1,0 +1,12 @@
+# Recettes : captures et images sur le disque, jamais dans git (décision de l'éditeur du 20/11/2026).
+# Une recette validée est supprimée, dossier et captures (décision de l'éditeur du 16/12/2026).
+*.png
+*.PNG
+*.jpg
+*.JPG
+*.jpeg
+*.JPEG
+*.webp
+*.webm
+*.mp4
+*.pdf

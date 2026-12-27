@@ -3,9 +3,13 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from qgis.PyQt.QtCore import QObject
 
-from ..profile.readme import ReadmeWords
+from ..profile.compile import Compiled
+from ..profile.paths import PROFILE_FILE
+from ..profile.readme import ReadmeWords, readme
 
 
 class ReadmeText(QObject):  # type: ignore[misc]
@@ -36,3 +40,11 @@ class ReadmeText(QObject):  # type: ignore[misc]
                 "(CORS)."
             ),
         )
+
+
+def own_readme(profile: Compiled) -> str:
+    """The digest of the README the plugin writes for a profile, empty without `profile.json`."""
+    if PROFILE_FILE not in profile.documents:
+        return ""
+    text = readme(profile, ReadmeText().words())
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()

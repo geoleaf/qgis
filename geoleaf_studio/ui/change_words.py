@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from qgis.PyQt.QtCore import QObject
 
 from ..profile.changes import ADDED, REMOVED, Change
+from ..profile.paths import README_FILE
 from .studio import Foreseen
 
 _FILES, _KEYS = 10, 4
@@ -19,13 +20,22 @@ class ChangeText(QObject):  # type: ignore[misc]
     def lines(self, found: Foreseen) -> list[str]:
         """The summary shown before anything is written."""
         out = []
-        if found.moved:
+        moved = [name for name in found.moved if name != README_FILE]
+        if README_FILE in found.moved:
+            out.append(
+                str(
+                    self.tr(
+                        "README.md holds something else than the plugin writes: it is replaced."
+                    )
+                )
+            )
+        if moved:
             text = self.tr(
                 "It was changed elsewhere since it was last written or opened from here ({files}). "
                 "Those changes would be lost: open it first to keep them."
             )
-            more = " …" if len(found.moved) > _KEYS else ""
-            out.append(str(text).format(files=", ".join(found.moved[:_KEYS]) + more))
+            more = " …" if len(moved) > _KEYS else ""
+            out.append(str(text).format(files=", ".join(moved[:_KEYS]) + more))
         if found.final:
             text = self.tr(
                 "This is the profile you opened: once its data is replaced, what you did before "

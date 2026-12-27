@@ -2,7 +2,8 @@
 """Which addresses a profile may name: it is published, every visitor fetches them.
 
 The names and shapes of access keys are those of `profile-kit` in GeoLeaf-JS (MIT, © 2026 Mattieu
-Pottier); `make parity` holds both to the same verdicts.
+Pottier); `make parity` holds both to the same verdicts. The plugin is stricter on the names of
+passwords, which QGIS keeps in its sources: `secret_names` and `may_hold_secret` are its own.
 """
 
 from __future__ import annotations
@@ -24,6 +25,18 @@ _KEY_NAMES = frozenset(
 )
 _KEY_ENDING = re.compile(r"(?:token|signature|credentials?|apikey)\Z")
 _PAGING = re.compile(r"(?:page|next|continuation|cursor|sync)token\Z")
+_SECRET_NAMES = frozenset(
+    re.findall(
+        r"\w+",
+        "pass psw userpass dbpass xpass passphrase mdp motdepasse cleapi apicle clefapi cleacces "
+        "cledacces codesecret",
+    )
+)
+_ACCOUNT_NAMES = frozenset({"user", "username", "login", "utilisateur", "identifiant"})
+_VAGUE_NAMES = frozenset({"pw", "cle", "clé", "clef", "pin"})
+"""Names of a key as well as of anything else: `cle=insee` joins two tables, so the value tells."""
+_KEY_VALUE = re.compile(r"(?=.*\d)(?=.*[a-z])[a-z0-9=+/]{12,}\Z", re.IGNORECASE)
+_LONG_SEGMENT = re.compile(r"/[0-9a-f]{32,64}(?=[/?#]|\Z)", re.IGNORECASE)
 _KEY_SEGMENT = re.compile(
     r"(/(api[_-]?key|access[_-]?token|key|token|secret|signature)/)"
     r"(?=[^/?#]*[0-9])(?=[^/?#]*[a-z])[A-Za-z0-9_~=-]{16,}(?=[/?#]|\Z)",
@@ -105,6 +118,26 @@ def carries_key(url: str) -> bool:
     """Whether an address carries an access key, by its name, its place or its shape. Its host is
     not judged: a key is a key in an address that leads nowhere."""
     return bool(_SCHEMED.match(url)) and bool(_key_names(url) or _holds_shape(url))
+
+
+def _given(url: str, value: re.Pattern[str] = re.compile(r"[^{]")) -> set[str]:
+    """The names of what an address gives, folded; a place to fill in gives nothing."""
+    pairs = _params(url.replace(";", "&")) if _SCHEMED.match(url) else []
+    return {re.sub(r"[-_]", "", n.lower()) for n, v in pairs if value.match(v)}
+
+
+def secret_names(url: str) -> tuple[str, ...]:
+    """The names in an address that give a password or a key, beyond those of the studio."""
+    sure, vague = _given(url) & _SECRET_NAMES, _given(url, _KEY_VALUE) & _VAGUE_NAMES
+    return tuple(sorted(sure | vague))
+
+
+def may_hold_secret(url: str) -> bool:
+    """Whether an address names an account, or has a long number where a key could be."""
+    held = bool(_SCHEMED.match(url)) and bool(_LONG_SEGMENT.search(_parts(url)[0]))
+    names = _given(url)
+    ends = any(n.endswith(tuple(_SECRET_NAMES)) for n in names)  # `db_pass`, and `compass`
+    return held or ends or bool(names & (_ACCOUNT_NAMES | _VAGUE_NAMES))
 
 
 def has_user_info(url: str) -> bool:

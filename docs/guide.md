@@ -33,6 +33,9 @@ Il faut QGIS 4.
 Le profil est un sous-dossier au nom de l'identifiant du profil. Déposez-le dans le dossier `profiles/` de votre
 site GeoLeaf ; le `README.md` qu'il contient dit comment le déclarer et quels greffons installer.
 
+L'identifiant suit le nom tant que le profil n'est pas sorti. Après un export, il ne change plus que par son propre
+champ, dans l'onglet **Projet** : un autre identifiant crée une nouvelle carte à côté de l'ancienne.
+
 Le compte rendu liste ce qui n'a pas pu être repris, couche par couche et style par style.
 
 ## Choisir ce qui sort d'une couche
@@ -120,6 +123,7 @@ Le compte rendu les nomme ; vous pouvez les supprimer plus tard.
 - Les fichiers raster locaux ne sortent pas. Servez-les par WMS, WMTS ou en tuiles.
 - Un thème de carte ne peut pas imposer son fond si ce n'est pas le premier.
 - Une adresse qui contient un mot de passe ou une clé d'accès est refusée : elle serait lisible par tous.
+  Une adresse qui nomme un compte, ou qui porte un long numéro, est seulement signalée : à vous de la vérifier.
 - GeoLeaf ne charge pas un fichier FlatGeobuf de plus de 50 Mo.
 - Tout ce qui sort est **public**. Relisez les attributs cochés avant d'envoyer.
 

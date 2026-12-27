@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -287,3 +288,44 @@ def test_no_export_starts_while_a_profile_opens() -> None:
         wait(lambda: not dock.studio.is_busy())
         assert dock.studio.draft.layer_ids() == [ID]
         dock.release()
+
+
+def test_a_note_in_the_readme_is_told_at_the_opening_and_at_the_export() -> None:
+    with _exported() as (_, _, studio, path):
+        clean, _ = _open(studio, path)
+        assert clean is not None and not clean.readme
+        readme = path / "README.md"
+        readme.write_text(readme.read_text("utf-8") + "\nmes notes\n", "utf-8")
+        found, _ = _open(studio, path)
+        words = OpeningText()
+        assert found is not None and found.readme and "README.md" in words.welcome(found)
+        assert studio.foresee(path).moved == ("README.md",), "l'ouverture ne la prend pas"
+        copy = path.parent / "ailleurs" / path.name
+        shutil.copytree(path, copy)
+        _, _, there, other = _elsewhere(copy)
+        there.set_label("Autre nom")
+        assert other.readme and there.foresee(copy).moved == ("README.md",), "jamais vu ici"
+        plain = words.welcome(replace(other, readme=False)).splitlines()
+        assert plain == [x for x in words.welcome(other).splitlines() if "README.md" not in x]
+        assert len(plain) == 2, "ce que fera l'export est dit dans tous les cas"
+
+
+def test_a_readme_that_stays_is_not_said_replaced_and_is_not_forgotten() -> None:
+    with _exported() as (_, _, _, path):
+        readme = path / "README.md"
+        readme.write_text(readme.read_text("utf-8") + "\nmes notes\n", "utf-8")
+        _, _, there, _ = _elsewhere(path)
+        assert there.foresee(path).moved == (), "rien ne change : le README reste"
+        result, error = export(there, path.parent)
+        assert error is None and result.path == path and "mes notes" in readme.read_text("utf-8")
+        away = path.parent / "ailleurs"
+        away.mkdir()
+        copied, error = export(there, away)
+        assert error is None and there.foresee(copied.path).moved == (), "la note a suivi"
+        page = copied.path / "README.md"
+        page.write_text(page.read_text("utf-8") + "\nencore\n", "utf-8")
+        assert there.foresee(copied.path).moved == ("README.md",), "celle-ci n'est que là"
+        there.set_label("Autre nom")
+        assert there.foresee(path).moved == ("README.md",), "la note se dit avant de partir"
+        assert export(there, path.parent)[1] is None
+        assert "mes notes" not in readme.read_text("utf-8") and there.foresee(path).moved == ()

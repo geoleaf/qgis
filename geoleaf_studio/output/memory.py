@@ -9,12 +9,13 @@ the QGIS project, and nothing leaves the computer.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..profile.changes import compare
 from ..profile.json_text import Json, JsonError, parse_object, stringify
+from ..profile.paths import README_FILE
 from .source import digest_at, documents_at, stamps_at
 
 _KEPT = 20
@@ -87,6 +88,11 @@ class Memory:
             pass
         return None
 
+    def adopt(self, paths: Iterable[Path], project: str) -> None:
+        """Gives its name to a project that was saved after its profiles went out."""
+        for seen in filter(None, map(self.at, paths)):
+            self.put(replace(seen, project=project))
+
     def put(self, seen: Seen) -> None:
         raw: Json = {
             "path": seen.path,
@@ -110,7 +116,25 @@ class Memory:
 
 def see(path: Path, profile: str, project: str, digests: Mapping[str, str]) -> Seen:
     """A profile just written or opened, to be remembered."""
-    return Seen(str(path), profile, project, documents_at(path), dict(digests), stamps_at(path))
+    held = {README_FILE: digest_at(path, README_FILE), **digests}
+    return Seen(str(path), profile, project, documents_at(path), held, stamps_at(path))
+
+
+_UNSEEN = (-1, 0)
+"""The stamp of no file."""
+
+
+def reopened(now: Seen, before: Seen | None, own: str) -> tuple[Seen, bool]:
+    """A profile just opened, and whether its README holds more than was written. An opening does
+    not take that file: what was added to it is still to be told at the next export. `own` is the
+    digest of the one the plugin writes, for a profile never seen here."""
+    known = before is not None and README_FILE in before.stamps
+    then = before.digests.get(README_FILE, "") if before is not None and known else own
+    stamp = before.stamps[README_FILE] if before is not None and known else _UNSEEN
+    if README_FILE not in now.stamps or now.digests.get(README_FILE) == then:
+        return now, False
+    digests, stamps = {**now.digests, README_FILE: then}, {**now.stamps, README_FILE: stamp}
+    return replace(now, digests=digests, stamps=stamps), True
 
 
 def moved(seen: Seen, documents: Mapping[str, Json]) -> tuple[str, ...]:
@@ -120,7 +144,7 @@ def moved(seen: Seen, documents: Mapping[str, Json]) -> tuple[str, ...]:
     out = [c.path for c in compare(seen.documents, documents)]
     for name in sorted({*stamps, *seen.stamps}):
         now, then = stamps.get(name), seen.stamps.get(name)
-        if now == then:
+        if now == then or (name == README_FILE and then is None):  # an older memory
             continue
         same_size = now is not None and then is not None and now[0] == then[0]
         if not same_size or digest_at(path, name) != seen.digests.get(name):

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from qgis.core import (
@@ -14,6 +15,7 @@ from qgis.core import (
     QgsLayerTreeLayer,
     QgsMapThemeCollection,
     QgsProject,
+    QgsProviderRegistry,
     QgsReferencedRectangle,
     QgsVectorLayer,
 )
@@ -181,3 +183,14 @@ def project_of(project: QgsProject, links: Links, label: str, unnamed: str) -> P
         basemaps=tuple(entries),
         lost=tuple(dict.fromkeys([*lost, *left])),
     )
+
+
+def read_from(project: QgsProject, place: Path) -> list[str]:
+    """The names of the layers QGIS reads from a folder or an archive: it cannot be replaced."""
+    found, root = [], place.resolve()
+    for layer in project.mapLayers().values():
+        parts = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
+        path = str(parts.get("path") or "").removeprefix("{")  # /vsizip/{C:/a.zip}/b.geojson
+        if path and Path(path).resolve().is_relative_to(root):
+            found.append(layer.name())
+    return found

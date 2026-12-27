@@ -45,7 +45,7 @@ class Words(QObject):  # type: ignore[misc]
 
     def role(self, role: Role) -> str:
         texts = {
-            Role.NAMED: self.tr("Set by the name of the profile, above."),
+            Role.NAMED: self.tr("Set above, with the name of the profile."),
             Role.WRITTEN: self.tr("Written by the plugin."),
             Role.BARRED: self.tr("Another setting of this style excludes it."),
         }

@@ -48,6 +48,7 @@ class ValidationTab(QWidget):  # type: ignore[misc]
         self.summary.setWordWrap(True)
         self.list = QTreeWidget()
         self.list.setObjectName("IssueList")
+        self.list.setAccessibleName(self.tr("Findings"))
         self.list.setHeaderLabels([self.tr("Finding"), self.tr("Where")])
         self.list.setRootIsDecorated(False)
         self.list.setWordWrap(True)

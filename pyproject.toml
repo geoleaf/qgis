@@ -1,6 +1,6 @@
 [project]
 name = "geoleaf-qgis"
-version = "0.9.0"
+version = "0.9.5"
 description = "GeoLeaf Studio for QGIS: a GeoLeaf profile from a QGIS project"
 requires-python = ">=3.12"
 license = "GPL-2.0-or-later"
@@ -48,6 +48,10 @@ extend-ignore-names = ["classFactory", "initGui"]
 "tests_qgis/*" = ["PLR2004", "E402", "S101", "T201", "N802"] # stands in for iface
 "geoleaf_studio/output/engine_lock.py" = ["E501"] # a digest is one word
 "demo/*" = ["E402", "T201"]
+"docs/recette/*" = [ # pieces QGIS runs one after the other, sharing their names
+    "ANN", "ARG005", "E501", "F401", "F821", "PLC0415", "PLR0913", "PLR0917", "PLR2004", "PLW0108", "S101", "S105",
+    "S603", "S607", "SIM201", "T201",
+]
 "tools/*" = ["T201", "S603", "S607"] # command line tools that call git
 
 [tool.mypy]

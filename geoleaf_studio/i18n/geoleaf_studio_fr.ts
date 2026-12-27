@@ -11,6 +11,10 @@
 <context>
     <name>ChangeText</name>
     <message>
+        <source>README.md holds something else than the plugin writes: it is replaced.</source>
+        <translation>README.md contient autre chose que ce que le plugin écrit : il est remplacé.</translation>
+    </message>
+    <message>
         <source>It was changed elsewhere since it was last written or opened from here ({files}). Those changes would be lost: open it first to keep them.</source>
         <translation>Il a été modifié ailleurs depuis sa dernière écriture ou ouverture d’ici ({files}). Ces modifications seraient perdues : ouvrez-le d’abord pour les garder.</translation>
     </message>
@@ -134,6 +138,10 @@
     <message>
         <source>Key of the server</source>
         <translation>Clé du serveur</translation>
+    </message>
+    <message>
+        <source>Report of the export</source>
+        <translation>Compte rendu de l’export</translation>
     </message>
     <message>
         <source>Send to</source>
@@ -350,6 +358,10 @@
         <translation>Contient un mot de passe : il serait publié</translation>
     </message>
     <message>
+        <source>Address that holds a password or a key: {0}</source>
+        <translation>Adresse qui contient un mot de passe ou une clé : {0}</translation>
+    </message>
+    <message>
         <source>Path of this computer: it would be published, and lead nowhere</source>
         <translation>Chemin de cet ordinateur : il serait publié et ne mènerait nulle part</translation>
     </message>
@@ -422,6 +434,14 @@
         <translation>{0} : rien ne dit d’où viennent les données</translation>
     </message>
     <message>
+        <source>Address that may hold a key or name an account: check it</source>
+        <translation>Adresse qui contient peut-être une clé ou un nom de compte : à vérifier</translation>
+    </message>
+    <message>
+        <source>Holds a path of this computer or a password: look at it</source>
+        <translation>Contient un chemin de ce poste ou un mot de passe : à vérifier</translation>
+    </message>
+    <message>
         <source>{0} value(s) hold a path of this computer or a password</source>
         <translation>{0} valeur(s) contiennent un chemin de cet ordinateur ou un mot de passe</translation>
     </message>
@@ -477,6 +497,10 @@
         <translation>Utilisé par un style</translation>
     </message>
     <message>
+        <source>{style}:</source>
+        <translation>{style} :</translation>
+    </message>
+    <message>
         <source>The styles are those of the profile.</source>
         <translation>Les styles sont ceux du profil.</translation>
     </message>
@@ -503,6 +527,10 @@
 </context>
 <context>
     <name>LayersTab</name>
+    <message>
+        <source>Layers of the project</source>
+        <translation>Couches du projet</translation>
+    </message>
     <message>
         <source>Layer</source>
         <translation>Couche</translation>
@@ -874,6 +902,46 @@
         <source>Labels hidden by size or number</source>
         <translation>Étiquettes masquées selon la taille ou le nombre</translation>
     </message>
+    <message>
+        <source>around the point</source>
+        <translation>autour du point</translation>
+    </message>
+    <message>
+        <source>offset from the point</source>
+        <translation>décalé du point</translation>
+    </message>
+    <message>
+        <source>cartographic</source>
+        <translation>cartographique</translation>
+    </message>
+    <message>
+        <source>parallel</source>
+        <translation>parallèle</translation>
+    </message>
+    <message>
+        <source>curved</source>
+        <translation>courbé</translation>
+    </message>
+    <message>
+        <source>curved along the outline</source>
+        <translation>courbé le long du contour</translation>
+    </message>
+    <message>
+        <source>horizontal</source>
+        <translation>horizontal</translation>
+    </message>
+    <message>
+        <source>free</source>
+        <translation>libre</translation>
+    </message>
+    <message>
+        <source>outside the surfaces</source>
+        <translation>hors des surfaces</translation>
+    </message>
+    <message>
+        <source>offset</source>
+        <translation>décalé</translation>
+    </message>
 </context>
 <context>
     <name>ModulesTab</name>
@@ -1001,6 +1069,10 @@
         <translation>« {name} » ouvert : {count} couche(s), dont {tied} liée(s) à ce projet.</translation>
     </message>
     <message>
+        <source>Its README.md holds something else than the plugin writes: a change replaces it.</source>
+        <translation>Son README.md contient autre chose que ce que le plugin écrit : un export qui change le profil le remplace.</translation>
+    </message>
+    <message>
         <source>Nothing in it changes until you say, in the Layers tab, what each layer takes from QGIS.</source>
         <translation>Rien n’y change tant que vous ne dites pas, dans l’onglet Couches, ce que chaque couche prend dans QGIS.</translation>
     </message>
@@ -1070,12 +1142,20 @@
 <context>
     <name>ProjectTab</name>
     <message>
+        <source>The folder of the profile, here and on a server. Another one makes a new map.</source>
+        <translation>Le dossier du profil, ici et sur un serveur. Un autre identifiant crée une nouvelle carte.</translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>Nom</translation>
     </message>
     <message>
         <source>Identifier</source>
         <translation>Identifiant</translation>
+    </message>
+    <message>
+        <source>“{name}” was not taken: lower-case letters without accents, digits, “-” and “_”.</source>
+        <translation>« {name} » n’a pas été pris : lettres minuscules sans accent, chiffres, « - » et « _ ».</translation>
     </message>
 </context>
 <context>
@@ -1159,10 +1239,6 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
         <translation>Il a changé depuis le dernier envoi d&apos;ici : ce travail sera perdu.</translation>
     </message>
     <message>
-        <source>Sent to {address}: {count} file(s), {size} KB</source>
-        <translation>Envoyé à {address} : {count} fichier(s), {size} Kio</translation>
-    </message>
-    <message>
         <source>Left on the server, no longer read by the map: {files}</source>
         <translation>Restés sur le serveur, que la carte ne lit plus : {files}</translation>
     </message>
@@ -1181,6 +1257,10 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
     <message>
         <source>The server does not show the key it had: nothing was sent. Another server may be answering in its place; ask its administrator before anything else.</source>
         <translation>Le serveur ne présente plus la même clé : rien n&apos;a été envoyé. Un autre serveur répond peut-être à sa place ; voyez son administrateur avant toute chose.</translation>
+    </message>
+    <message>
+        <source>Sent to {address}: {count} file(s), {size}</source>
+        <translation>Envoyé à {address} : {count} fichier(s), {size}</translation>
     </message>
     <message>
         <source>{count} file(s) already there, not sent again</source>
@@ -1600,6 +1680,10 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
         <source>Yes</source>
         <translation>Oui</translation>
     </message>
+    <message>
+        <source>No</source>
+        <translation>Non</translation>
+    </message>
 </context>
 <context>
     <name>TagsEditor</name>
@@ -1662,6 +1746,10 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
         <translation>Pas encore vérifié.</translation>
     </message>
     <message>
+        <source>Findings</source>
+        <translation>Constats</translation>
+    </message>
+    <message>
         <source>Finding</source>
         <translation>Constat</translation>
     </message>
@@ -1713,8 +1801,8 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
 <context>
     <name>Words</name>
     <message>
-        <source>Set by the name of the profile, above.</source>
-        <translation>Fixé par le nom du profil, au-dessus.</translation>
+        <source>Set above, with the name of the profile.</source>
+        <translation>Se règle plus haut, avec le nom du profil.</translation>
     </message>
     <message>
         <source>Written by the plugin.</source>

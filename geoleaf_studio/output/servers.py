@@ -10,7 +10,7 @@ from contextlib import suppress
 from dataclasses import asdict, fields
 from pathlib import Path
 
-from ..profile.json_text import Json, JsonError, parse_object, source_text
+from ..profile.json_text import Json, JsonError, as_list, parse_object, source_text
 from .publish import Mark
 from .sftp import Client, Server
 
@@ -28,8 +28,19 @@ class Servers:
 
     def _read(self) -> Json:
         try:
-            return parse_object(self._file.read_bytes())
+            return self._held()
         except (OSError, JsonError):
+            return {}
+
+    def _held(self) -> Json:
+        """What the file holds, to be written again: one that cannot be read is an error, never
+        an empty list. One that is damaged is kept aside."""
+        try:
+            return parse_object(self._file.read_bytes())
+        except FileNotFoundError:
+            return {}
+        except JsonError:
+            self._file.replace(self._file.with_suffix(".damaged"))
             return {}
 
     def _write(self, content: Json) -> None:
@@ -38,12 +49,24 @@ class Servers:
         aside.write_text(source_text(content), encoding="utf-8", newline="\n")
         aside.replace(self._file)
 
+    def _to_change(self) -> Json | None:
+        """What the file holds, `None` when it cannot be read: it is then left as it is."""
+        try:
+            return self._held()
+        except OSError:
+            return None
+
+    def _put(self, held: Json | None, **changed: object) -> None:
+        if held is not None:
+            with suppress(OSError):
+                self._write({**held, **changed})
+
     def all(self) -> list[Server]:
         """The servers, in the order they were saved."""
-        return [s for s in map(_server, self._read().get("servers") or []) if s is not None]
+        return [s for s in map(_server, as_list(self._read().get("servers"))) if s is not None]
 
     def save(self, servers: Sequence[Server]) -> None:
-        self._write({**self._read(), "servers": [asdict(s) for s in servers]})
+        self._write({**self._held(), "servers": [asdict(s) for s in servers]})
 
     def client(self, server: Server) -> Client:
         return Client(server, self._known)
@@ -55,13 +78,12 @@ class Servers:
     def begin(self, address: str) -> Mark:
         """A mark for what a sending writes aside, kept until one ends: the next clears what a cut
         left. Two people sending at once never write the same file."""
-        held = self._read()
-        left = _table(held.get("begun"))
+        held = self._to_change()
+        left = _table((held or {}).get("begun"))
         former = [str(m) for m in left.get(address) or [] if _MARK.fullmatch(str(m))]
         mark = Mark(secrets.token_hex(4), tuple(former))
         left[address] = [*former, mark.own][-_MARKS_KEPT:]
-        with suppress(OSError):
-            self._write({**held, "begun": left})
+        self._put(held, begun=left)
         return mark
 
     def known(self, address: str) -> dict[str, str]:
@@ -72,16 +94,16 @@ class Servers:
     def note(self, address: str, digest: str, documents: Mapping[str, str] = _NONE) -> None:
         """Remembers what was just sent, to tell later a change made by someone else. The map is
         in service by then: a disk that refuses is no reason to say otherwise."""
-        held = self._read()
-        kept, left = _table(held.get("sent")), _table(held.get("begun"))
+        held = self._to_change()
+        was = held or {}
+        kept, left = _table(was.get("sent")), _table(was.get("begun"))
         kept.pop(address, None)
         kept[address] = digest
         left.pop(address, None)
         kept = dict(list(kept.items())[-_SENT_KEPT:])
-        known = {**_table(held.get("documents")), address: dict(documents)}
+        known = {**_table(was.get("documents")), address: dict(documents)}
         known = {place: files for place, files in known.items() if place in kept}
-        with suppress(OSError):
-            self._write({**held, "sent": kept, "begun": left, "documents": known})
+        self._put(held, sent=kept, begun=left, documents=known)
 
 
 def _table(raw: object) -> Json:

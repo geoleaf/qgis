@@ -115,6 +115,7 @@ class ModulesTab(QWidget):  # type: ignore[misc]
         column.setContentsMargins(0, 0, 0, 0)
         column.addWidget(self.note)
         column.addWidget(self.form, 1)
+        column.addStretch(0)  # keeps the note on top while the form is hidden
         split = QSplitter(Qt.Orientation.Vertical)
         split.addWidget(self.list)
         split.addWidget(below)

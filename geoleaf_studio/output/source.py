@@ -19,11 +19,12 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import IO, Protocol
 
+from ..profile.advice import PRIVATE, is_private_file, private_in
 from ..profile.draft import DataAsset
 from ..profile.inspect_data import summarize
 from ..profile.json_text import Json, JsonError, parse, parse_object
 from ..profile.open_draft import Opened, SetAside, opened_id
-from ..profile.paths import PROFILE_FILE, Kind, file_kind, identifier, is_safe_path
+from ..profile.paths import PROFILE_FILE, README_FILE, Kind, file_kind, identifier, is_safe_path
 from ..profile.svg import is_plain_svg
 
 MAX_ENTRIES = 4000
@@ -42,6 +43,8 @@ _METHODS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
 """The others unpack a whole file at the first read, whatever is asked."""
 _END_SIZE = 22
 _SIXTEEN = 0xFFFF
+_BROKEN = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, ValueError)
+"""What `zipfile` raises on a damaged archive, a name it cannot decode among them."""
 Step = Callable[[], bool]
 
 
@@ -159,7 +162,7 @@ class _Zip:
                     if size > _RATIO_FLOOR and size > _MAX_RATIO * max(entry.compress_size, 1):
                         raise OpenRefusedError("ratio")
                     yield block
-        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, OSError) as error:
+        except (*_BROKEN, OSError) as error:
             raise OpenRefusedError("corrupt") from error
 
 
@@ -202,7 +205,8 @@ def _check_directory(path: Path) -> None:
     if size > MAX_TOTAL:
         raise OpenRefusedError("too-large")
     with path.open("rb") as file:
-        file.seek(max(0, size - _END_SIZE - _SIXTEEN))
+        # A comment as long as it can be must not push the locator of a second list out of sight.
+        file.seek(max(0, size - _LOCATOR_SIZE - _END_SIZE - _SIXTEEN))
         tail = file.read()
     at = tail.rfind(_END)
     if at < 0 or len(tail) - at < _END_SIZE:
@@ -225,7 +229,7 @@ def source_at(path: Path) -> Iterator[Source]:
     _check_directory(path)
     try:
         archive = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, ValueError, NotImplementedError) as error:
+    except _BROKEN as error:
         raise OpenRefusedError("not-a-zip") from error
     with archive:
         yield _unwrapped(path, archive)
@@ -261,6 +265,10 @@ def _data(source: Source, name: str) -> tuple[DataAsset | None, int]:
             document = None
         if isinstance(document, dict) and document.get("type") == "FeatureCollection":
             summary = summarize(document)
+            private = private_in(document)
+            summary |= {PRIVATE: private} if private else {}
+    if summary is None and is_private_file(held):
+        summary = {PRIVATE: {"": 1}}
     return DataAsset(name, len(held), hashlib.sha256(held).hexdigest(), summary), len(held)
 
 
@@ -319,8 +327,9 @@ def documents_at(path: Path) -> dict[str, Json]:
 
 
 def stamps_at(path: Path) -> dict[str, tuple[int, int]]:
-    """The data and companion files of a profile, each with what tells that it moved."""
-    kinds = (Kind.DATA, Kind.COMPANION)
+    """The data and companion files of a profile and its README, each with what tells that it
+    moved."""
+    kinds = (Kind.DATA, Kind.COMPANION, Kind.GENERATED)
     try:
         with source_at(path) as source:
             names = [n for n in source.names if is_safe_path(n) and file_kind(n) in kinds]
@@ -339,6 +348,11 @@ def digest_at(path: Path, name: str) -> str:
     except (OpenRefusedError, OSError):
         return ""
     return digest.hexdigest()
+
+
+def same_readme(one: Path, other: Path) -> bool:
+    """Whether two profiles have the same README."""
+    return digest_at(one, README_FILE) == digest_at(other, README_FILE)
 
 
 def copy_assets(path: Path, wanted: Mapping[str, DataAsset], folder: Path, go_on: Step) -> None:

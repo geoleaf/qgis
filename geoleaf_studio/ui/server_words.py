@@ -20,6 +20,7 @@ from ..output.sftp import (
     UnreachableError,
     WayUnknownError,
 )
+from .numbers import size_text
 
 _NAMED = 5
 
@@ -48,8 +49,8 @@ class ServerText(QObject):  # type: ignore[misc]
 
     def sent(self, sent: Sent) -> list[str]:
         """What a sending did."""
-        text = self.tr("Sent to {address}: {count} file(s), {size} KB")
-        size = max(round(sent.size / 1024), 1)
+        text = self.tr("Sent to {address}: {count} file(s), {size}")
+        size = size_text(sent.size)
         lines = [str(text).format(address=sent.address, count=sent.files, size=size)]
         if sent.spared:
             text = self.tr("{count} file(s) already there, not sent again")

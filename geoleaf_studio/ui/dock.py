@@ -35,7 +35,7 @@ from .preview import Preview, PreviewText
 from .project_tab import ProjectTab
 from .settings_tabs import CoreTab, ModulesTab
 from .studio import Studio
-from .validation_tab import ValidationTab
+from .validation_tab import ValidationTab, tip
 
 TITLE = "GeoLeaf Studio"
 
@@ -258,7 +258,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
         action.setEnabled(bool(steps))
         what = self._gesture(steps[0]) if steps else ""
         action.setText(verb)
-        action.setToolTip(f"{verb} — {what}" if what else verb)
+        action.setToolTip(tip(f"{verb} — {what}" if what else verb))
 
     def _gesture(self, step: Step) -> str:
         names = {

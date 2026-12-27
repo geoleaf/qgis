@@ -220,14 +220,16 @@ def _head(file: Path) -> str:
 
 def look_at(target: Path) -> Held | None:
     """What is at the destination, `None` when it is free."""
-    if not target.exists() and not target.is_symlink():
-        return None
-    linked = target.is_symlink() or target.is_junction()
-    root = None if linked else _document(target / PROFILE_FILE)
-    label = root and (root.get("label") or root.get("id"))
-    if not isinstance(label, str):
-        raise TargetForeignError(target)
     try:
+        if not target.exists() and not target.is_symlink():
+            return None
+        linked = target.is_symlink() or target.is_junction()
+        if target.is_dir() and not linked:
+            os.scandir(target).close()  # a folder closed to the user is no foreign one
+        root = None if linked else _document(target / PROFILE_FILE)
+        label = root and (root.get("label") or root.get("id"))
+        if not isinstance(label, str):
+            raise TargetForeignError(target)
         found = list(_walk(target))
     except OSError as error:
         raise TargetBusyError(target) from error

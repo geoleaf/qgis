@@ -9,11 +9,19 @@ from pathlib import Path
 from qgis.core import QgsApplication, QgsProject
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, QLocale, Qt
 from qgis.PyQt.QtGui import QAction
-from qgis.PyQt.QtWidgets import QPushButton, QTreeWidgetItem
+from qgis.PyQt.QtWidgets import (
+    QAbstractItemView,
+    QListWidget,
+    QPushButton,
+    QTreeWidget,
+    QTreeWidgetItem,
+)
 
 from geoleaf_studio.plugin import GeoLeafStudio, StudioDock
+from geoleaf_studio.profile.spec import Loss
 from geoleaf_studio.ui.layers_tab import rows
-from tests_qgis.support import FakeIface, cities, wait
+from geoleaf_studio.ui.losses import LossText
+from tests_qgis.support import FakeIface, cities, export, wait
 
 ON, OFF, PARTLY = (
     Qt.CheckState.Checked,
@@ -125,3 +133,117 @@ def test_the_draft_lives_with_the_project() -> None:
         assert dock.studio.unreadable and not dock.studio.draft.links
         dock.release()
         project.clear()
+
+
+def test_a_long_report_never_sets_the_size_of_the_window() -> None:
+    dock = StudioDock(QgsProject())
+    empty = dock.minimumSizeHint()
+    dock.export_tab.report.setText("\n".join(["C:/" + "x" * 400] * 300))
+    assert dock.minimumSizeHint() == empty and empty.height() < 700
+    assert dock.export_tab.report.text().count("\n") == 299
+
+
+def test_a_new_name_keeps_the_folder_of_a_profile_that_went_out() -> None:
+    """The identifier follows the name until the profile goes out, then only its own field."""
+    project = QgsProject()
+    layer = cities(project)
+    dock = StudioDock(project)
+    tab, studio = dock.project_tab, dock.studio
+    studio.tick([layer.id()], True)
+    studio.set_label("Mes villes")
+    assert studio.draft.id == "mes_villes", "coché, pas encore écrit"
+    with tempfile.TemporaryDirectory() as folder:
+        assert export(studio, Path(folder))[1] is None
+    studio.set_label("Villes de France")
+    assert studio.draft.id == "mes_villes" and studio.label() == "Villes de France"
+    tab.identifier.setText("../Pas Bon")
+    tab.identifier.editingFinished.emit()
+    assert studio.draft.id == tab.identifier.text() == "mes_villes" and not tab.said.isHidden()
+    assert "../Pas Bon" in tab.said.text()
+    tab.identifier.setText("villes-2027")
+    tab.identifier.editingFinished.emit()
+    assert studio.draft.id == "villes-2027" and studio.label() == "Villes de France"
+    assert tab.said.isHidden()
+    studio.set_label("Encore")
+    assert studio.draft.id == "villes-2027", "choisi par l'utilisateur"
+
+
+def test_a_named_draft_that_comes_with_the_project_keeps_its_folder() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    first = StudioDock(project).studio
+    first.tick([layer.id()], True)
+    late = StudioDock(project).studio
+    late.set_label("Sentiers")
+    assert late.draft.id == "sentiers", "jamais nommé, jamais écrit"
+    other = StudioDock(project).studio
+    other.set_label("Risques")
+    assert other.draft.id == "sentiers"
+
+
+def test_a_profile_out_before_its_project_is_saved_keeps_its_folder() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        first = StudioDock(project).studio
+        first.tick([layer.id()], True)
+        kept = first.draft.id
+        assert export(first, Path(folder))[1] is None
+        assert project.write(str(Path(folder) / "essai.qgz"))
+        late = StudioDock(project).studio
+        late.set_label("Risques")
+        assert late.draft.id == kept and late.label() == "Risques"
+        project.clear()
+
+
+def test_saving_under_another_name_leaves_the_profiles_to_their_project() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        assert project.write(str(Path(folder) / "a.qgz"))
+        first = project.fileName()
+        studio = StudioDock(project).studio
+        studio.tick([layer.id()], True)
+        kept = studio.draft.id
+        assert export(studio, Path(folder))[1] is None and project.write(
+            str(Path(folder) / "b.qgz")
+        )
+        assert studio.memory.of(Path(), kept, first) is not None
+        project.clear()
+
+
+def test_every_list_has_a_name_and_the_undo_tip_shows_a_name_as_it_is() -> None:
+    project = QgsProject()
+    layer = cities(project)
+    dock = StudioDock(project)
+    dock.studio.tick([layer.id()], True)
+    for view in dock.findChildren(QAbstractItemView):
+        if isinstance(view, QListWidget | QTreeWidget):
+            assert view.accessibleName(), f"{view.objectName()} de {type(view.parent()).__name__}"
+    dock.studio.set_label("<img src=x>")
+    assert "<img" not in dock.undo.toolTip()
+
+
+def test_the_note_of_a_module_stays_on_top() -> None:
+    dock = StudioDock(QgsProject())
+    dock.resize(430, 900)
+    dock.show()
+    dock.tabs.setCurrentWidget(dock.modules_tab)
+    QCoreApplication.processEvents()
+    note = dock.modules_tab.note
+    assert note.isVisible() and note.y() == 0 and note.height() < 100
+    dock.hide()
+
+
+def test_what_qgis_calls_otherwise_is_said_with_its_words() -> None:
+    texts = LossText()
+    said = texts.of(
+        [
+            Loss("renderer", "heatmapRenderer"),
+            Loss("symbol-layer", "SvgMarker"),
+            Loss("label-placement", "AroundPoint"),
+            Loss("renderer", "inconnu"),
+        ]
+    )
+    assert not any(w in " ".join(said) for w in ("heatmapRenderer", "SvgMarker", "AroundPoint"))
+    assert "inconnu" in said[3]

@@ -17,10 +17,12 @@ from qgis.PyQt.QtCore import QObject
 from ..output.source import OpenRefusedError, read_profile
 from ..profile.changes import ADDED, Change
 from ..profile.commands import Command
-from ..profile.compile import write_out
+from ..profile.compile import Compiled, bundle_of, write_out
 from ..profile.descriptor import load_descriptor
 from ..profile.merge import Merged, Sides, merged_onto
 from ..profile.open_draft import Opened, SetAside, is_of, opened_draft
+from ..profile.paths import PROFILE_FILE
+from ..profile.validate import Validation
 from ..reader.layers import LayerMissingError
 from ..reader.task import ExportTask
 from ..reader.ties import suggested
@@ -30,16 +32,25 @@ from .studio import Studio
 
 @dataclass(frozen=True)
 class Welcome:
-    """What an opening did: `merged` tells the two sides apart, for a profile written here."""
+    """What an opening did: `merged` tells the two sides apart, for a profile written here;
+    `readme` that its README is not the one written here."""
 
     label: str
     layers: int
     tied: int
     aside: tuple[SetAside, ...]
     merged: Merged | None = None
+    readme: bool = False
 
 
 Done = Callable[[Welcome | None, Exception | None], None]
+
+
+def _as_read(opened: Opened) -> Compiled:
+    """An opened profile, as if it had just been written."""
+    held, assets = PROFILE_FILE in opened.documents, {a.path: a for a in opened.assets}
+    bundle = bundle_of(opened.id, opened.documents)[0] if held else ""
+    return Compiled(opened.id, opened.documents, bundle, "", assets, Validation(()))
 
 
 def take(studio: Studio, opened: Opened) -> Welcome:
@@ -60,10 +71,10 @@ def take(studio: Studio, opened: Opened) -> Welcome:
         draft = replace(draft, links=suggested(studio.layers(), draft, before.links))
     studio.remember(opened)
     studio.execute(Command("open", lambda _: draft, {"name": opened.id}))
-    studio.recall(Path(opened.origin), opened.id, opened.assets)
+    readme = studio.recall(Path(opened.origin), _as_read(opened), opened=True)
     ids = draft.layer_ids()
     count = sum(i in draft.links for i in ids)
-    return Welcome(studio.label(), len(ids), count, opened.aside, merged)
+    return Welcome(studio.label(), len(ids), count, opened.aside, merged, readme)
 
 
 def open_profile(studio: Studio, path: Path, title: str, done: Done) -> ExportTask:
@@ -157,6 +168,11 @@ class OpeningText(QObject):  # type: ignore[misc]
                     )
                 )
             )
+        if done.readme:
+            text = self.tr(
+                "Its README.md holds something else than the plugin writes: a change replaces it."
+            )
+            lines.append(str(text))
         return "\n".join([*lines, *self._aside(done.aside)])
 
 

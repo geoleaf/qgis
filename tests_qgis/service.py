@@ -2,7 +2,8 @@
 """A map service on this computer, for the tests: tiles, WMS, WMTS, WFS and GeoJSON.
 
 Each path answers in one way: `/open` lets any site read, `/closed` lets none, `/empty` is an error,
-`/partial` holds features back and `/swapped` puts the latitude first.
+`/partial` holds features back, `/vague` does not know how many it has, and `/swapped`
+puts the latitude first.
 """
 
 from __future__ import annotations
@@ -72,7 +73,7 @@ def _gml() -> str:
     )
 
 
-def collection(swapped: bool = False, whole: int = 3) -> str:
+def collection(swapped: bool = False, whole: int | str = 3) -> str:
     """The same places as GeoJSON; `swapped` puts the latitude first, as some services do."""
     features = [
         {
@@ -83,6 +84,10 @@ def collection(swapped: bool = False, whole: int = 3) -> str:
         for name, lon, lat in PLACES
     ]
     return json.dumps({"type": "FeatureCollection", "numberMatched": whole, "features": features})
+
+
+def _count(here: str) -> int | str:
+    return 9 if "partial" in here else "unknown" if "vague" in here else 3
 
 
 def _picture() -> bytes:
@@ -107,7 +112,7 @@ class _Handler(BaseHTTPRequestHandler):
         if request == "describefeaturetype":
             return "text/xml", SCHEMA
         if "json" in asked.get("outputformat", ""):
-            return "application/json", collection("swapped" in here, 9 if "partial" in here else 3)
+            return "application/json", collection("swapped" in here, _count(here))
         return "text/xml", _gml()
 
     def do_GET(self) -> None:

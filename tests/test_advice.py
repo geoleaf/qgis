@@ -15,6 +15,7 @@ from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import DataAsset, Draft
 from geoleaf_studio.profile.readme import ReadmeWords, credits_of, readme
 from geoleaf_studio.profile.spec import LayerSpec, StyleSpec
+from geoleaf_studio.profile.url_policy import secret_names
 
 PLUGIN = Path(__file__).resolve().parent.parent / "geoleaf_studio"
 DATA = "layers/v/data/v.fgb"
@@ -42,13 +43,27 @@ def draft(label: str = "Villes", **data: str) -> Draft:
         "%USERPROFILE%\\a",
         '{"a": "C:\\\\Users\\\\lea"}',
         '{"a": "\\\\\\\\nas\\\\part"}',
+        "chemin=/home/lea/a.gpkg",
+        "option-b=/mnt/c/lea/a",
+        "chemin:/home/lea/a.gpkg",
+        "a.b=/home/lea/a",
     ],
 )
 def test_a_path_is_told(text: str) -> None:
     assert holds_a_path(text) and is_private(text)
 
 
-@pytest.mark.parametrize("text", ["/data/a.shp", "/srv/a", "/media/photos/a.jpg", "//nas/part/a"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "/data/a.shp",
+        "/srv/a",
+        "/media/photos/a.jpg",
+        "//nas/part/a",
+        "chemin=/media/a/b",
+        "x=/tmp/a",
+    ],
+)
 def test_what_may_be_a_path_is_said_and_blocks_nothing(text: str) -> None:
     assert is_private(text) and not holds_a_path(text)
     found = judged(draft(attribution=text), load_descriptor())
@@ -60,6 +75,9 @@ def test_what_may_be_a_path_is_said_and_blocks_nothing(text: str) -> None:
     [
         "https://a.fr/home/lea/b",
         "https://a.fr/?p=/home/lea/b",
+        "https://a.fr/x?a=1&dossier=/tmp/b",
+        "https://a.fr/#p=/home/lea/a",
+        "https://a.fr/x?pass_id=12",
         "et/ou",
         "ratio 1:/2",
         "../profiles/m/icons/qgis.svg",
@@ -93,6 +111,73 @@ def test_an_access_key_in_the_data_is_told() -> None:
     assert is_private("https://exemple.fr/a?token=essai")
 
 
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "pass=essai",
+        "psw=essai",
+        "userpass=essai",
+        "a=1;pass=essai",
+        "mdp=essai",
+        "mot_de_passe=essai",
+        "api-cle=essai",
+        "Clef=essai0123456789",
+        "pw=essai0123456789",
+    ],
+)
+@pytest.mark.parametrize("around", ["{}", '© <a href="{}">Essai</a>', "voir ({})", "a<br>{}"])
+def test_an_address_with_a_secret_of_any_name_is_refused(asked: str, around: str) -> None:
+    text = around.format(f"https://exemple.fr/a?{asked}")
+    assert is_private(text)
+    found = judged(draft(attribution=text), load_descriptor())
+    assert "secret" in {i.key for i in found.errors}
+    assert all("essai" not in f"{i.pointer}{i.detail}" for i in found.issues)
+
+
+def test_a_secret_behind_an_escaped_sign_is_refused() -> None:
+    assert is_private('<a href="https://exemple.fr/a?b=1&amp;pass=essai">a</a>')
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://exemple.fr/a?user=lea",
+        "https://exemple.fr/a?cle=insee",
+        "https://exemple.fr/a?pw=256",
+        "https://exemple.fr/a?cle=code_insee_2024",
+        "https://exemple.fr/a?old_pass=essai",
+        "https://exemple.fr/a?boarding-pass=oui",
+        "https://tuiles.exemple.fr/0123456789abcdef0123456789abcdef/{z}/{x}/{y}.png",
+    ],
+)
+def test_what_may_be_a_secret_is_said_and_blocks_nothing(text: str) -> None:
+    assert not secret_names(text)
+    found = judged(draft(attribution=text), load_descriptor())
+    assert not found.errors and "maybe-secret" in {i.key for i in found.warnings}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://exemple.fr/a?pass=",
+        "https://exemple.fr/a?cle={cle}",
+        "a?pass=b",
+        "?q=pass",
+        "https://a.fr/?compass=nord",
+    ],
+)
+def test_what_is_no_secret_is_left_alone(text: str) -> None:
+    assert not secret_names(text)
+
+
+@pytest.mark.parametrize("around", ["{}", '© <a href="{}">E</a>', "© E, {}", "({})", "{} puis"])
+def test_an_access_key_anywhere_in_a_text_is_said_once(around: str) -> None:
+    text = around.format("https://exemple.fr/a?token=essai9")
+    found = judged(draft(attribution=text), load_descriptor())
+    said = [i for i in found.warnings if i.key == "key"]
+    assert len(said) == 1 and not found.errors and "essai9" not in said[0].detail
+
+
 def test_a_path_in_a_document_blocks_the_output() -> None:
     held = draft(attribution="D:\\données\\villes.shp")
     found = judged(held, load_descriptor())
@@ -101,6 +186,13 @@ def test_a_path_in_a_document_blocks_the_output() -> None:
     ]
     with pytest.raises(ProfileInvalidError):
         released(compile_profile(held, load_descriptor()))
+
+
+def test_a_file_without_attributes_is_told_as_a_whole() -> None:
+    held = draft()
+    asset = replace(held.assets[DATA], summary={PRIVATE: {"": 1}})
+    found = judged(cmd.put_data("v", asset).apply(held), load_descriptor())
+    assert "private-file" in {i.key for i in found.warnings}
 
 
 def test_private_values_and_missing_credits_are_warnings() -> None:

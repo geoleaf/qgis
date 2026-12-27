@@ -476,3 +476,30 @@ def test_a_sending_cut_short_leaves_its_mark_to_the_next(tmp_path: Path) -> None
     assert servers.begin("sftp://b").left == ()
     servers.note("sftp://a", "x")
     assert servers.begin("sftp://a").left == ()
+
+
+def test_a_list_of_servers_that_cannot_be_read_is_never_emptied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    servers, file = Servers(tmp_path), tmp_path / "servers.json"
+    servers.save([SERVER])
+    with monkeypatch.context() as patch:
+
+        def closed(_path: Path) -> bytes:
+            raise PermissionError
+
+        patch.setattr(Path, "read_bytes", closed)
+        servers.begin("sftp://a")
+        servers.note("sftp://a", "x")
+        with pytest.raises(PermissionError):
+            servers.save([])
+    assert servers.all() == [SERVER]
+    file.write_text("{abîmé", "utf-8")
+    servers.save([])
+    assert file.with_suffix(".damaged").read_text("utf-8") == "{abîmé"
+
+
+def test_a_list_of_servers_in_another_shape_is_no_failure(tmp_path: Path) -> None:
+    for held in ("5", '"a"', "{}", "[5]"):
+        (tmp_path / "servers.json").write_text(f'{{"servers": {held}}}', "utf-8")
+        assert Servers(tmp_path).all() == []
