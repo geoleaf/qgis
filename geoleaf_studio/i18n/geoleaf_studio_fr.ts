@@ -340,6 +340,18 @@
         <translation>Peut être un chemin de cet ordinateur : à vérifier</translation>
     </message>
     <message>
+        <source>{0}: its service is closed to other sites (CORS), visitors may not see it</source>
+        <translation>{0} : son service est fermé aux autres sites (CORS), les visiteurs risquent de ne pas la voir</translation>
+    </message>
+    <message>
+        <source>{0}: its service did not answer</source>
+        <translation>{0} : son service n’a pas répondu</translation>
+    </message>
+    <message>
+        <source>{0}: its service did not give an image</source>
+        <translation>{0} : son service n’a pas donné d’image</translation>
+    </message>
+    <message>
         <source>{0}: nothing says where the data comes from</source>
         <translation>{0} : rien ne dit d’où viennent les données</translation>
     </message>
@@ -363,8 +375,8 @@
         <translation>Décimales des coordonnées</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Format</translation>
+        <source>Goes out as</source>
+        <translation>Sort en</translation>
     </message>
     <message>
         <source>Data</source>
@@ -377,6 +389,18 @@
     <message>
         <source>No ticked layer selected</source>
         <translation>Aucune couche cochée sélectionnée</translation>
+    </message>
+    <message>
+        <source>Basemap</source>
+        <translation>Fond de carte</translation>
+    </message>
+    <message>
+        <source>Image among the layers</source>
+        <translation>Image parmi les couches</translation>
+    </message>
+    <message>
+        <source>Address of its service</source>
+        <translation>Adresse de son service</translation>
     </message>
     <message>
         <source>Used by a style</source>
@@ -430,8 +454,24 @@
         <translation>{layer} (absente du projet)</translation>
     </message>
     <message>
+        <source>cannot go out</source>
+        <translation>ne peut pas sortir</translation>
+    </message>
+    <message>
         <source>default</source>
         <translation>par défaut</translation>
+    </message>
+    <message>
+        <source>basemap</source>
+        <translation>fond de carte</translation>
+    </message>
+    <message>
+        <source>served image</source>
+        <translation>image servie</translation>
+    </message>
+    <message>
+        <source>read at its service</source>
+        <translation>lue à son service</translation>
     </message>
     <message>
         <source>Settings of the style</source>
@@ -557,6 +597,42 @@
         <translation>Marqueur « {0} » : dessiné en disque</translation>
     </message>
     <message>
+        <source>Style “{0}” of the service: GeoLeaf takes its first one</source>
+        <translation>Style « {0} » du service : GeoLeaf prend son premier</translation>
+    </message>
+    <message>
+        <source>GeoLeaf asks the service in EPSG:3857, not in {0}: check it</source>
+        <translation>GeoLeaf interroge le service en EPSG:3857, et non en {0} : à vérifier</translation>
+    </message>
+    <message>
+        <source>Headers QGIS sends to the service: visitors send none</source>
+        <translation>En-têtes que QGIS envoie au service : les visiteurs n’en envoient pas</translation>
+    </message>
+    <message>
+        <source>Corrections of colour: the image shows as served</source>
+        <translation>Corrections de couleur : l’image s’affiche telle que servie</translation>
+    </message>
+    <message>
+        <source>No image beyond zoom {0}: the layer disappears there</source>
+        <translation>Pas d’image au-delà du zoom {0} : la couche y disparaît</translation>
+    </message>
+    <message>
+        <source>“{0}”: tiles counted from the south; send it as an image</source>
+        <translation>« {0} » : tuiles comptées depuis le sud ; à sortir en image</translation>
+    </message>
+    <message>
+        <source>“{0}”: a basemap is opaque; send it as an image</source>
+        <translation>« {0} » : un fond de carte est opaque ; à sortir en image</translation>
+    </message>
+    <message>
+        <source>“{0}”: a basemap shows at every scale</source>
+        <translation>« {0} » : un fond de carte se voit à toutes les échelles</translation>
+    </message>
+    <message>
+        <source>Map theme “{0}”: its basemap is not the first one, and a theme cannot choose it</source>
+        <translation>Thème de carte « {0} » : son fond n’est pas le premier, et un thème ne peut pas le choisir</translation>
+    </message>
+    <message>
         <source>Attribute “{0}”: not shown, GeoLeaf cannot read a dotted name</source>
         <translation>Attribut « {0} » : non affiché, GeoLeaf ne lit pas un nom avec un point</translation>
     </message>
@@ -611,6 +687,10 @@
     <message>
         <source>This marker stays a disc: the profile has icons of its own, which are kept</source>
         <translation>Ce marqueur reste un disque : le profil a ses propres icônes, qui sont gardées</translation>
+    </message>
+    <message>
+        <source>This marker stays a disc: only a copy of the features can carry an icon</source>
+        <translation>Ce marqueur reste un disque : seule une copie des entités peut porter une icône</translation>
     </message>
     <message>
         <source>Icon “{0}”: darker where its see-through shapes overlap</source>
@@ -788,6 +868,97 @@
     <message>
         <source>The folder can be served by any web server: `data.profilesBasePath` gives its absolute address, and that server must allow reads from the application&apos;s origin (CORS).</source>
         <translation>Le dossier peut être servi par n’importe quel serveur web : `data.profilesBasePath` donne son adresse absolue, et ce serveur doit autoriser la lecture depuis l’origine de l’application (CORS).</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceText</name>
+    <message>
+        <source>its address needs a user name or a password</source>
+        <translation>son adresse demande un identifiant ou un mot de passe</translation>
+    </message>
+    <message>
+        <source>its address holds an access key, which every visitor could read</source>
+        <translation>son adresse contient une clé d’accès, que tout visiteur pourrait lire</translation>
+    </message>
+    <message>
+        <source>its address does not start with https://</source>
+        <translation>son adresse ne commence pas par https://</translation>
+    </message>
+    <message>
+        <source>its address cannot be read</source>
+        <translation>son adresse est illisible</translation>
+    </message>
+    <message>
+        <source>its address holds parameters GeoLeaf would lose</source>
+        <translation>son adresse contient des paramètres que GeoLeaf perdrait</translation>
+    </message>
+    <message>
+        <source>its tiles do not follow the grid of web maps</source>
+        <translation>ses tuiles ne suivent pas la grille des cartes web</translation>
+    </message>
+    <message>
+        <source>it is a file of this computer: only served images can go out</source>
+        <translation>c’est un fichier de cet ordinateur : seules les images servies peuvent sortir</translation>
+    </message>
+    <message>
+        <source>GeoLeaf does not read this kind of source</source>
+        <translation>GeoLeaf ne lit pas ce type de source</translation>
+    </message>
+    <message>
+        <source>QGIS cannot read it</source>
+        <translation>QGIS n’arrive pas à la lire</translation>
+    </message>
+    <message>
+        <source>Cannot go out: {reason}.</source>
+        <translation>Ne peut pas sortir : {reason}.</translation>
+    </message>
+    <message>
+        <source>QGIS filters, joins or computes some of its content</source>
+        <translation>QGIS filtre, joint ou calcule une partie de son contenu</translation>
+    </message>
+    <message>
+        <source>a style needs a value worked out for each feature</source>
+        <translation>un style a besoin d’une valeur calculée pour chaque entité</translation>
+    </message>
+    <message>
+        <source>it did not answer</source>
+        <translation>il n’a pas répondu</translation>
+    </message>
+    <message>
+        <source>it does not give GeoJSON</source>
+        <translation>il ne donne pas de GeoJSON</translation>
+    </message>
+    <message>
+        <source>it gives only a part of the features at once</source>
+        <translation>il ne donne qu’une partie des entités à la fois</translation>
+    </message>
+    <message>
+        <source>it names the attributes otherwise</source>
+        <translation>il nomme les attributs autrement</translation>
+    </message>
+    <message>
+        <source>it swaps longitude and latitude</source>
+        <translation>il inverse longitude et latitude</translation>
+    </message>
+    <message>
+        <source>it is closed to other sites (CORS)</source>
+        <translation>il est fermé aux autres sites (CORS)</translation>
+    </message>
+    <message>
+        <source>A copy of the service: {reason}.</source>
+        <translation>Copie du service : {reason}.</translation>
+    </message>
+    <message>
+        <source>Read at its service, under every layer; one basemap shows at a time.</source>
+        <translation>Lu à son service, sous toutes les couches ; un seul fond se voit à la fois.</translation>
+    </message>
+    <message>
+        <source>Read at its service, and ranked among the layers.</source>
+        <translation>Lue à son service, et rangée parmi les couches.</translation>
+    </message>
+    <message>
+        <source>Read at its service: the map follows its changes.</source>
+        <translation>Lue à son service : la carte suit ses changements.</translation>
     </message>
 </context>
 <context>

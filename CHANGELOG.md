@@ -6,7 +6,7 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ### Added
 
-- Tick the vector layers of a QGIS project, by group if you like, and export them as a GeoLeaf
+- Tick the layers of a QGIS project, by group if you like, and export them as a GeoLeaf
   profile in a folder.
 - Choose which named styles go out with each layer, and the default one.
 - Choose the attributes, the precision and the format of the data (GeoJSON or FlatGeobuf); the
@@ -31,4 +31,9 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 - Every GeoLeaf setting has a field, in the Project, Map and Modules tabs and under each layer and
   style: what is off shows its default, a search finds a key, and each change can be undone.
 - Colours, scales and attributes are chosen with the fields of QGIS.
+- XYZ, WMS and WMTS layers go out by their address, as a basemap or as an image among the layers.
+- WFS, OGC API and online GeoJSON layers are read at their service when it lets a browser do so, and
+  copied otherwise, with the reason.
+- An address that holds a password or an access key never goes out; a service closed to other sites
+  is pointed out.
 - English interface with a French translation.

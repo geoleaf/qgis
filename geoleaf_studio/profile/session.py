@@ -14,7 +14,7 @@ from .draft import DataAsset, Draft, DraftError, DraftFile, alike
 from .json_text import Json, JsonError, parse_object, stringify
 from .paths import PROFILE_FILE, Kind, file_kind, is_identifier, is_safe_path
 from .pointer import PointerError, key_path
-from .spec import FLATGEOBUF, GEOJSON, LayerLink, StyleLink
+from .spec import FORMATS, PICTURES, LayerLink, StyleLink
 
 HISTORY = 100
 MAX_PRECISION = 15
@@ -134,8 +134,10 @@ def _style(raw: Any) -> StyleLink:
 def _link(layer: str, raw: Json) -> LayerLink:
     styles = tuple(map(_style, _held(raw.get("styles"), list)))
     fields, precision = raw.get("fields"), _held(raw.get("precision"), int)
-    distinct = len({s.id for s in styles}) == len(styles) > 0
-    if not is_identifier(layer) or not distinct or raw.get("format") not in (GEOJSON, FLATGEOBUF):
+    form = raw.get("format")
+    distinct = len({s.id for s in styles}) == len(styles)
+    fits = form in FORMATS and bool(styles) != (form in PICTURES)
+    if not is_identifier(layer) or not distinct or not fits:
         raise SnapshotError(layer[:200])
     if not 0 <= precision <= MAX_PRECISION:
         raise SnapshotError("precision")

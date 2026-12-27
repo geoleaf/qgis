@@ -12,7 +12,13 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from qgis.core import QgsApplication, QgsProject, QgsProviderRegistry, QgsVectorLayer
+from qgis.core import (
+    QgsApplication,
+    QgsProject,
+    QgsProviderRegistry,
+    QgsRasterLayer,
+    QgsVectorLayer,
+)
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
 from ..profile.advice import PRIVATE, judged
@@ -21,6 +27,7 @@ from ..profile.checks import style_fields
 from ..profile.commands import (
     Command,
     grouped,
+    put_basemap_link,
     put_data,
     put_layer,
     remove_layer,
@@ -28,11 +35,21 @@ from ..profile.commands import (
 )
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import DataAsset, Draft, content
+from ..profile.findings import Issue
 from ..profile.icons import is_ours, put_icons, sprite_of
 from ..profile.json_text import Json, as_object
-from ..profile.paths import identifier, layer_style_path
+from ..profile.paths import PROFILE_FILE, identifier, layer_style_path
 from ..profile.session import Session, SnapshotError, from_snapshot, to_snapshot
-from ..profile.spec import LayerLink, LayerSpec, Loss
+from ..profile.spec import (
+    BASEMAP,
+    FLATGEOBUF,
+    GEOJSON,
+    IMAGE,
+    SERVED,
+    LayerLink,
+    LayerSpec,
+    Loss,
+)
 from ..profile.validate import Validation
 from ..reader.data import DataJob, Going, estimate, kept_fields, prepare
 from ..reader.form import attributes_of
@@ -44,13 +61,15 @@ from ..reader.layers import (
     describe,
     extent_of,
     is_exportable,
-    read_styles,
+    read_link,
     style_links,
     style_names,
     styles_gone,
     styles_held,
 )
+from ..reader.probe import Probe
 from ..reader.project import project_of, sections_of
+from ..reader.services import basemap_entry, image_config, role_of_image
 from ..reader.task import Destination, Exported, ExportTask, Work, export
 from .readme_words import ReadmeText
 
@@ -75,6 +94,7 @@ class Studio(QObject):  # type: ignore[misc]
         self.unreadable = False
         self.specs: list[LayerSpec] = []
         self.lost: tuple[Loss, ...] = ()
+        self.probe = Probe(project)
         self._weights: dict[tuple[str, LayerLink], int | None] = {}
         self._task: ExportTask | None = None
         self.session = self._opened()
@@ -105,6 +125,7 @@ class Studio(QObject):  # type: ignore[misc]
     def _reopen(self, *_: Any) -> None:
         self.cancel()
         self.session = self._opened()
+        self.probe.forget()
         self.specs = []
         self._weights.clear()
         self.reset.emit()
@@ -168,6 +189,8 @@ class Studio(QObject):  # type: ignore[misc]
         sections = sections_of(self.project, links, self.tr("Other layers"))
         icons, out = is_ours(self.draft), {}
         for i in only:
+            if links[i].format == BASEMAP:  # it comes with the project
+                continue
             layer = self.project.mapLayer(links[i].source)
             place = Place(self._rank(layer), icons, sections[i].id)
             out[i] = describe(layer, i, links[i], place)
@@ -178,10 +201,15 @@ class Studio(QObject):  # type: ignore[misc]
         held = self._stacked(links)
         for i, link in held.items():
             layer = self.project.mapLayer(link.source)
-            if layer is not None:  # a theme can only name a style that goes out
+            if layer is not None and link.styles:  # a theme can only name a style that goes out
                 held[i] = replace(link, styles=tuple(styles_held(layer, link.styles)))
         spec = project_of(self.project, held, self.label(), self.tr("Other layers"))
         return spec, grouped("project", [order_layers(list(held)), put_project(spec)])
+
+    def _put(self, links: Mapping[str, LayerLink], only: Iterable[str]) -> list[Command]:
+        """The changes that take some of the layers from QGIS."""
+        out = [put_basemap_link(i, links[i]) for i in only if links[i].format == BASEMAP]
+        return out + [put_layer(d.spec, d.link) for d in self._read(links, only).values()]
 
     def tick(self, sources: Sequence[str], on: bool) -> None:
         """Takes layers in or out, as one gesture. A layer comes in with all its styles."""
@@ -200,12 +228,28 @@ class Studio(QObject):  # type: ignore[misc]
         for source, layer in layers.items():
             if is_exportable(layer):
                 new = identifier(layer.name(), [*self.draft.links, *fresh])
-                fresh[new] = LayerLink(source, style_links(names or style_names(layer)))
+                fresh[new] = self._link(source, layer, names)
         if fresh:
             after = {**self.draft.links, **fresh}
-            read = self._read(after, fresh)
-            added = [put_layer(found.spec, fresh[i]) for i, found in read.items()]
-            self.execute(grouped("tick", [*added, self._around(after)[1]]))
+            self.execute(grouped("tick", [*self._put(after, fresh), self._around(after)[1]]))
+
+    def _link(self, source: str, layer: Any, names: Sequence[str]) -> LayerLink:
+        """How a layer first goes out: at its address when GeoLeaf will read it there."""
+        if isinstance(layer, QgsRasterLayer):
+            return LayerLink(source, (), format=role_of_image(layer))
+        served = self.probe.copied_because(layer) == ""
+        styles = style_links(names or style_names(layer))
+        return LayerLink(source, styles, format=SERVED if served else GEOJSON)
+
+    def copied_because(self, source: str) -> str | None:
+        """Why the features of a ticked layer cannot be read at their service: `""` when they can,
+        `None` when they have none."""
+        held, layer = self.linked(source), self.project.mapLayer(source)
+        why = self.probe.copied_because(layer)
+        if why == "" and held:
+            served = read_link(layer, replace(held[1], format=SERVED), icons=False)[0]
+            return "" if served.format == SERVED else "style"
+        return why
 
     def forget(self, layer_id: str) -> None:
         """Takes out a layer that has left the project."""
@@ -216,8 +260,10 @@ class Studio(QObject):  # type: ignore[misc]
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held and layer is not None and link != held[1]:
             after = {**self.draft.links, held[0]: link}
-            change = put_layer(self._read(after, [held[0]])[held[0]].spec, link)
-            self.execute(grouped("put-layer", [change, self._around(after)[1]]))
+            moved = link.format != held[1].format and BASEMAP in (link.format, held[1].format)
+            leave = [remove_layer(held[0])] if moved else []
+            changes = [*leave, *self._put(after, [held[0]]), self._around(after)[1]]
+            self.execute(grouped("put-layer", changes))
 
     def rename_style(self, source: str, before: str, after: str) -> None:
         """Follows a style renamed in QGIS: it is the same one, and no gesture to undo."""
@@ -264,7 +310,7 @@ class Studio(QObject):  # type: ignore[misc]
     def weight(self, source: str) -> int | None:
         """The likely size of the data of a ticked layer, `None` when it cannot be told."""
         held, layer = self.linked(source), self.project.mapLayer(source)
-        if held is None or layer is None:
+        if held is None or layer is None or held[1].format not in (GEOJSON, FLATGEOBUF):
             return None
         link = self._going(held[0], self.draft)
         key = (source, link)
@@ -279,10 +325,14 @@ class Studio(QObject):  # type: ignore[misc]
         held, layer = self.linked(source), self.project.mapLayer(source)
         if held is None or layer is None:
             return {}
+        if held[1].format == IMAGE:
+            return {"": image_config(layer)[1]}
+        if held[1].format == BASEMAP:
+            return {"": basemap_entry(held[0], layer)[1]}
         icons = is_ours(self.draft)
         gone = styles_gone(layer, held[1].styles)
         own = (*gone, *attributes_of(layer, held[1].fields)[1])
-        read = read_styles(layer, held[1].styles, icons)
+        read = read_link(layer, held[1], icons)[1]
         return {"": own, **{link.name: r.lost for link, r in read}}
 
     def forget_weights(self) -> None:
@@ -315,16 +365,24 @@ class Studio(QObject):  # type: ignore[misc]
         read = self._read(links, self._stacked(links))
         specs = [found.spec for found in read.values()]
         around, change = self._around(links)
-        steps = [*map(put_layer, specs), put_icons(specs), change]
+        steps = [*(put_layer(d.spec, d.link) for d in read.values()), put_icons(specs), change]
         if around.bounds is None:
-            whole = ProjectSpec(bounds=extent_of(layers.values(), self.project))
+            drawn = [la for la in layers.values() if isinstance(la, QgsVectorLayer)]
+            whole = ProjectSpec(bounds=extent_of(drawn or layers.values(), self.project))
             steps.append(put_project(whole))
         draft = grouped("read", steps).apply(self.draft)
         jobs = [
             prepare(layer, Going(i, self._going(i, draft), read[i].computed), self.project)
             for i, layer in layers.items()
+            if i in read and read[i].link.format in (GEOJSON, FLATGEOBUF)
         ]
         return draft, jobs, specs, around.lost
+
+    def services(self, draft: Draft) -> tuple[Issue, ...]:
+        """What is wrong with the services of the images, where the map opens."""
+        view = as_object(content(draft, PROFILE_FILE).get("map")).get("bounds")
+        (south, west), (north, east) = view or ((0, 0), (0, 0))
+        return tuple(self.probe.look(draft.links, ((west + east) / 2, (south + north) / 2)))
 
     def check(self) -> Validation:
         """Every finding on what an export would write now. The data is not written for that: what
@@ -334,7 +392,8 @@ class Studio(QObject):  # type: ignore[misc]
             self.specs, self.lost = specs, lost
         for job in jobs:
             draft = put_data(job.layer_id, self._foreseen(job, draft)).apply(draft)
-        return judged(draft, load_descriptor())
+        found = judged(draft, load_descriptor())
+        return Validation((*found.issues, *self.services(draft)))
 
     def _foreseen(self, job: DataJob, draft: Draft) -> DataAsset:
         path = data_file(job.layer_id, job.link)
@@ -362,7 +421,8 @@ class Studio(QObject):  # type: ignore[misc]
                 self._keep(held, draft, result)
             done(result, error)
 
-        held_work = Work(draft, jobs, ReadmeText().words(), sprite_of(self.specs))
+        words, sprite = ReadmeText().words(), sprite_of(self.specs)
+        held_work = Work(draft, jobs, words, sprite, self.services(draft))
 
         def work(report: Callable[[float], bool]) -> Exported:
             return export(held_work, to, report)

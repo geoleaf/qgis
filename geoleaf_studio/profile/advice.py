@@ -15,7 +15,7 @@ from .descriptor import Descriptor
 from .draft import DataAsset, Draft
 from .findings import Issue, error, warning
 from .json_text import Json, as_object
-from .paths import LAYERS_DIR
+from .paths import BASEMAPS_FILE, LAYERS_DIR
 from .url_policy import carries_key
 from .validate import Validation
 
@@ -100,13 +100,17 @@ def check_paths(documents: Mapping[str, Json], assets: Mapping[str, DataAsset]) 
 
 
 def check_credits(documents: Mapping[str, Json]) -> list[Issue]:
-    """The layers that do not say where their data comes from."""
+    """The layers and the basemaps that do not say where their data comes from."""
     return [
         warning("credit", path, ("data", "attribution"), document.get("label", ""))
         for path, document in documents.items()
         if path.startswith(f"{LAYERS_DIR}/")
         and path.count("/") == _CONFIG_DEPTH - 1
         and not as_object(document.get("data")).get("attribution")
+    ] + [
+        warning("credit", BASEMAPS_FILE, ("basemaps", key, "attribution"), entry.get("label", key))
+        for key, entry in as_object(documents.get(BASEMAPS_FILE, {}).get("basemaps")).items()
+        if isinstance(entry, dict) and not entry.get("attribution")
     ]
 
 

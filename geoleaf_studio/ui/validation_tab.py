@@ -27,7 +27,7 @@ from .studio import NothingTickedError, Studio
 _ISSUE = Qt.ItemDataRole.UserRole
 
 
-def _tip(text: str) -> str:
+def tip(text: str) -> str:
     """A tooltip that shows a text as it is: Qt reads as HTML what looks like it."""
     return f"<p>{escape(text)}</p>"
 
@@ -93,8 +93,8 @@ class ValidationTab(QWidget):  # type: ignore[misc]
             text = texts.of(issue)
             row = QTreeWidgetItem(self.list, [text, self._where(issue)])
             row.setIcon(0, look[issue.severity])
-            row.setToolTip(0, _tip(f"{named[issue.severity]} — {text}"))
-            row.setToolTip(1, _tip(f"{issue.path}{issue.pointer}"))
+            row.setToolTip(0, tip(f"{named[issue.severity]} — {text}"))
+            row.setToolTip(1, tip(f"{issue.path}{issue.pointer}"))
             row.setData(0, _ISSUE, issue)
             row.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"{named[issue.severity]} : {text}")
         counts = self.tr("Errors: {errors}. Warnings: {warnings}.").format(

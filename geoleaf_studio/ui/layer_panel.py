@@ -23,8 +23,9 @@ from qgis.PyQt.QtWidgets import (
 
 from ..profile.checks import HEAVY_FILE
 from ..profile.session import MAX_PRECISION
-from ..profile.spec import FLATGEOBUF, GEOJSON
+from ..profile.spec import BASEMAP, FLATGEOBUF, GEOJSON, IMAGE, PICTURES, SERVED
 from .losses import LossText
+from .services import ServiceText
 from .studio import Studio
 
 _CHECKED = Qt.CheckState.Checked
@@ -40,14 +41,14 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         self._studio = studio
         self._source = ""
         self._filling = False
+        self._why: str | None = None  # why the features of a service are copied
+        self._services = ServiceText(self)
         self.fields = QListWidget()
         self.fields.setMaximumHeight(_VISIBLE_FIELDS)
         self.precision = QSpinBox()
         self.precision.setRange(0, MAX_PRECISION)
         self.precision.setKeyboardTracking(False)
         self.format = QComboBox()
-        self.format.addItem("GeoJSON", GEOJSON)
-        self.format.addItem("FlatGeobuf", FLATGEOBUF)
         self.weight = QLabel()
         self.weight.setWordWrap(True)
         self.weight.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -58,9 +59,10 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         self.lost.setTabChangesFocus(True)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         form = QFormLayout(self)
+        self._form = form
         form.addRow(self.tr("Attributes"), self.fields)
         form.addRow(self.tr("Decimals of the coordinates"), self.precision)
-        form.addRow(self.tr("Format"), self.format)
+        form.addRow(self.tr("Goes out as"), self.format)
         form.addRow(self.tr("Data"), self.weight)
         form.addRow(self.tr("Not carried over"), self.lost)
         self.fields.itemChanged.connect(self._changed)
@@ -82,14 +84,32 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
                 self.weight.clear()
                 self.lost.clear()
                 return
-            self._fill_fields(layer, held[1].fields, self._studio.needed(held[0]))
+            picture = held[1].format in PICTURES
+            for field in (self.fields, self.precision):
+                self._form.setRowVisible(field, not picture)
+            if not picture:
+                self._fill_fields(layer, held[1].fields, self._studio.needed(held[0]))
             self.precision.setValue(held[1].precision)
             self.precision.setEnabled(held[1].format == GEOJSON)
-            self.format.setCurrentIndex(self.format.findData(held[1].format))
+            self._fill_formats(layer, held[1].format)
             self.weight.setText(self._weight(held[1].format))
             self.lost.setPlainText(self._lost(style))
         finally:
             self._filling = False
+
+    def _fill_formats(self, layer: Any, chosen: str) -> None:
+        """The ways a layer can go out; the address of a service only when GeoLeaf will read it."""
+        ways = {BASEMAP: self.tr("Basemap"), IMAGE: self.tr("Image among the layers")}
+        self._why = None
+        if chosen not in PICTURES:
+            ways = {GEOJSON: "GeoJSON", FLATGEOBUF: "FlatGeobuf"}
+            self._why = self._studio.copied_because(layer.id())
+        if self._why == "" or chosen == SERVED:
+            ways[SERVED] = self.tr("Address of its service")
+        self.format.clear()
+        for way, name in ways.items():
+            self.format.addItem(name, way)
+        self.format.setCurrentIndex(self.format.findData(chosen))
 
     def _fill_fields(
         self, layer: QgsVectorLayer, kept: tuple[str, ...] | None, needed: set[str]
@@ -115,6 +135,10 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
         return "\n".join(lines) or str(self.tr("Everything is carried over."))
 
     def _weight(self, form: str) -> str:
+        told = self._services.way(form) or self._size(form)
+        return told + ("\n" + self._services.copied(self._why) if self._why else "")
+
+    def _size(self, form: str) -> str:
         size = self._studio.weight(self._source)
         if form == FLATGEOBUF:
             return str(
@@ -130,6 +154,9 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
     def _changed(self, *_: Any) -> None:
         held = self._studio.linked(self._source) if self._source else None
         if self._filling or held is None:
+            return
+        if held[1].format in PICTURES:
+            self._studio.relink(self._source, replace(held[1], format=self.format.currentData()))
             return
         items = [self.fields.item(i) for i in range(self.fields.count())]
         kept = tuple(i.text() for i in items if i.checkState() == _CHECKED)

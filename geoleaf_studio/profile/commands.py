@@ -26,6 +26,7 @@ from .draft import (
 )
 from .json_text import Json, as_list, as_object
 from .paths import (
+    BASEMAPS_FILE,
     CORE_DIR,
     LAYERS_DIR,
     LAYERS_FILE,
@@ -40,7 +41,7 @@ from .paths import (
     module_path,
 )
 from .pointer import key_path
-from .spec import LayerLink, LayerSpec
+from .spec import BASEMAP, IMAGE, SERVED, LayerLink, LayerSpec
 
 _FROM_QGIS = frozenset(
     {"id", "label", "zIndex", "geometry", "data", "plugin", "styles", "attributes"}  # a layer
@@ -138,9 +139,9 @@ def entries(draft: Draft, path: str, key: str) -> list[Json]:
     return [e for e in as_list(content(draft, path).get(key)) if isinstance(e, dict)]
 
 
-def set_list(draft: Draft, path: str, key: str, values: list[Json]) -> Draft:
-    """The draft with a top-level list replaced where it is held: among the settings of the user
-    once they have edited it, in what QGIS gives until then."""
+def set_list(draft: Draft, path: str, key: str, values: list[Json] | Json) -> Draft:
+    """The draft with a top-level collection replaced where it is held: among the settings of the
+    user once they have edited it, in what QGIS gives until then."""
     file = draft.files.get(path) or DraftFile(path, {})
     if f"/{key}" in file.overrides:
         return with_files(draft, [with_value(file, f"/{key}", values)])
@@ -157,12 +158,15 @@ def themes_of(draft: Draft, layer: str) -> list[str]:
 
 
 def _layer_files(spec: LayerSpec) -> list[DraftFile]:
+    head: Json = {"id": spec.id, "label": spec.label, "zIndex": spec.rank}
+    if not spec.styles:  # an image: GeoLeaf refuses it a geometry and styles
+        return [DraftFile(layer_config_path(spec.id), {**head, **spec.config})]
     styles = {
         "directory": STYLES_DIR,
         "default": f"{spec.styles[0].id}.json",
         "available": [{"id": s.id, "label": s.label, "file": f"{s.id}.json"} for s in spec.styles],
     }
-    head = {"id": spec.id, "label": spec.label, "zIndex": spec.rank, "geometry": spec.geometry}
+    head["geometry"] = spec.geometry
     config = DraftFile(layer_config_path(spec.id), {**head, **spec.config, "styles": styles})
     return [
         config,
@@ -203,10 +207,19 @@ def put_layer(spec: LayerSpec, link: LayerLink | None = None) -> Command:
         out = draft if same else with_files(draft, files, gone)
         if link and draft.links.get(spec.id) != link:
             out = with_links(out, {spec.id: link})
+        if link and link.format in (SERVED, IMAGE):  # nothing of it is copied any more
+            data = [p for p in out.assets if p.startswith(f"{LAYERS_DIR}/{spec.id}/")]
+            out = with_assets(out, [], data) if data else out
         out = _registered(out, spec)
         return _restyled(out, spec) if known else out
 
     return Command("put-layer", apply, {"name": spec.label})
+
+
+def put_basemap_link(basemap: str, link: LayerLink) -> Command:
+    """Ties a basemap to its layer of QGIS; its entry comes with the project."""
+    _guarded(basemap)
+    return Command("put-layer", lambda d: with_links(d, {basemap: link}))
 
 
 def _registered(draft: Draft, spec: LayerSpec) -> Draft:
@@ -241,13 +254,23 @@ def _restyled(draft: Draft, spec: LayerSpec) -> Draft:
     return set_list(draft, THEMES_FILE, "themes", after) if after != themes else draft
 
 
+def _without_basemap(draft: Draft, basemap: str) -> Draft:
+    held = as_object(content(draft, BASEMAPS_FILE).get("basemaps"))
+    if basemap not in held:
+        return draft
+    kept = {key: entry for key, entry in held.items() if key != basemap}
+    return set_list(draft, BASEMAPS_FILE, "basemaps", kept)
+
+
 def remove_layer(layer: str) -> Command:
-    """Removes a layer: its folder, its data, and every entry that names it."""
+    """Removes a layer: its folder, its data, and every entry that names it; or a basemap."""
     prefix = f"{LAYERS_DIR}/{_guarded(layer)}/"
 
     def apply(draft: Draft) -> Draft:
         gone = [p for p in draft.files if p.startswith(prefix)]
         data = [p for p in draft.assets if p.startswith(prefix)]
+        if layer in draft.links and draft.links[layer].format == BASEMAP:
+            return _without_basemap(with_links(draft, {}, layer), layer)
         out = with_assets(with_files(draft, [], gone), [], data) if gone or data else draft
         out = with_links(out, {}, layer) if layer in out.links else out
         registry = entries(out, LAYERS_FILE, "layers")

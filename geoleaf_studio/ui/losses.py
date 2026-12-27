@@ -55,6 +55,17 @@ class LossText(QObject):  # type: ignore[misc]
 
     def _layers(self) -> dict[str, str]:
         return {
+            "service-style": self.tr("Style “{0}” of the service: GeoLeaf takes its first one"),
+            "service-crs": self.tr("GeoLeaf asks the service in EPSG:3857, not in {0}: check it"),
+            "service-headers": self.tr("Headers QGIS sends to the service: visitors send none"),
+            "image-colours": self.tr("Corrections of colour: the image shows as served"),
+            "image-last-zoom": self.tr("No image beyond zoom {0}: the layer disappears there"),
+            "basemap-grid": self.tr("“{0}”: tiles counted from the south; send it as an image"),
+            "basemap-opacity": self.tr("“{0}”: a basemap is opaque; send it as an image"),
+            "basemap-scale": self.tr("“{0}”: a basemap shows at every scale"),
+            "theme-basemap": self.tr(
+                "Map theme “{0}”: its basemap is not the first one, and a theme cannot choose it"
+            ),
             "field-name": self.tr("Attribute “{0}”: not shown, GeoLeaf cannot read a dotted name"),
             "value-map": self.tr("Attribute “{0}”: the stored code shows, not its label"),
             "field-kind": self.tr("Attribute “{0}”: not shown, GeoLeaf has no field for its kind"),
@@ -79,6 +90,9 @@ class LossText(QObject):  # type: ignore[misc]
             ),
             "icons-taxonomy": self.tr(
                 "This marker stays a disc: the profile has icons of its own, which are kept"
+            ),
+            "icons-served": self.tr(
+                "This marker stays a disc: only a copy of the features can carry an icon"
             ),
             "icon-overlap": self.tr("Icon “{0}”: darker where its see-through shapes overlap"),
         }

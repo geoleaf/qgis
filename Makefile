@@ -13,7 +13,7 @@ check:
 test:
 	$(RUN) pytest -q
 test-qgis: qm
-	$(MAKE) --no-print-directory -j8 test-qgis-forms test-qgis-project test-qgis-symbols test-qgis-icons test-qgis-export test-qgis-window test-qgis-styles test-qgis-reference
+	$(MAKE) --no-print-directory -j8 test-qgis-forms test-qgis-project test-qgis-symbols test-qgis-icons test-qgis-export test-qgis-window test-qgis-styles test-qgis-reference test-qgis-services
 test-qgis-%:
 	bash tools/qgis.sh tests_qgis/run.py test_$*
 install: qm
