@@ -4,10 +4,10 @@ name: GeoLeaf Studio pour QGIS
 pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un projet QGIS"
 group: GeoLeaf
 status: active
-summary: "Le projet de démonstration, retenu comme projet réel, s'exporte de QGIS et démarre dans GeoLeaf sans retouche."
-next_action: "Préparer le plan du sprint 1 (modèle de profil) avec /plan-sprint 1"
+summary: "Le modèle de profil rend les mêmes verdicts que le studio de GeoLeaf-JS ; la fenêtre à onglets et l'export des données sont en cours."
+next_action: "Écrire la fenêtre à onglets et l'export des données en tâche de fond (sprint 2)"
 waiting_on: ai
-gate: "Les profils de démonstration donnent le même verdict dans le plugin et dans GeoLeaf-JS"
+gate: "120 000 arbres s'exportent sans figer QGIS, et l'annulation ne laisse aucun fichier"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -23,10 +23,11 @@ links:
 - Paquet construit par `make package`, contrôlé selon les règles du dépôt officiel QGIS.
 - Version d'essai : cases à cocher et export dans un dossier, en anglais et en français.
 - Projet QGIS de démonstration (`make demo`) : Guyane, fichiers, WFS, WMS, WMTS, XYZ, API. Son profil démarre dans GeoLeaf ; écarts relevés dans `demo/README.md`.
+- Sprint 1 clos : brouillon à commandes annulables, validation, bundle identique à l'octet à celui du studio.
 - Styles repris : symbole unique et catégorisé simples. Le reste est listé comme non repris.
 
 ## Ensuite
 
-1. Préparer le plan du sprint 1 et le faire approuver.
-2. Écrire le modèle de profil (brouillon, écriture minimale, validation complète).
+1. Enchaîner les sprints 2 à 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
+2. Recette finale, correctifs et contre-recette, puis validation par Mattieu.
 3. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
