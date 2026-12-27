@@ -4,10 +4,10 @@ name: GeoLeaf Studio pour QGIS
 pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un projet QGIS"
 group: GeoLeaf
 status: active
-summary: "La fenêtre à onglets exporte les couches et styles cochés en tâche de fond ; le profil de démonstration s'ouvre dans GeoLeaf."
-next_action: "Reprendre les styles, étiquettes et seuils de QGIS, et lister ce qui ne passe pas (sprint 3)"
+summary: "Couches, styles, étiquettes, seuils et icônes de QGIS sortent dans un profil GeoLeaf ; ce qui ne passe pas est listé dans la fenêtre."
+next_action: "Écrire la première sortie complète : préremplissage, validation, remplacement d'un dossier, zip (sprint 4)"
 waiting_on: ai
-gate: "Les quinze styles de référence sont repris, ou l'écart est nommé, captures comparées"
+gate: "Le projet de démonstration, exporté en dossier et en zip, démarre dans GeoLeaf"
 roadmap: ../geoleaf-js/_docs_projet/travail/roadmaps/roadmap_plugin-qgis.md
 links:
   cdc: ../geoleaf-js/_docs_projet/vision/CDC_plugin-qgis.md
@@ -25,10 +25,10 @@ links:
 - Projet QGIS de démonstration (`make demo`) : Guyane, fichiers, WFS, WMS, WMTS, XYZ, API. Son profil démarre dans GeoLeaf ; écarts relevés dans `demo/README.md`.
 - Sprint 1 clos : brouillon à commandes annulables, validation, bundle identique à l'octet à celui du studio.
 - Sprint 2 clos : fenêtre ancrable, cases par groupe, couche et style, export annulable, brouillon gardé avec le projet.
-- Styles repris : symbole unique et catégorisé simples. Le reste est listé comme non repris.
+- Sprint 3 clos : classes, règles, expressions, étiquettes, seuils et icônes repris ; les pertes sont dites en clair. Quinze styles de référence, écarts nommés.
 
 ## Ensuite
 
-1. Enchaîner les sprints 3 à 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
+1. Enchaîner les sprints 4 à 9 selon le plan approuvé, sans push ; décisions consignées au CDC.
 2. Recette finale, correctifs et contre-recette, puis validation par Mattieu.
 3. Avant publication : e-mail du plugin, compte OSGeo, dépôt rendu public.
