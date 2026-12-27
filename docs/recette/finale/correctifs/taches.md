@@ -28,3 +28,12 @@ Un écart = une tâche = un test qui échoue avant et passe après. Ordre : P1, 
 - [x] **C8 (P3)** Chemins après « = » ou « : » vus pour tous les dossiers usuels.
 - [x] **C9 (P3)** Un identifiant refusé est remplacé par celui en vigueur, et le refus est dit.
 - [x] **C10 (P3)** Une liste de serveurs mal formée ne lève plus d'erreur ; un dossier fermé n'est plus dit étranger.
+
+## Troisième tour : constats de la seconde contre-recette (0.9.2), repris dans la 0.9.3
+
+- [x] **C11 (P2)** Une clé `token=` ou `apikey=` dans un lien ou au milieu d'un texte sortait sans avis : elle est signalée comme l'adresse seule.
+- [x] **C12 (P3)** Un profil jamais vu sur ce poste perdait la note de son README : il est comparé à celui que le plugin écrirait.
+- [x] **C13 (P3)** Un projet enregistré après son premier export oubliait ses profils : ils lui sont rattachés à l'enregistrement.
+- [x] **C14 (P3)** Adresses légitimes bloquées : seul un nom de secret entier bloque, un nom qui finit ainsi (`old_pass`) est signalé. `pass=` seul bloque toujours, c'est voulu.
+- [x] **C15 (P3)** `a.b=/home/…` est vu de nouveau ; un chemin après `#` dans une adresse ne bloque plus.
+- Sans suite (préférence) : après « Enregistrer sous », un profil jamais nommé suit le nouveau nom.

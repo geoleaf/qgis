@@ -4,7 +4,7 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
-## [0.9.2] - 2026-12-27
+## [0.9.3] - 2026-12-27
 
 ### Changed
 
@@ -18,7 +18,8 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 - An export no longer replaces a folder or an archive that any layer of the project reads, ticked or not.
 - Addresses with a password or a key under other names (`pass`, `mdp`, `api-cle`…) are refused, inside a
-  link in HTML too; those that may hold one are pointed out.
+  link in HTML too; those that may hold one, an access key in the
+  middle of a text included, are pointed out.
 - The data of an opened profile is searched for paths of your computer and passwords.
 - An archive with a hidden second list of files is refused at once.
 - A WFS service that does not say how many features it has no longer stops the ticking.
