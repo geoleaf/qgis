@@ -4,6 +4,11 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+### Security
+
+- An archive made to fill the memory is refused before it is read: what its documents and its data would take is
+  counted first. It could take 4 GB. The limits are those of the studio of GeoLeaf.
+
 ## [0.9.7] - 2026-12-29
 
 ### Changed

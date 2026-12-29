@@ -30,7 +30,10 @@ from ..profile.svg import is_plain_svg
 MAX_ENTRIES = 4000
 MAX_FILE = 50 << 20
 MAX_TOTAL = 200 << 20
-MAX_DOCUMENT = 16 << 20
+MAX_DOCUMENTS = 4 << 20
+"""What is parsed whole, documents and icons together: parsed, it can take twenty times its size."""
+MAX_WEIGHT = 4_000_000
+"""What a data file may weigh once parsed, counted before: two for an object, one for an array."""
 _MAX_RATIO = 200
 _RATIO_FLOOR = 1 << 20
 _BLOCK = 1 << 18
@@ -252,9 +255,11 @@ def whole(source: Source, name: str, limit: int) -> bytes:
     return bytes(held)
 
 
-def _data(source: Source, name: str) -> tuple[DataAsset | None, int]:
+def _data(source: Source, name: str, limit: int) -> tuple[DataAsset | None, int]:
     """A file kept as bytes, `None` for an icon that holds more than a drawing; and its size."""
-    held = whole(source, name, MAX_FILE)
+    held = whole(source, name, limit)
+    if 2 * held.count(b"{") + held.count(b"[") > MAX_WEIGHT:
+        raise OpenRefusedError("too-large")
     if name.endswith(".svg") and not is_plain_svg(held):
         return None, len(held)
     summary = None
@@ -277,7 +282,7 @@ def read_profile(path: Path, go_on: Step = lambda: True) -> Opened:
     with source_at(path) as source:
         documents: dict[str, Json] = {}
         assets: list[DataAsset] = []
-        aside, total = list(source.aside), 0
+        aside, total, parsed = list(source.aside), 0, 0
         for name in source.names:
             if not go_on():
                 raise OpenCancelledError
@@ -286,15 +291,18 @@ def read_profile(path: Path, go_on: Step = lambda: True) -> Opened:
                 why = "not-in-profile" if is_safe_path(name) else "unsafe-path"
                 aside.append(SetAside(name, why))
             elif kind is Kind.JSON:
-                raw = whole(source, name, MAX_DOCUMENT)
+                raw = whole(source, name, MAX_DOCUMENTS - parsed)
                 total += len(raw)
+                parsed += len(raw)
                 try:
                     documents[name] = parse_object(raw)
                 except JsonError:
                     aside.append(SetAside(name, "invalid-json"))
             elif kind in (Kind.DATA, Kind.COMPANION):
-                asset, size = _data(source, name)
+                drawn = name.endswith(".svg")
+                asset, size = _data(source, name, MAX_DOCUMENTS - parsed if drawn else MAX_FILE)
                 total += size
+                parsed += size if drawn else 0
                 if asset is None:
                     aside.append(SetAside(name, "not-sanitized"))
                 else:
@@ -315,10 +323,8 @@ def documents_at(path: Path) -> dict[str, Json]:
         with source_at(path) as source:
             for name in source.names:
                 if is_safe_path(name) and file_kind(name) is Kind.JSON:
-                    raw = whole(source, name, MAX_DOCUMENT)
+                    raw = whole(source, name, MAX_DOCUMENTS - total)
                     total += len(raw)
-                    if total > MAX_TOTAL:
-                        return {}
                     with suppress(JsonError):
                         out[name] = parse_object(raw)
     except (OpenRefusedError, OSError):
