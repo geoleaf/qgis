@@ -4,6 +4,12 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-29
+
+### Changed
+
+- The plugin has a contact address, and its presentation page is in English.
+
 ## [0.9.6] - 2026-12-27
 
 ### Fixed
