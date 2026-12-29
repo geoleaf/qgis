@@ -1,7 +1,7 @@
 # Fiche de référence du plugin
 
 Ce que fait GeoLeaf Studio pour QGIS, comment il est bâti et pourquoi. Écrite à la clôture de la première
-réalisation (0.9.6) ; elle change **en même temps que le code qu'elle décrit**. L'usage est dans le
+réalisation (0.9.7) ; elle change **en même temps que le code qu'elle décrit**. L'usage est dans le
 [guide](../guide.md), le suivi du contrat dans [mise-a-jour-contrat.md](mise-a-jour-contrat.md).
 
 ## En bref
@@ -150,7 +150,8 @@ Relevé en réalisant le plugin, qui contourne ou annonce. Les renvois `B-nnn` v
 - Non essayé : lecteur d'écran réel, QGIS sous Linux ou macOS, serveur derrière un vrai VPN.
 - Un profil ouvert garde ses réglages, y compris les boutons de fond posés sur la carte s'il les montre.
 - Après « Enregistrer sous », un profil jamais nommé suit le nouveau nom du projet.
-- Publication au dépôt officiel différée (B-657) : il faut l'e-mail du plugin, un compte OSGeo et un dépôt public.
+- Publication au dépôt officiel différée (B-657) : il faut un compte OSGeo et un dépôt public. L'e-mail du plugin
+  est `contact@mp-i.pro`, choisi par Mattieu le 29/12/2026.
 
 ## Hors périmètre
 
