@@ -72,6 +72,7 @@ Pré-vol : {tâche requalifiée : constat — commande}
   Tests : {unitaires · jeu de référence · tests propres à la pile · migration}
   Risques : {…}
 
+Recette : {cas d'utilisation touchés (docs/recette/cas/), existants ou à créer | aucun effet visible}
 Points d'attention : {dépendances, risques transverses}
 Questions à l'éditeur : {question — contexte, options, recommandation}
 ```

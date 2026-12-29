@@ -113,6 +113,9 @@ de pile (`kit.controles_pile`) s'ajoutent à leur axe.
 - **Sécurité** — diff du sprint relu pour `api[_-]?key|password|token|secret`.
 - **Docs** — index `kit.index` = disque (`git ls-files` du dossier documentaire) ; identifiants livrés
   conformes à leur spécification (sinon `/maj-cdc`).
+- **Recette** — le sprint change ce que l'utilisateur voit ou fait : recette du sprint jouée (ligne dans
+  `docs/recette/README.md`) ; sinon ❌, et proposer `/recette sprint <N>` (skill `recette`, s'il est
+  installé sur le poste) avant de clore le sprint. Rien de visible : le dire.
 - **Suivi** — fiche `STATUS.md` présente : `statusmd check` vert (zéro erreur) ; alertes de
   `statusmd show .` (roadmap, fraîcheur) mises d'accord ou signalées.
 

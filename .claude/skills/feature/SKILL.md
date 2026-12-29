@@ -66,7 +66,9 @@ spécifier ou un découpage sur plusieurs couches : le dire, et repasser par les
 6. **Ordre** : celui de `kit.pile` (défaut Odoo : contrats et logique pure + tests de référence →
    modèles, sécurité, ACL → vues et OWL → exports → i18n).
 7. **Branche** `feature/<id>-<nom>` et commits prévus (règles Git de `kit.regles`).
-8. **Questions à l'éditeur**, chacune avec son explication ; décision structurante : ADR
+8. **Recette** (dépôt avec une interface) : le changement touche-t-il ce que l'utilisateur voit ou
+   fait ? Si oui, les cas d'utilisation touchés (`docs/recette/cas/`), à créer ou à compléter.
+9. **Questions à l'éditeur**, chacune avec son explication ; décision structurante : ADR
    « proposé » (`kit.regles`).
 
 Ne rien écrire avant une confirmation explicite du découpage.
@@ -80,4 +82,7 @@ Ne rien écrire avant une confirmation explicite du découpage.
   avec `kit.ci`. Commande absente : demander, n'en inventer aucune.
 - Environnement de dev de `kit.pile` (défaut Odoo : instance de dev, `-u <module>`, redémarrage) :
   selon les interdits de CLAUDE.md ; supprimer une base ou un volume se demande toujours.
+- Interface ou comportement vu par l'utilisateur modifié : `/recette fonction <nom>` (skill `recette`,
+  s'il est installé sur le poste), ses correctifs compris, avant de clore. Vaut aussi pour le mode
+  correctif. Rien de visible : le dire en une ligne, pas de recette.
 - Clore par `/fin-session` : mises à jour documentaires, contrôles, puis commit.
