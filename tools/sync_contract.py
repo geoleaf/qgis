@@ -25,6 +25,7 @@ CONTRACT = ROOT / "geoleaf_studio" / "contract"
 ORACLE = ROOT / "tests" / "fixtures" / "qml-oracle"
 SCHEMAS = "profiles/schemas"
 DESCRIPTOR = "packages/libs/profile-kit/src/generated/descriptor.json"
+MENU = "packages/libs/profile-kit/src/generated/menu-functions.json"
 QML = "packages/plugins/studio/fixtures/qml-oracle"
 APP_ONLY = "geoleaf-config.schema.json"
 PAGE = "apps/geoleaf-app"
@@ -86,6 +87,7 @@ def contract(source: Path, commit: str) -> Files:
         **{CONTRACT / "schemas" / name: content for name, content in schemas.items()},
         **{ORACLE / name: content for name, content in pairs.items()},
         CONTRACT / "descriptor.json": git(source, "show", f"{commit}:{DESCRIPTOR}"),
+        CONTRACT / "menu-functions.json": git(source, "show", f"{commit}:{MENU}"),
         CONTRACT / "LICENSE-GEOLEAF-JS": git(source, "show", f"{commit}:LICENSE"),
         CONTRACT / "contract.json": origin.encode(),
     }

@@ -129,7 +129,7 @@ class LayerPanel(QGroupBox):  # type: ignore[misc]
             item.setCheckState(_CHECKED if on else Qt.CheckState.Unchecked)
             flags = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable
             item.setFlags(flags if name in needed else flags | Qt.ItemFlag.ItemIsEnabled)
-            item.setToolTip(self.tr("Used by a style") if name in needed else "")
+            item.setToolTip(self.tr("Used by a style or by the dates") if name in needed else "")
 
     def _lost(self, only: str) -> str:
         texts, lines = LossText(self), []

@@ -37,8 +37,15 @@ juge, `bundle.py` les réunit ; `reader/task.py` écrit les données ; `output/`
 **Brouillon.** Chaque fichier a une base (ce que donne QGIS, ou le profil ouvert) et les réglages de l'utilisateur
 par-dessus. QGIS ne remplace que la base ; dans un profil ouvert, il ne remplace que ce qui lui est demandé.
 
+**Dates.** `reader/dates.py` traduit les réglages temporels d'une couche en bloc `time`. Les attributs qu'il nomme sortent
+toujours (`profile/needs.py`), comme ceux des styles. Dans un profil ouvert, il vient avec les réglages de la couche.
+
 **Attribut calculé.** Une classe ou une étiquette que GeoLeaf ne sait pas exprimer est calculée par QGIS à l'export,
 entité par entité. Elle est **figée** : elle ne suit pas une donnée modifiée ensuite.
+
+**Réglage retiré.** Une clé que GeoLeaf 4 a supprimée peut rester dans un profil ouvert ou un brouillon gardé. Celles
+que le schéma refuse ne sortent pas, sinon rien ne sortirait ; celles des modules, ignorées par la carte, restent.
+Les deux sont nommées (`profile/retired.py`).
 
 **Perte.** Tout ce que GeoLeaf ne reçoit pas devient une `Loss`, dite à l'utilisateur par `ui/losses.py`.
 
@@ -161,7 +168,7 @@ d'impression. Installation de GeoLeaf-JS sur le serveur. Configuration du VPN ou
 
 ## Décisions
 
-D1 à D5 validées avant la réalisation. D6 à D57 prises en cours de route, puis relues avec la recette finale,
+D1 à D5 validées avant la réalisation. D58 et D59 décidées par Mattieu le 30/12/2026. D6 à D57 prises en cours de route, puis relues avec la recette finale,
 validée le 27/12/2026. Une décision nouvelle s'ajoute à la suite, après l'accord de l'éditeur.
 
 | N° | Sujet | Retenu | Pourquoi, et ce qui est écarté |
@@ -223,3 +230,5 @@ validée le 27/12/2026. Une décision nouvelle s'ajoute à la suite, après l'ac
 | D55 | Correctifs de la recette | Versions 0.9.1 à 0.9.4, une par tour ; chaque écart a son test | La contre-recette juge un paquet nommé, distinct du précédent |
 | D56 | README d'un profil | Dérivé, donc réécrit par un export qui change le profil ; ce qui y a été ajouté est annoncé avant, à l'ouverture et à l'export. Écarté : fusionner les ajouts | Rien n'est perdu sans que l'utilisateur l'ait accepté |
 | D57 | Choix du fond de carte | Dans la liste des couches, à droite. Le profil éteint `ui.showBaseLayerControls` et déclare la section `basemap`, comme les profils de GeoLeaf. Un profil ouvert garde ses réglages | GeoLeaf n'ajoute pas ce choix à une liste de sections qui ne le nomme pas |
+| D58 | Menu de la carte | Le plugin crée le menu que GeoLeaf compose seul, puis les formulaires le modifient, les fonctions choisies par leur nom ; un bouton le retire. Écarté : un éditeur par glisser-déposer comme dans le studio, à voir plus tard | Sans fichier, GeoLeaf compose déjà un menu juste : seul l'utilisateur qui le veut en crée un |
+| D59 | Couches temporelles | Champ de date, début et fin, période fixe ; le reste est une perte annoncée. Seuls les champs de type date sont repris. Écarté : calculer les durées et les expressions à l'export | Ces trois formes ont leur équivalent exact dans GeoLeaf ; une date écrite en texte se lit autrement dans QGIS et dans la frise |

@@ -41,6 +41,7 @@ from .paths import (
     layer_style_path,
 )
 from .pointer import format_pointer
+from .retired import without_retired
 from .schema import same
 
 _DERIVED = {"id", "Files", "bundleFile"}
@@ -307,8 +308,16 @@ def _absent(draft: Draft, opened: Opened, sides: Sides) -> tuple[Set[str], Set[s
     return gone, mine - theirs - gone
 
 
+def _current(documents: Mapping[str, Json]) -> dict[str, Json]:
+    return {p: without_retired(p, d) for p, d in documents.items()}
+
+
 def merged_onto(draft: Draft, opened: Opened, sides: Sides) -> Merged:
-    """The draft with what was changed in the profile it wrote."""
+    """The draft with what was changed in the profile it wrote. A setting GeoLeaf removed is no
+    change: it does not come in."""
+    opened = replace(opened, documents=_current(opened.documents))
+    if sides.before is not None:
+        sides = replace(sides, before=_current(sides.before))
     gone, here = _absent(draft, opened, sides)
     out = draft
     for part in sorted(gone):

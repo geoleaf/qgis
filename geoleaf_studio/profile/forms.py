@@ -45,11 +45,17 @@ _BARE = frozenset(
         "label.field",
         "classes.field",
         "proportional.field",
+        "time.field",
+        "time.start",
+        "time.end",
         "styleRules[].when.field",
         "styleRules[].when.all[].field",
     }
 )
 """Keys GeoLeaf reads among the attributes: the bare name."""
+
+
+_ENTRY = "tabs[].items[]."
 
 
 class Role(StrEnum):
@@ -121,7 +127,27 @@ def with_blocks(params: tuple[Param, ...]) -> tuple[Param, ...]:
                 for p in params
                 if p.key.startswith(f"{name}.")
             ]
-    return tuple(out)
+    return tuple(out) + _menu_entries(params)
+
+
+def _menu_entries(params: tuple[Param, ...]) -> tuple[Param, ...]:
+    """The entries of the bottom panel and of the settings menu: those of a tab, which the
+    descriptor alone describes."""
+    keys = {p.key for p in params}
+    areas = [a for a in ("bottom", "settings") if a in keys and f"{a}[].function" not in keys]
+    entry = [p for p in params if p.key.startswith(_ENTRY)]
+    return tuple(replace(p, key=f"{a}[].{p.key[len(_ENTRY) :]}") for a in areas for p in entry)
+
+
+def names_function(param: Param) -> bool:
+    """Whether a key names a function of the menu."""
+    return param.key.endswith("[].function")
+
+
+def first_element(collection: Param, params: Iterable[Param]) -> Json:
+    """What a new element of a list holds: the keys the menu cannot do without."""
+    keys = {inner_key(collection, p) for p in elements(collection, params)}
+    return {k: v for k, v in (("function", ""), ("items", [])) if k in keys}
 
 
 def top_level(params: Iterable[Param]) -> list[Param]:

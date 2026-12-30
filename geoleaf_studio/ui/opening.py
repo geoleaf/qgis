@@ -19,21 +19,24 @@ from ..profile.changes import ADDED, Change
 from ..profile.commands import Command
 from ..profile.compile import Compiled, bundle_of, write_out
 from ..profile.descriptor import load_descriptor
+from ..profile.findings import Issue
 from ..profile.merge import Merged, Sides, merged_onto
 from ..profile.open_draft import Opened, SetAside, is_of, opened_draft
 from ..profile.paths import PROFILE_FILE
+from ..profile.retired import check_retired
 from ..profile.validate import Validation
 from ..reader.layers import LayerMissingError
 from ..reader.task import ExportTask
 from ..reader.ties import suggested
 from .change_words import ChangeText
+from .issues import IssueText
 from .studio import Studio
 
 
 @dataclass(frozen=True)
 class Welcome:
     """What an opening did: `merged` tells the two sides apart, for a profile written here;
-    `readme` that its README is not the one written here."""
+    `readme` that its README is not the one written here; `retired` the settings GeoLeaf removed."""
 
     label: str
     layers: int
@@ -41,6 +44,7 @@ class Welcome:
     aside: tuple[SetAside, ...]
     merged: Merged | None = None
     readme: bool = False
+    retired: tuple[Issue, ...] = ()
 
 
 Done = Callable[[Welcome | None, Exception | None], None]
@@ -74,7 +78,8 @@ def take(studio: Studio, opened: Opened) -> Welcome:
     readme = studio.recall(Path(opened.origin), _as_read(opened), opened=True)
     ids = draft.layer_ids()
     count = sum(i in draft.links for i in ids)
-    return Welcome(studio.label(), len(ids), count, opened.aside, merged, readme)
+    retired = tuple(check_retired(opened.documents))
+    return Welcome(studio.label(), len(ids), count, opened.aside, merged, readme, retired)
 
 
 def open_profile(studio: Studio, path: Path, title: str, done: Done) -> ExportTask:
@@ -173,6 +178,7 @@ class OpeningText(QObject):  # type: ignore[misc]
                 "Its README.md holds something else than the plugin writes: a change replaces it."
             )
             lines.append(str(text))
+        lines += [f"• {IssueText(self).of(issue)}" for issue in done.retired]
         return "\n".join([*lines, *self._aside(done.aside)])
 
 

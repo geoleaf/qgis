@@ -25,7 +25,6 @@ from ..output.source import documents_at, read_profile, same_readme
 from ..profile.advice import PRIVATE, judged
 from ..profile.build import ProjectSpec, first_draft, order_layers, put_project
 from ..profile.changes import Change, classes_differ, compare
-from ..profile.checks import style_fields
 from ..profile.commands import (
     Command,
     grouped,
@@ -43,6 +42,7 @@ from ..profile.findings import Issue, warning
 from ..profile.icons import is_ours, put_icons, sprite_of
 from ..profile.inspect_data import field_names
 from ..profile.json_text import Json, as_object
+from ..profile.needs import fields_needed
 from ..profile.open_draft import Opened
 from ..profile.paths import (
     BASEMAPS_FILE,
@@ -70,6 +70,7 @@ from ..profile.spec import (
 )
 from ..profile.validate import Validation
 from ..reader.data import DataJob, Going, estimate, kept_fields, prepare
+from ..reader.dates import dates_of
 from ..reader.form import attributes_of
 from ..reader.layers import (
     Described,
@@ -444,13 +445,11 @@ class Studio(QObject):  # type: ignore[misc]
             self._add({source: self.project.mapLayer(source)}, names)
 
     def needed(self, layer_id: str, draft: Draft | None = None) -> set[str]:
-        """The attributes the styles of a layer read: without them GeoLeaf refuses the profile."""
-        held = draft or self.draft
-        styles = [p for p in held.files if p.startswith(f"layers/{layer_id}/styles/")]
-        return {name for p in styles for name, _ in style_fields(content(held, p))}
+        """The attributes a layer cannot do without: without them GeoLeaf refuses the profile."""
+        return fields_needed(draft or self.draft, layer_id)
 
     def _going(self, layer_id: str, draft: Draft) -> LayerLink:
-        """The link of a layer, with the attributes its styles need."""
+        """The link of a layer, with the attributes its styles and its dates need."""
         link = draft.links[layer_id]
         if link.fields is None:
             return link
@@ -501,7 +500,7 @@ class Studio(QObject):  # type: ignore[misc]
             return {"": basemap_entry(held[0], layer)[1]}
         icons = is_ours(self.draft)
         gone = styles_gone(layer, held[1].styles)
-        own = (*gone, *attributes_of(layer, held[1].fields)[1])
+        own = (*gone, *attributes_of(layer, held[1].fields)[1], *dates_of(layer)[1])
         if STYLES not in held[1].takes:
             return {"": own}
         read = read_link(layer, held[1], icons)[1]

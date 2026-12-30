@@ -25,6 +25,7 @@ from ..profile.forms import HIDDEN, Filter, matches, role_of, top_level, with_bl
 from ..profile.pointer import parse_pointer
 from .collection import CollectionEditor, lead_to
 from .editors import Context
+from .menu import FunctionEditor
 from .setting import Look, Setting
 from .studio import Studio
 
@@ -140,7 +141,7 @@ class FileForm(QWidget):  # type: ignore[misc]
             self.deprecated.isChecked(),
         )
         names = self._studio.attributes(self._path)
-        context = Context(self._params, names, CollectionEditor, wanted)
+        context = Context(self._params, names, CollectionEditor, FunctionEditor, wanted)
         shown = whole = 0
         for row in page.rows:
             role = role_of(row.param, file, self._params)

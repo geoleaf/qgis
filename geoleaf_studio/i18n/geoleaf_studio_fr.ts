@@ -77,6 +77,14 @@
         <translation>Interface et liste des couches</translation>
     </message>
     <message>
+        <source>Without this file, GeoLeaf arranges the menu itself. Create it to choose the tabs, and the functions of each one. A function that is switched off stays hidden.</source>
+        <translation>Sans ce fichier, GeoLeaf compose lui-même le menu. Créez-le pour choisir les onglets et les fonctions de chacun. Une fonction éteinte reste absente.</translation>
+    </message>
+    <message>
+        <source>Go back to the menu of GeoLeaf</source>
+        <translation>Revenir au menu de GeoLeaf</translation>
+    </message>
+    <message>
         <source>Menu</source>
         <translation>Menu</translation>
     </message>
@@ -99,6 +107,10 @@
     <message>
         <source>Mappings</source>
         <translation>Correspondances</translation>
+    </message>
+    <message>
+        <source>Create the menu</source>
+        <translation>Créer le menu</translation>
     </message>
 </context>
 <context>
@@ -300,6 +312,109 @@
     </message>
 </context>
 <context>
+    <name>FunctionText</name>
+    <message>
+        <source>Route</source>
+        <translation>Itinéraire</translation>
+    </message>
+    <message>
+        <source>Address search</source>
+        <translation>Recherche d’adresse</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Couches</translation>
+    </message>
+    <message>
+        <source>Legend</source>
+        <translation>Légende</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Filtres</translation>
+    </message>
+    <message>
+        <source>Map entities</source>
+        <translation>Entités de la carte</translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation>Mesurer</translation>
+    </message>
+    <message>
+        <source>Isochrones</source>
+        <translation>Isochrones</translation>
+    </message>
+    <message>
+        <source>Draw</source>
+        <translation>Dessiner</translation>
+    </message>
+    <message>
+        <source>Share view</source>
+        <translation>Partager la vue</translation>
+    </message>
+    <message>
+        <source>Print</source>
+        <translation>Imprimer</translation>
+    </message>
+    <message>
+        <source>Export this session</source>
+        <translation>Exporter cette session</translation>
+    </message>
+    <message>
+        <source>Share my position</source>
+        <translation>Diffuser ma position</translation>
+    </message>
+    <message>
+        <source>Offline cache</source>
+        <translation>Cache hors ligne</translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation>Studio</translation>
+    </message>
+    <message>
+        <source>Timeline</source>
+        <translation>Frise temporelle</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>Tableau</translation>
+    </message>
+    <message>
+        <source>Elevation profile</source>
+        <translation>Profil altimétrique</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Langue</translation>
+    </message>
+    <message>
+        <source>Accent colour</source>
+        <translation>Couleur d’accent</translation>
+    </message>
+    <message>
+        <source>Light or dark theme</source>
+        <translation>Thème clair ou sombre</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Connexion</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>Installer</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>Séparateur</translation>
+    </message>
+</context>
+<context>
     <name>IssueText</name>
     <message>
         <source>Required field: {0}</source>
@@ -450,6 +565,14 @@
         <translation>Adresse qui contient peut-être une clé ou un nom de compte : à vérifier</translation>
     </message>
     <message>
+        <source>Setting removed by GeoLeaf 4, left out of the profile: {0}</source>
+        <translation>Réglage retiré par GeoLeaf 4, laissé hors du profil : {0}</translation>
+    </message>
+    <message>
+        <source>Setting that GeoLeaf 4 no longer reads: {0}</source>
+        <translation>Réglage que GeoLeaf 4 ne lit plus : {0}</translation>
+    </message>
+    <message>
         <source>Holds a path of this computer or a password: look at it</source>
         <translation>Contient un chemin de ce poste ou un mot de passe : à vérifier</translation>
     </message>
@@ -505,8 +628,8 @@
         <translation>Adresse de son service</translation>
     </message>
     <message>
-        <source>Used by a style</source>
-        <translation>Utilisé par un style</translation>
+        <source>Used by a style or by the dates</source>
+        <translation>Utilisé par un style ou par les dates</translation>
     </message>
     <message>
         <source>{style}:</source>
@@ -801,6 +924,38 @@
     <message>
         <source>Map theme “{0}”: a style it uses is not ticked</source>
         <translation>Thème de carte « {0} » : un style qu’il utilise n’est pas coché</translation>
+    </message>
+    <message>
+        <source>Dates by duration, by expression or by redrawing: the layer shows at every date</source>
+        <translation>Dates par durée, par expression ou par rafraîchissement : la couche se voit à toutes les dates</translation>
+    </message>
+    <message>
+        <source>Dates: “{0}” is not a date attribute, the layer shows at every date</source>
+        <translation>Dates : « {0} » n’est pas un attribut de date, la couche se voit à toutes les dates</translation>
+    </message>
+    <message>
+        <source>Duration of the events: each one shows on its date only</source>
+        <translation>Durée des événements : chacun se voit à sa date seulement</translation>
+    </message>
+    <message>
+        <source>Features without a date in “{0}”: QGIS always shows them, GeoLeaf never does</source>
+        <translation>Entités sans date dans « {0} » : QGIS les montre toujours, GeoLeaf jamais</translation>
+    </message>
+    <message>
+        <source>Day of the end in “{0}”: it is shown too</source>
+        <translation>Jour de fin dans « {0} » : il est montré aussi</translation>
+    </message>
+    <message>
+        <source>Period without a start, or empty: the layer shows at every date</source>
+        <translation>Période sans début, ou vide : la couche se voit à toutes les dates</translation>
+    </message>
+    <message>
+        <source>Dates of the image: it shows at every date, as served</source>
+        <translation>Dates de l’image : elle se voit à toutes les dates, telle que servie</translation>
+    </message>
+    <message>
+        <source>“{0}”: a basemap shows at every date; send it as an image</source>
+        <translation>« {0} » : un fond de carte se voit à toutes les dates ; à sortir en image</translation>
     </message>
     <message>
         <source>This marker can go out as an icon if a single style of the layer is ticked</source>
@@ -1684,6 +1839,10 @@ Comparez-la à celle que donne son administrateur. Est-ce la même ?</translatio
     <message>
         <source>file added</source>
         <translation>fichier ajouté</translation>
+    </message>
+    <message>
+        <source>file removed</source>
+        <translation>fichier retiré</translation>
     </message>
 </context>
 <context>

@@ -27,6 +27,7 @@ from qgis.PyQt.QtGui import QPainter
 from ..profile.json_text import Json
 from ..profile.spec import BASEMAP, IMAGE, Loss
 from ..profile.url_policy import check_url, secret_names
+from .dates import dates_of_image
 from .form import credits_of
 from .units import tidy
 
@@ -241,7 +242,9 @@ def image_config(layer: QgsRasterLayer) -> tuple[Json, tuple[Loss, ...]]:
             raster["minZoom"] = max(raster.get("minZoom", 0), _zoom(layer.minimumScale()))
         if layer.maximumScale() > 0:
             raster["maxZoom"] = min(raster.get("maxZoom", 24), _zoom(layer.maximumScale()))
-    return {"data": {"raster": raster, **credits_of(layer)}}, tuple(lost)
+    dates, undated = dates_of_image(layer)
+    config: Json = {"data": {"raster": raster, **credits_of(layer)}}
+    return {**config, **({"time": dates} if dates else {})}, (*lost, *undated)
 
 
 def basemap_entry(basemap: str, layer: QgsRasterLayer) -> tuple[Json, tuple[Loss, ...]]:
@@ -260,6 +263,7 @@ def basemap_entry(basemap: str, layer: QgsRasterLayer) -> tuple[Json, tuple[Loss
     plain = layer.blendMode() == _Mode.CompositionMode_SourceOver
     lost += [Loss("basemap-opacity")] if layer.opacity() < 1 or not plain else []
     lost += [Loss("basemap-scale")] if layer.hasScaleBasedVisibility() else []
+    lost += [Loss("basemap-dates")] if layer.temporalProperties().isActive() else []
     said = " — ".join(credit.values())
     return {**entry, **({"attribution": said} if said else {})}, tuple(lost)
 

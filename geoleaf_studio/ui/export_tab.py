@@ -44,6 +44,7 @@ from ..reader.data import CancelledError, DataWriteError
 from ..reader.layers import LayerMissingError
 from ..reader.task import WRITTEN, Destination, Exported, Shipping
 from .change_words import ChangeText
+from .issues import IssueText
 from .losses import LossText
 from .server_words import ServerText
 from .servers import Calls, ServerPicker, ask
@@ -312,6 +313,8 @@ class ExportTab(QWidget):  # type: ignore[misc]
         """What was left behind, by layer and by style."""
         lines, texts = [], LossText(self)
         lines += [f"• {text}" for text in texts.of(self._studio.lost)]
+        left = [i for i in result.profile.validation.warnings if i.key == "retired"]
+        lines += [f"• {IssueText(self).of(issue)}" for issue in left]
         for layer in layers:
             own = texts.of(layer.lost)
             lines += [f"{layer.label}:", *(f"  • {text}" for text in own)] if own else []
