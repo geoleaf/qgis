@@ -17,10 +17,11 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from ..profile.commands import add_file, add_module, remove_module
+from ..profile.commands import add_file, add_module, remove_file, remove_module
 from ..profile.descriptor import load_descriptor
 from ..profile.draft import empty_draft
-from ..profile.paths import CORE_DIR, module_path
+from ..profile.menu import start_menu
+from ..profile.paths import CORE_DIR, MENU_FILE, module_path
 from .file_form import FileForm
 from .studio import Studio
 
@@ -41,16 +42,27 @@ class CoreTab(QWidget):  # type: ignore[misc]
         self.files = QComboBox()
         self.files.setObjectName("CoreFiles")
         self.files.setAccessibleName(self.tr("Settings of the map"))
-        self._first = empty_draft("x").files
+        self._first = {p: f.base for p, f in empty_draft("x").files.items()}
+        self._first[MENU_FILE] = start_menu()
         self._fill()
-        self.add = QPushButton(self.tr("Add this file"))
+        self.note = QLabel(
+            self.tr(
+                "Without this file, GeoLeaf arranges the menu itself. Create it to choose the "
+                "tabs, and the functions of each one. A function that is switched off stays hidden."
+            )
+        )
+        self.note.setWordWrap(True)
+        self.add = QPushButton()
+        self.remove = QPushButton(self.tr("Go back to the menu of GeoLeaf"))
         self.form = FileForm(studio)
         column = QVBoxLayout(self)
-        column.addWidget(self.files)
-        column.addWidget(self.add)
+        for widget in (self.files, self.note, self.add, self.remove):
+            column.addWidget(widget)
         column.addWidget(self.form, 1)
+        column.addStretch(0)  # keeps the note on top while the form is hidden
         self.files.currentIndexChanged.connect(self.sync)
         self.add.clicked.connect(self._add)
+        self.remove.clicked.connect(lambda *_: self._studio.execute(remove_file(self._path())))
         self.sync()
 
     def _fill(self) -> None:
@@ -85,12 +97,17 @@ class CoreTab(QWidget):  # type: ignore[misc]
 
     def sync(self, *_: Any) -> None:
         self._fill()
-        self.add.setVisible(self._path() not in self._studio.draft.files)
+        there, menu = self._path() in self._studio.draft.files, self._path() == MENU_FILE
+        self.add.setText(self.tr("Create the menu") if menu else self.tr("Add this file"))
+        self.add.setVisible(not there)
+        self.note.setVisible(menu and not there)
+        self.remove.setVisible(menu and there)
         self.form.show_file(self._path())
+        self.form.setVisible(there)
 
     def _add(self, *_: Any) -> None:
         path = self._path()
-        self._studio.execute(add_file(path, self._first[path].base))
+        self._studio.execute(add_file(path, self._first[path]))
 
     def lead_to(self, path: str, pointer: str) -> None:
         index = self.files.findData(_stem(path))

@@ -30,7 +30,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..profile.descriptor import Param
-from ..profile.forms import Filter, is_scale, names_for, number
+from ..profile.forms import Filter, is_scale, names_for, names_function, number
 from ..profile.pointer import MISSING
 
 _LINES = 4
@@ -43,11 +43,12 @@ _ON, _OFF = Qt.CheckState.Checked, Qt.CheckState.Unchecked
 @dataclass(frozen=True)
 class Context:
     """What a field may need to know of its form: the keys of the file, the attributes of its
-    layer, what the user asked to see, and how a collection is drawn."""
+    layer, what the user asked to see, and how a collection and a function of the menu are drawn."""
 
     params: tuple[Param, ...]
     attributes: tuple[str, ...]
     collection: Callable[[Param, Context], Editor]
+    function: Callable[[], Editor]
     wanted: Filter = field(default_factory=Filter)
 
 
@@ -335,7 +336,9 @@ def _no_constant(name: str) -> Any:
     raise ValueError(name)  # NaN and Infinity are not JSON
 
 
-def editor_for(param: Param, widget: str, context: Context) -> Editor:
+def editor_for(  # noqa: PLR0911  one answer per kind of field
+    param: Param, widget: str, context: Context
+) -> Editor:
     """The field of a setting."""
     names = names_for(param.key, context.attributes)
     if widget == "collection":
@@ -344,6 +347,8 @@ def editor_for(param: Param, widget: str, context: Context) -> Editor:
         choices = names if names is not None else param.choices
         return ChecklistEditor(choices) if choices else TagsEditor()
     if widget in ("text", "url"):
+        if names_function(param):
+            return context.function()
         words = [str(c) for c in param.choices]
         return TextEditor(words) if names is None else NameEditor(names)
     if widget == "number":

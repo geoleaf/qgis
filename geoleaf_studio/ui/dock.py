@@ -277,6 +277,7 @@ class StudioDock(QgsDockWidget):  # type: ignore[misc]
             "tie": self.tr("layer tied to “{name}”"),
             "untie": self.tr("layer left as in the profile"),
             "add-file": self.tr("file added"),
+            "remove-file": self.tr("file removed"),
         }
         given = step.command.names
         key = given.get("key", "").lstrip("/").replace("/", ".")

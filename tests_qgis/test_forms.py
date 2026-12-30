@@ -18,11 +18,13 @@ from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import DraftFile, content
 from geoleaf_studio.profile.findings import error
 from geoleaf_studio.profile.forms import first_value, widget_for
-from geoleaf_studio.profile.paths import CORE_DIR, PROFILE_FILE, UI_FILE, module_path
+from geoleaf_studio.profile.menu import start_menu
+from geoleaf_studio.profile.paths import CORE_DIR, MENU_FILE, PROFILE_FILE, UI_FILE, module_path
 from geoleaf_studio.ui.collection import CollectionEditor
 from geoleaf_studio.ui.dock import StudioDock
 from geoleaf_studio.ui.editors import ChecklistEditor, ColorEditor, NameEditor, NumberEditor
 from geoleaf_studio.ui.file_form import FileForm
+from geoleaf_studio.ui.menu import FunctionEditor
 from geoleaf_studio.ui.setting import Setting
 from tests_qgis.support import cities, export, wait
 
@@ -310,3 +312,31 @@ def test_the_settings_of_geoleaf_4_have_their_fields() -> None:
         assert _row(dock.modules_tab.form, key).param.widget == "checkbox"
     assert not dock.studio.check().errors
     dock.release()
+
+
+def test_a_menu_is_created_edited_by_the_names_of_its_functions_and_taken_away() -> None:
+    _, _, dock = _dock()
+    tab, studio = dock.core_tab, dock.studio
+    dock.tabs.setCurrentWidget(tab)
+    tab.files.setCurrentIndex(tab.files.findData("menu"))
+    assert tab.note.isVisible() and tab.add.isVisible() and not tab.remove.isVisible()
+    tab.add.click()
+    assert content(studio.draft, MENU_FILE) == start_menu()
+    assert tab.remove.isVisible() and not tab.add.isVisible()
+    bottom = _row(tab.form, "bottom")
+    assert isinstance(bottom.editor, CollectionEditor)
+    names = [bottom.editor.list.item(i).text() for i in range(bottom.editor.list.count())]
+    assert names == ["Timeline", "Table", "Elevation profile"]
+    bottom.editor.add.click()
+    chosen = next(row for row, keys in bottom.editor._rows if keys == ["function"]).editor
+    assert isinstance(chosen, FunctionEditor) and chosen.box.currentIndex() == -1
+    index = chosen.box.findText("Legend")
+    chosen.box.setCurrentIndex(index)
+    chosen.box.activated.emit(index)
+    assert content(studio.draft, MENU_FILE)["bottom"][-1] == {"function": "legend.panel"}
+    chosen.put("mon-greffon.panneau")
+    assert chosen.box.currentText() == "mon-greffon.panneau", "une fonction inconnue reste lisible"
+    tab.remove.click()
+    assert MENU_FILE not in studio.draft.files and tab.note.isVisible()
+    dock.undo.trigger()
+    assert content(studio.draft, MENU_FILE)["bottom"][-1] == {"function": "legend.panel"}

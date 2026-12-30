@@ -57,7 +57,17 @@ _OF_DATA = ("geometry", "data", "plugin")
 DATA_KINDS = (".geojson", ".fgb")
 """The files QGIS gives the features of a layer in."""
 _FROM_QGIS = frozenset(
-    {"id", "label", "zIndex", "geometry", "data", "plugin", "styles", "attributes"}  # a layer
+    {
+        "id",
+        "label",
+        "zIndex",
+        "geometry",
+        "data",
+        "plugin",
+        "styles",
+        "attributes",
+        "time",
+    }  # a layer
     | {"showIconsOnMap"}
     | {"style", "styleRules", "legend", "label", "labelScale", "scaleConfig"}  # a style
 )
@@ -147,6 +157,13 @@ def add_file(path: str, first: Json) -> Command:
     )
 
 
+def remove_file(path: str) -> Command:
+    """Takes a file of the core out of the profile: GeoLeaf then does without it."""
+    if not path.startswith(f"{CORE_DIR}/"):
+        raise DraftError(path)
+    return Command("remove-file", lambda d: with_files(d, [], [path]) if path in d.files else d)
+
+
 def entries(draft: Draft, path: str, key: str) -> list[Json]:
     """The objects of a top-level list of a file, as it stands."""
     return [e for e in as_list(content(draft, path).get(key)) if isinstance(e, dict)]
@@ -217,7 +234,7 @@ def _updated(held: DraftFile, fresh: DraftFile, takes: frozenset[str]) -> DraftF
         base = {k: v for k, v in base.items() if k != "showIconsOnMap"}
         base |= {k: new[k] for k in ("styles", "showIconsOnMap") if k in new}
     if SETTINGS in takes:
-        base |= {k: new[k] for k in ("label", "attributes") if k in new}
+        base |= {k: new[k] for k in ("label", "attributes", "time") if k in new}
         credit = as_object(new.get("data")).get("attribution")
         if credit:
             base["data"] = {**as_object(base.get("data")), "attribution": credit}

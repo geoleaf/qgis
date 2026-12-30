@@ -23,10 +23,11 @@ from qgis.PyQt.QtWidgets import (
 
 from ..profile.descriptor import Param
 from ..profile.draft import KeyState
-from ..profile.forms import Filter, elements, inner_key, matches, title_of
+from ..profile.forms import Filter, elements, first_element, inner_key, matches, title_of
 from ..profile.json_text import UNSAFE_KEYS, Json
 from ..profile.pointer import MISSING, get_at, remove_at, set_at
 from .editors import Context, Editor, column
+from .menu import FunctionText
 from .setting import Look, Setting
 
 _ROW = 20  # pixels, one line of the list
@@ -99,12 +100,14 @@ class CollectionEditor(Editor):
         return []
 
     def _show(self, _value: Any) -> None:
-        held, row = self._elements(), max(self.list.currentRow(), 0)
+        held, row, names = self._elements(), max(self.list.currentRow(), 0), FunctionText()
         self._quiet = True
         self.list.clear()
         for i, element in enumerate(held, 1):
             fallback = element.key if self._map else self.tr("Element {n}").format(n=i)
-            QListWidgetItem(title_of(element.content, fallback), self.list)
+            QListWidgetItem(
+                title_of(element.content, names.title(element.content, fallback)), self.list
+            )
         self.list.setFixedHeight(_ROW * min(max(len(held), _LEAST), _MOST) + 8)
         self.list.setCurrentRow(min(row, len(held) - 1))
         self._quiet = False
@@ -124,7 +127,8 @@ class CollectionEditor(Editor):
         self.edited.emit(after)
 
     def _add(self) -> None:
-        held, content, key = self._elements(), {}, str(self.list.count())
+        held, key = self._elements(), str(self.list.count())
+        content = first_element(self._param, self._context.params)
         if self._map:
             key = self.key.text().strip()
             if not key or key in UNSAFE_KEYS or any(e.key == key for e in held):
@@ -132,7 +136,7 @@ class CollectionEditor(Editor):
                 self.key.setFocus()
                 return
             named = f"{self._param.key}[].id"
-            content = {"id": key} if any(p.key == named for p in self._context.params) else {}
+            content = {"id": key} if any(p.key == named for p in self._context.params) else content
             self.key.clear()
         self.refused.emit(False)
         self._give([*held, _Element(key, content)], len(held))
