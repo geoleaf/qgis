@@ -17,11 +17,16 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 ### Added
 
 - The time bar shows in the preview: a dated layer plays there as on the map put online.
+- The dates of a QGIS layer go out: a date field, a start and an end, or a fixed period play on the time bar of the
+  map. The attributes they need go out too. Other temporal modes are told as not carried over.
+- The menu of the map can be made here, in the Map tab: it starts from the one GeoLeaf arranges by itself, each
+  function is chosen by its name, and one button goes back to the first state.
 - An opened profile keeps its menu file, whose settings are in the Map tab. A function placed twice, or a
   first tab the menu does not have, is said.
 
 ### Fixed
 
+- A date without a time stays one in a FlatGeobuf file, instead of gaining midnight.
 - In the preview, on a phone, buttons such as the table showed the name of a key instead of their own.
 - A profile whose layers share one data file opens and goes out again, instead of being told incomplete.
 

@@ -45,12 +45,15 @@ Le compte rendu liste ce qui n'a pas pu être repris, couche par couche et style
 - **Styles.** Déplier une couche montre ses styles nommés. Chaque style coché devient un choix du visiteur ;
   **Choisir comme style par défaut** désigne celui du départ.
 - **Attributs.** Seuls les attributs cochés sortent. Un attribut décoché n'est écrit nulle part. Celui dont un
-  style a besoin reste coché.
+  style ou les dates ont besoin reste coché.
 - **Décimales des coordonnées.** Cinq décimales donnent environ un mètre. Moins de décimales allègent le fichier.
 - **Sort en.** GeoJSON se lit partout. FlatGeobuf est plus léger ; le site doit alors avoir le greffon
   `flatgeobuf`.
 - **Données en ligne.** Une couche XYZ, WMS ou WMTS sort par son adresse. Une couche WFS, OGC API ou GeoJSON en
   ligne est lue à son service si celui-ci l'accepte, copiée sinon ; la raison est affichée.
+- **Dates.** Une couche dont l'onglet **Temporel** de QGIS est actif joue sur la frise de la carte, avec le greffon
+  `timeline` : un champ de date, un début et une fin, ou une période fixe. Le champ doit être de type date. Les
+  autres modes (durée, expression) sont annoncés comme non repris, et la couche se voit à toutes les dates.
 - **Non repris.** Ce que GeoLeaf ne sait pas dessiner est écrit ici **avant** l'export.
 
 Un marqueur qui n'est pas un disque sort en icône si un seul style de la couche est coché.
@@ -65,6 +68,11 @@ accès à tous les réglages de GeoLeaf.
 - Le point d'interrogation dit à quoi sert un réglage.
 - **Annuler** et **Rétablir** valent pour chaque geste.
 - Un module marqué « greffon GeoLeaf » demande un paquet de plus sur le site.
+
+**Menu de la carte.** Onglet **Carte**, choisir **Menu**, puis **Créer le menu** : il part de celui que GeoLeaf
+compose seul. `tabs` porte les onglets, `main` les fonctions toujours visibles, `bottom` le volet du bas et `settings`
+les réglages ; chaque fonction se choisit par son nom. Placer une fonction ne l'allume pas : son module le fait.
+**Revenir au menu de GeoLeaf** retire ce réglage.
 
 Vos choix sont gardés avec le projet QGIS : enregistrez-le.
 

@@ -21,7 +21,8 @@ et styles témoins. `geoleaf_studio/contract/contract.json` dit de quel commit e
 
    | Fichier de GeoLeaf-JS | Ici, dans `geoleaf_studio/profile/` |
    |---|---|
-   | `checks.ts`, `validate.ts`, `menu.ts` | `checks.py`, `validate.py` |
+   | `checks.ts`, `validate.ts` | `checks.py`, `validate.py` |
+   | `menu.ts` | `menu.py` ; une fonction nouvelle demande aussi son nom dans `ui/menu.py` (un test le dit) |
    | `source.ts` | `source.py` |
    | `compile.ts`, `profile-out.ts` | `compile.py`, `json_text.py` |
    | `open-draft.ts` | `open_draft.py` |

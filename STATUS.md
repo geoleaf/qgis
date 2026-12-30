@@ -5,7 +5,7 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Plugin 0.9.8 prêt, accordé à GeoLeaf 4.0.1 : un profil complet sort de QGIS. Roadmap close ; publication officielle accordée."
-next_action: "Trancher ce que le plugin fait du menu et des couches datées avant la publication de la 0.9.8"
+next_action: "Donner l'accord de fusion de la branche fix/reglages-retires-v4 dans main, avant la publication de la 0.9.8"
 waiting_on: me
 gate: "Publication : compte OSGeo et dépôt public, à réunir par Mattieu"
 roadmap: null
@@ -38,11 +38,10 @@ links:
 - Version 0.9.7 du 29/12/2026 : e-mail du plugin et README en anglais, pour la publication officielle.
 - Version 0.9.8 du 30/12/2026 : contrat GeoLeaf-JS 4.0.1, aperçu dans la nouvelle interface, frise comprise ; archive piégée refusée.
 - Même version, avant tout envoi : un profil de GeoLeaf 3 ou un ancien brouillon n'est plus bloqué par les réglages que
-  la 4.0 a retirés ; ils sont nommés. Branche `fix/reglages-retires-v4`, à fusionner.
+  la 4.0 a retirés. Le menu se crée depuis le plugin ; les dates simples de QGIS jouent sur la frise.
 
 ## Ensuite
 
-1. À trancher : créer un menu depuis le plugin, et traduire les couches temporelles de QGIS en couches datées
-   (aujourd'hui, leur date est perdue sans message).
+1. Fusionner `fix/reglages-retires-v4` dans `main`.
 2. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.8 prête ; restent un compte OSGeo et le dépôt public.
 3. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655).

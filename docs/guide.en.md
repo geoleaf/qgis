@@ -43,12 +43,15 @@ The report lists what could not be carried over, layer by layer and style by sty
 
 - **Styles.** Unfold a layer to see its named styles. Each ticked style becomes a choice for the visitor;
   **Make this the default style** picks the first one shown.
-- **Attributes.** Only ticked attributes go out. One that is not ticked is written nowhere. One a style needs
-  stays ticked.
+- **Attributes.** Only ticked attributes go out. One that is not ticked is written nowhere. One a style or
+  the dates need stays ticked.
 - **Decimals of the coordinates.** Five decimals are about one metre. Fewer make the file lighter.
 - **Goes out as.** GeoJSON is read everywhere. FlatGeobuf is lighter, but the site needs the `flatgeobuf` plugin.
 - **Online data.** An XYZ, WMS or WMTS layer goes out by its address. A WFS, OGC API or online GeoJSON layer is
   read at its service when that is allowed, and copied otherwise; the reason is shown.
+- **Dates.** A layer whose **Temporal** tab is on in QGIS plays on the time bar of the map, with the `timeline`
+  plugin: a date field, a start and an end, or a fixed period. The field must be of a date type. The other modes
+  (duration, expression) are told as not carried over, and the layer shows at every date.
 - **Not carried over.** What GeoLeaf cannot draw is written here **before** the export.
 
 A marker that is not a disc goes out as an icon if a single style of the layer is ticked.
@@ -63,6 +66,11 @@ setting.
 - The question mark says what a setting is for.
 - **Undo** and **Redo** work for every gesture.
 - A module marked as a GeoLeaf plugin needs one more package on the site.
+
+**Menu of the map.** **Map** tab, choose **Menu**, then **Create the menu**: it starts from the one GeoLeaf arranges
+by itself. `tabs` holds the tabs, `main` the functions always in view, `bottom` the bottom panel and `settings` the
+settings; each function is chosen by its name. Placing a function does not switch it on: its module does.
+**Go back to the menu of GeoLeaf** takes this setting away.
 
 Your choices are kept with the QGIS project: save it.
 
