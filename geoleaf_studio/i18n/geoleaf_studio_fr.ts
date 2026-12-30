@@ -450,6 +450,14 @@
         <translation>Adresse qui contient peut-être une clé ou un nom de compte : à vérifier</translation>
     </message>
     <message>
+        <source>Setting removed by GeoLeaf 4, left out of the profile: {0}</source>
+        <translation>Réglage retiré par GeoLeaf 4, laissé hors du profil : {0}</translation>
+    </message>
+    <message>
+        <source>Setting that GeoLeaf 4 no longer reads: {0}</source>
+        <translation>Réglage que GeoLeaf 4 ne lit plus : {0}</translation>
+    </message>
+    <message>
         <source>Holds a path of this computer or a password: look at it</source>
         <translation>Contient un chemin de ce poste ou un mot de passe : à vérifier</translation>
     </message>

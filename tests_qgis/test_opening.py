@@ -17,7 +17,7 @@ from qgis.PyQt.QtCore import QCoreApplication, Qt
 
 from geoleaf_studio.output.folder import look_at
 from geoleaf_studio.profile.draft import content
-from geoleaf_studio.profile.paths import layer_config_path, layer_style_path
+from geoleaf_studio.profile.paths import UI_FILE, layer_config_path, layer_style_path
 from geoleaf_studio.profile.session import from_snapshot, to_snapshot
 from geoleaf_studio.profile.spec import DATA, FLATGEOBUF, SETTINGS, STYLES
 from geoleaf_studio.ui.dock import StudioDock
@@ -329,3 +329,22 @@ def test_a_readme_that_stays_is_not_said_replaced_and_is_not_forgotten() -> None
         assert there.foresee(path).moved == ("README.md",), "la note se dit avant de partir"
         assert export(there, path.parent)[1] is None
         assert "mes notes" not in readme.read_text("utf-8") and there.foresee(path).moved == ()
+
+
+def test_a_setting_geoleaf_removed_is_told_at_the_opening_and_blocks_nothing() -> None:
+    with _exported() as (_, _, _, path):
+
+        def age(document: Any) -> None:
+            document["layerManagerConfig"] = {"title": "Couches", "sections": []}
+
+        _edit(path / UI_FILE, age)
+        _, _, studio, found = _elsewhere(path)
+        assert "layerManagerConfig.title" in OpeningText().welcome(found)
+        assert not studio.check().errors
+        dock = StudioDock(QgsProject())
+        result, error = export(studio, path.parent)
+        assert error is None, error
+        assert "title" not in json.loads((path / UI_FILE).read_text("utf-8"))["layerManagerConfig"]
+        told = "\n".join(dock.export_tab._losses(studio.specs, result))
+        assert "layerManagerConfig.title" in told
+        dock.release()

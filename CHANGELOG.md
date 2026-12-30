@@ -10,6 +10,9 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 - Profiles are written for GeoLeaf 4.0.1, and the preview shows its new interface: tabs, a ribbon and panels
   beside the map. Settings that version 4 removed are no longer offered.
+- A profile made for GeoLeaf 3, or kept in a project by a former version of the plugin, goes out: the settings
+  version 4 refuses are left out of it, and named at the opening, by the check and in the report of the export.
+  Those it only ignores stay, and are named too.
 
 ### Added
 

@@ -133,6 +133,8 @@ Le compte rendu les nomme ; vous pouvez les supprimer plus tard.
 |---|---|
 | La case d'une couche est grise | La raison est en face de la couche et dans l'infobulle. |
 | « Les erreurs bloquent l'export » | Onglet **Validation**, puis **Aller au réglage**. |
+| « Réglage retiré par GeoLeaf 4 » | Rien d'obligatoire : il ne sort pas, la carte s'affiche. Panneau ouvert au départ : `ui.openPanel` dans l'onglet **Carte**. Bascule clair/sombre : module `theme-toggle`. |
+| « Réglage que GeoLeaf 4 ne lit plus » | Rien d'obligatoire : il reste dans le profil, sans effet. |
 | « Le serveur a refusé votre clé SSH » | Vérifier l'utilisateur ; charger la clé dans l'agent SSH. |
 | « Le serveur ne présente plus la même clé » | Ne pas insister : appeler son administrateur. S'il confirme le changement, retirer l'ancienne ligne de `known_hosts` (dossier `.ssh`, ou `geoleaf_studio/servers` du profil QGIS). |
 | « Le serveur a refusé l'écriture » | Vérifier le dossier et vos droits. |

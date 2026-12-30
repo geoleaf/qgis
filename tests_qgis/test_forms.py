@@ -13,7 +13,7 @@ from qgis.core import QgsProject
 from qgis.gui import QgsScaleWidget
 from qgis.PyQt.QtCore import Qt
 
-from geoleaf_studio.profile.commands import Command
+from geoleaf_studio.profile.commands import Command, add_module
 from geoleaf_studio.profile.descriptor import load_descriptor
 from geoleaf_studio.profile.draft import DraftFile, content
 from geoleaf_studio.profile.findings import error
@@ -290,4 +290,23 @@ def test_a_file_the_profile_lacks_can_be_added() -> None:
     dock.undo.trigger()
     dock.undo.trigger()
     assert not studio.check().errors
+    dock.release()
+
+
+def test_the_settings_of_geoleaf_4_have_their_fields() -> None:
+    _, _, dock = _dock()
+    dock.core_tab.files.setCurrentIndex(dock.core_tab.files.findData("ui"))
+    form = dock.core_tab.form
+    row = _row(form, "ui.openPanel")
+    row.switch.click()
+    _type(row, "layers")
+    _row(form, "ui.showBars").switch.click()
+    assert content(dock.studio.draft, UI_FILE)["ui"]["openPanel"] == "layers"
+    assert not any("showPanelThemeToggle" in r.param.key for r in form._page().rows)
+    for module, key in (("filter", "autoTaxonomies"), ("timeline", "showNow")):
+        dock.studio.execute(add_module(module))
+        dock.modules_tab.sync()
+        dock.modules_tab.lead_to(module_path(module), f"/{key}")
+        assert _row(dock.modules_tab.form, key).param.widget == "checkbox"
+    assert not dock.studio.check().errors
     dock.release()

@@ -16,6 +16,7 @@ from .descriptor import Descriptor
 from .draft import DataAsset, Draft, materialize
 from .json_text import Json, as_object, ordered, stringify
 from .paths import CORE_DIR, PROFILE_FILE, module_path
+from .retired import check_retired, without_retired
 from .validate import Validation, validate
 
 _CORE = ("themes", "layers", "basemaps", "ui", "menu", "features", "mapping")
@@ -58,9 +59,14 @@ def _manifest(draft: Draft, opened: object) -> Json:
     return out
 
 
+def _held(draft: Draft, descriptor: Descriptor) -> dict[str, Json]:
+    """Every document as the draft holds it, the settings GeoLeaf removed included."""
+    return {p: materialize(f, descriptor.defaults(p)) for p, f in draft.files.items()}
+
+
 def write_out(draft: Draft, descriptor: Descriptor) -> dict[str, Json]:
     """Every document as it will be written, `profile.json` without a bundle name yet."""
-    out = {p: materialize(f, descriptor.defaults(p)) for p, f in draft.files.items()}
+    out = {p: without_retired(p, d) for p, d in _held(draft, descriptor).items()}
     profile = {k: v for k, v in out.get(PROFILE_FILE, {}).items() if k != "bundleFile"}
     out[PROFILE_FILE] = {**profile, "Files": _manifest(draft, profile.get("Files"))}
     return out
@@ -68,7 +74,13 @@ def write_out(draft: Draft, descriptor: Descriptor) -> dict[str, Json]:
 
 def validate_draft(draft: Draft, descriptor: Descriptor) -> Validation:
     """The findings on the draft as it stands."""
-    return validate(draft.layer_ids(), write_out(draft, descriptor), draft.assets, descriptor)
+    return _judged(draft, write_out(draft, descriptor), descriptor)
+
+
+def _judged(draft: Draft, documents: Mapping[str, Json], descriptor: Descriptor) -> Validation:
+    """The findings on the documents to write, and on what was left out of them."""
+    found = validate(draft.layer_ids(), documents, draft.assets, descriptor)
+    return Validation((*found.issues, *check_retired(_held(draft, descriptor))))
 
 
 def bundle_of(profile_id: str, documents: Mapping[str, Json]) -> tuple[str, str]:
@@ -81,7 +93,7 @@ def bundle_of(profile_id: str, documents: Mapping[str, Json]) -> tuple[str, str]
 def compile_profile(draft: Draft, descriptor: Descriptor) -> Compiled:
     """Validates, then bundles."""
     documents = write_out(draft, descriptor)
-    validation = validate(draft.layer_ids(), documents, draft.assets, descriptor)
+    validation = _judged(draft, documents, descriptor)
     if validation.errors:
         raise ProfileInvalidError(validation)
     name, text = bundle_of(draft.id, documents)

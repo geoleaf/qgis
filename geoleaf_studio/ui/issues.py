@@ -63,6 +63,8 @@ class IssueText(QObject):  # type: ignore[misc]
             "service-answer": self.tr("{0}: its service did not give an image"),
             "credit": self.tr("{0}: nothing says where the data comes from"),
             "maybe-secret": self.tr("Address that may hold a key or name an account: check it"),
+            "retired": self.tr("Setting removed by GeoLeaf 4, left out of the profile: {0}"),
+            "retired-ignored": self.tr("Setting that GeoLeaf 4 no longer reads: {0}"),
             "private-file": self.tr("Holds a path of this computer or a password: look at it"),
             "local-path-data": self.tr("{0} value(s) hold a path of this computer or a password"),
         }

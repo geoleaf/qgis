@@ -40,6 +40,10 @@ par-dessus. QGIS ne remplace que la base ; dans un profil ouvert, il ne remplace
 **Attribut calculé.** Une classe ou une étiquette que GeoLeaf ne sait pas exprimer est calculée par QGIS à l'export,
 entité par entité. Elle est **figée** : elle ne suit pas une donnée modifiée ensuite.
 
+**Réglage retiré.** Une clé que GeoLeaf 4 a supprimée peut rester dans un profil ouvert ou un brouillon gardé. Celles
+que le schéma refuse ne sortent pas, sinon rien ne sortirait ; celles des modules, ignorées par la carte, restent.
+Les deux sont nommées (`profile/retired.py`).
+
 **Perte.** Tout ce que GeoLeaf ne reçoit pas devient une `Loss`, dite à l'utilisateur par `ui/losses.py`.
 
 ## Exigences

@@ -74,7 +74,7 @@ to the setting concerned.
 **Preview** opens the map in your browser, with the real GeoLeaf. It follows your changes.
 
 The first time, GeoLeaf is downloaded from the public npm registry (about 12 MB) once you agree, then kept on this
-computer. The preview is served to your computer only.
+computer. The preview is served to your computer only, and stops with **Profile > Close the preview**.
 
 ## Update a profile
 
@@ -131,6 +131,8 @@ report names it; you can delete it later.
 |---|---|
 | The box of a layer is greyed | The reason stands beside the layer and in its tooltip. |
 | Errors block the export | **Validation** tab, then go to the setting. |
+| Setting removed by GeoLeaf 4 | Nothing you must do: it does not go out, the map shows. Panel open at first: `ui.openPanel` in the **Map** tab. Light and dark switch: `theme-toggle` module. |
+| Setting that GeoLeaf 4 no longer reads | Nothing you must do: it stays in the profile, without effect. |
 | The server refused your SSH key | Check the user; load the key in the SSH agent. |
 | The server does not show the key it had | Do not insist: call its administrator. If the change is confirmed, remove the former line from `known_hosts` (folder `.ssh`, or `geoleaf_studio/servers` in the QGIS profile). |
 | The server refused to write | Check the folder and your rights. |

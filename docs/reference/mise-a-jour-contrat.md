@@ -10,7 +10,9 @@ et styles témoins. `geoleaf_studio/contract/contract.json` dit de quel commit e
 1. Dans GeoLeaf-JS, le changement est **committé** : la copie lit un commit, jamais des fichiers en cours.
 2. `make contract` copie le contrat. Le dernier commit par défaut ; `tools/sync_contract.py --source <dépôt>
    --ref <commit>` pour un autre.
-3. Lire `git diff geoleaf_studio/contract/`. Une **clé nouvelle** du descripteur s'affiche sans code.
+3. Lire `git diff geoleaf_studio/contract/`. Une **clé nouvelle** du descripteur s'affiche sans code. Une **clé
+   retirée** s'inscrit dans `profile/retired.py` : `REFUSED` si le schéma la refuse (elle ne sort plus, c'est dit),
+   `IGNORED` si GeoLeaf ne la lit plus (elle reste, c'est dit). Sans cela, un ancien profil est bloqué sans recours.
 4. Lire aussi ce qui a changé dans les règles, qui ne sont pas copiées mais portées en Python :
 
    ```bash
