@@ -5,7 +5,7 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Plugin 0.9.8 prêt, accordé à GeoLeaf 4.0.1 : un profil complet sort de QGIS. Roadmap close ; publication officielle accordée."
-next_action: "Créer le compte OSGeo et rendre le dépôt public, pour publier la version 0.9.8"
+next_action: "Trancher ce que le plugin fait du menu et des couches datées avant la publication de la 0.9.8"
 waiting_on: me
 gate: "Publication : compte OSGeo et dépôt public, à réunir par Mattieu"
 roadmap: null
@@ -21,8 +21,7 @@ links:
 - Socle en place : dépôt GitHub `geoleaf/qgis` (privé), contrat GeoLeaf embarqué, validateur Python du même avis qu'AJV.
 - Outillage de l'atelier : skills de session, hook pre-commit, règles de code et d'un plugin QGIS 4.
 - Paquet construit par `make package`, contrôlé selon les règles du dépôt officiel QGIS.
-- Version d'essai : cases à cocher et export dans un dossier, en anglais et en français.
-- Projet QGIS de démonstration (`make demo`) : Guyane, fichiers, WFS, WMS, WMTS, XYZ, API. Son profil démarre dans GeoLeaf ; écarts relevés dans `demo/README.md`.
+- Projet QGIS de démonstration (`make demo`) ; écarts relevés dans `demo/README.md`.
 - Sprint 1 clos : brouillon à commandes annulables, validation, bundle identique à l'octet à celui du studio.
 - Sprint 2 clos : fenêtre ancrable, cases par groupe, couche et style, export annulable, brouillon gardé avec le projet.
 - Sprint 3 clos : classes, règles, expressions, étiquettes, seuils et icônes repris ; les pertes sont dites en clair. Quinze styles de référence, écarts nommés.
@@ -38,8 +37,12 @@ links:
 - Recette validée par Mattieu le 27/12/2026, roadmap close, spécification écrite dans `docs/reference/fiche-plugin.md`.
 - Version 0.9.7 du 29/12/2026 : e-mail du plugin et README en anglais, pour la publication officielle.
 - Version 0.9.8 du 30/12/2026 : contrat GeoLeaf-JS 4.0.1, aperçu dans la nouvelle interface, frise comprise ; archive piégée refusée.
+- Même version, avant tout envoi : un profil de GeoLeaf 3 ou un ancien brouillon n'est plus bloqué par les réglages que
+  la 4.0 a retirés ; ils sont nommés. Branche `fix/reglages-retires-v4`, à fusionner.
 
 ## Ensuite
 
-1. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.8 prête ; restent un compte OSGeo et le dépôt public.
-2. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655).
+1. À trancher : créer un menu depuis le plugin, et traduire les couches temporelles de QGIS en couches datées
+   (aujourd'hui, leur date est perdue sans message).
+2. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.8 prête ; restent un compte OSGeo et le dépôt public.
+3. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655).
