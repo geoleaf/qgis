@@ -143,7 +143,7 @@ Relevé en réalisant le plugin, qui contourne ou annonce. Les renvois `B-nnn` v
 | Une icône demande un attribut dans les données : une couche lue à son service n'en a pas | Annoncé (`icons-served`), copie proposée |
 | Au téléphone, la barre des thèmes ne montre que l'icône du thème | Le plugin n'écrit pas encore `icon` : la pastille est vide. À remplir à la main dans l'onglet Carte ; au backlog (B-655) |
 | `profile-kit` ne reconnaît ni `pass`, ni `pw`, ni `mdp`, ni `cle` comme noms de secret dans une adresse | Refusé par le plugin seul (D53) |
-| Les plafonds d'ouverture du studio laissent une archive piégée occuper environ 4 Go de mémoire | Mêmes plafonds, gardés pour rester du même avis ; au backlog (B-656) |
+| Une archive faite pour nuire occupe encore environ 1 Go de mémoire | Coût de lecture compté avant elle, avec les mêmes limites que le studio de GeoLeaf-JS |
 
 ## Limites connues
 

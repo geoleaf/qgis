@@ -485,6 +485,38 @@ def test_an_opened_profile_changed_again_is_taken_as_it_is(tmp_path: Path) -> No
 # An archive made to do harm
 
 
+def test_documents_are_counted_together(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(source, "MAX_DOCUMENTS", 1000)
+    each = b'{"a": "' + b"x" * 380 + b'"}'
+    files = {f"layers/l{n}/l{n}_config.json": each for n in range(3)}
+    path = _zip(tmp_path / "a.zip", {PROFILE_FILE: ROOT, **files})
+    with pytest.raises(OpenRefusedError, match="too-large"):
+        read_profile(path)
+    assert documents_at(path) == {}
+
+
+def test_icons_are_counted_with_the_documents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(source, "MAX_DOCUMENTS", 1000)
+    icon = b'<svg xmlns="http://www.w3.org/2000/svg">' + b"<g/>" * 90 + b"</svg>"
+    files = {f"icons/i{n}.svg": icon for n in range(3)}
+    path = _zip(tmp_path / "a.zip", {PROFILE_FILE: ROOT, **files})
+    with pytest.raises(OpenRefusedError, match="too-large"):
+        read_profile(path)
+
+
+@pytest.mark.parametrize("unit", [b"{}", b"[]"])
+def test_a_data_file_of_empty_values_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unit: bytes
+) -> None:
+    monkeypatch.setattr(source, "MAX_WEIGHT", 100)
+    dense = b'{"type": "FeatureCollection", "features": [' + (unit + b",") * 100 + unit + b"]}"
+    path = _zip(tmp_path / "a.zip", {PROFILE_FILE: ROOT, "layers/v/data/v.geojson": dense})
+    with pytest.raises(OpenRefusedError, match="too-large"):
+        read_profile(path)
+
+
 @pytest.mark.parametrize("method", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
 def test_an_archive_packed_otherwise_is_refused(tmp_path: Path, method: int) -> None:
     path = tmp_path / "a.zip"
