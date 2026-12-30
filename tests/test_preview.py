@@ -6,6 +6,7 @@ import hashlib
 import http.client
 import io
 import json
+import re
 import tarfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -246,3 +247,16 @@ def test_a_closed_preview_answers_no_more(tmp_path: Path) -> None:
 
 def test_every_data_file_of_a_profile_is_served() -> None:
     assert {f".{e}" for e in paths._DATA | paths._LAYER_IMAGES} <= set(KINDS)
+
+
+def test_the_buttons_of_the_page_have_a_name_before_their_plugin_loads(tmp_path: Path) -> None:
+    site = Site(tmp_path)
+    site.shown = Shown(tmp_path, "demo", "Demo", 1)
+    held = dict(re.findall(r'(\w\w): \(\) => import\("\./(dist/chunks/[^"]+)"\)', start()))
+    assert {"fr", "en"} <= held.keys()
+    keys = set(re.findall(r'labelKey: "([^"]+)"', start()))
+    for path in held.values():
+        found = site.find(path)
+        assert found is not None and isinstance(found[0], bytes), path
+        names = json.loads(found[0].decode().removeprefix("export default ").rstrip(";\n"))
+        assert keys and keys <= names.keys()

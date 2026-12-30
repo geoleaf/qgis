@@ -4,8 +4,8 @@ name: GeoLeaf Studio pour QGIS
 pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un projet QGIS"
 group: GeoLeaf
 status: active
-summary: "Plugin 0.9.7 terminé et recette validée : un profil GeoLeaf complet sort de QGIS. Roadmap close ; publication officielle en préparation."
-next_action: "Créer le compte OSGeo pour publier la version 0.9.7"
+summary: "Plugin 0.9.8 prêt, accordé à GeoLeaf 4.0.1 : un profil complet sort de QGIS. Roadmap close ; publication officielle accordée."
+next_action: "Créer le compte OSGeo et rendre le dépôt public, pour publier la version 0.9.8"
 waiting_on: me
 gate: "Publication : compte OSGeo et dépôt public, à réunir par Mattieu"
 roadmap: null
@@ -37,8 +37,9 @@ links:
 - Remarque de Mattieu reprise (0.9.6) : le fond de carte se choisit dans le panneau de droite. Envoi rejoué sur le serveur de développement, coupure et reprise comprises.
 - Recette validée par Mattieu le 27/12/2026, roadmap close, spécification écrite dans `docs/reference/fiche-plugin.md`.
 - Version 0.9.7 du 29/12/2026 : e-mail du plugin et README en anglais, pour la publication officielle.
+- Version 0.9.8 du 30/12/2026 : contrat GeoLeaf-JS 4.0.1, aperçu dans la nouvelle interface, frise comprise ; archive piégée refusée.
 
 ## Ensuite
 
-1. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.7 prête ; restent un compte OSGeo et le dépôt public.
-2. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655), mémoire à l'ouverture d'une archive piégée (B-656).
+1. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.8 prête ; restent un compte OSGeo et le dépôt public.
+2. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655).

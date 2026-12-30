@@ -19,7 +19,7 @@ et styles témoins. `geoleaf_studio/contract/contract.json` dit de quel commit e
 
    | Fichier de GeoLeaf-JS | Ici, dans `geoleaf_studio/profile/` |
    |---|---|
-   | `checks.ts`, `validate.ts` | `checks.py`, `validate.py` |
+   | `checks.ts`, `validate.ts`, `menu.ts` | `checks.py`, `validate.py` |
    | `source.ts` | `source.py` |
    | `compile.ts`, `profile-out.ts` | `compile.py`, `json_text.py` |
    | `open-draft.ts` | `open_draft.py` |
@@ -41,3 +41,6 @@ et styles témoins. `geoleaf_studio/contract/contract.json` dit de quel commit e
 
 **Essayé** le 27/12/2026 en passant de 3.33.2 à 3.34.0 (couches datées, greffon `timeline`) : deux règles à porter,
 un greffon absent de npm.
+
+**Essayé** le 30/12/2026 en passant à 4.0.1 (nouvelle interface) : le fichier du menu, ses constats et le dossier de données
+en `../` à porter ; les vingt et un paquets de l'aperçu sont sur npm.

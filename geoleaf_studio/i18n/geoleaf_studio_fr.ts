@@ -77,6 +77,10 @@
         <translation>Interface et liste des couches</translation>
     </message>
     <message>
+        <source>Menu</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
         <source>Basemaps</source>
         <translation>Fonds de carte</translation>
     </message>
@@ -336,6 +340,14 @@
     <message>
         <source>Duplicate identifier: {0}</source>
         <translation>Identifiant en double : {0}</translation>
+    </message>
+    <message>
+        <source>This function has two places in the menu: {0}</source>
+        <translation>Cette fonction a deux places dans le menu : {0}</translation>
+    </message>
+    <message>
+        <source>The tab to open first is not in the menu: {0}</source>
+        <translation>L&apos;onglet à ouvrir en premier n&apos;est pas dans le menu : {0}</translation>
     </message>
     <message>
         <source>Attribute not in the data: {0}</source>

@@ -4,6 +4,24 @@ Changes visible to users, in the [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-30
+
+### Changed
+
+- Profiles are written for GeoLeaf 4.0.1, and the preview shows its new interface: tabs, a ribbon and panels
+  beside the map. Settings that version 4 removed are no longer offered.
+
+### Added
+
+- The time bar shows in the preview: a dated layer plays there as on the map put online.
+- An opened profile keeps its menu file, whose settings are in the Map tab. A function placed twice, or a
+  first tab the menu does not have, is said.
+
+### Fixed
+
+- In the preview, on a phone, buttons such as the table showed the name of a key instead of their own.
+- A profile whose layers share one data file opens and goes out again, instead of being told incomplete.
+
 ### Security
 
 - An archive made to fill the memory is refused before it is read: what its documents and its data would take is

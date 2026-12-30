@@ -23,9 +23,9 @@
     },
     "definitions": {
         "timeDate": {
-            "description": "A date, in ISO 8601: a year, a month, a day or an instant. It stands for the whole of what it names.",
+            "description": "A date, in ISO 8601: a year, a month, a day or an instant. It stands for the whole of what it names. Or a date from now, read when the map opens: `now`, `now-P7D`, `now+PT6H`; with a `step`, it falls on the start of the step, in UTC.",
             "type": ["string", "integer"],
-            "pattern": "^\\d{4}(-\\d{2}(-\\d{2}([T ]\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:?\\d{2})?)?)?)?$"
+            "pattern": "^(\\d{4}(-\\d{2}(-\\d{2}([T ]\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:?\\d{2})?)?)?)?|now([+-]P([1-9]\\d{0,3}[YMWD]|T[1-9]\\d{0,3}[HM]))?)$"
         },
         "timeDates": {
             "description": "Dates: a list, or a regular step from a first to a last one, included.",

@@ -1,7 +1,7 @@
 # Fiche de référence du plugin
 
 Ce que fait GeoLeaf Studio pour QGIS, comment il est bâti et pourquoi. Écrite à la clôture de la première
-réalisation (0.9.7) ; elle change **en même temps que le code qu'elle décrit**. L'usage est dans le
+réalisation (0.9.8) ; elle change **en même temps que le code qu'elle décrit**. L'usage est dans le
 [guide](../guide.md), le suivi du contrat dans [mise-a-jour-contrat.md](mise-a-jour-contrat.md).
 
 ## En bref
@@ -216,7 +216,7 @@ validée le 27/12/2026. Une décision nouvelle s'ajoute à la suite, après l'ac
 | D48 | Lenteur des lignes lointaines | Quatre connexions au plus pour ce qui n'a pas d'ordre ; un document inchangé depuis le dernier envoi n'est pas renvoyé | Sur une ligne lointaine, un renvoi à l'identique prenait plus de 75 s, il en prend 50, export compris |
 | D49 | Guide de l'utilisateur | En français et en anglais, dans `docs/` du dépôt du plugin | La fenêtre existe dans ces deux langues |
 | D50 | Numéro de version | 0.9.0, marquée expérimentale, jusqu'à l'accord de publication ; 1.0.0 ensuite | Le dépôt officiel et l'utilisateur lisent ce numéro comme une promesse |
-| D51 | Contrat suivi | GeoLeaf-JS 3.34.0 (couches datées, frise), bien que le greffon ne soit pas encore sur npm ; l'aperçu le dit | Le plugin et le studio doivent donner le même avis sur un même profil |
+| D51 | Contrat suivi | GeoLeaf-JS 4.0.1 depuis la 0.9.8 (nouvelle interface, menu) ; l'aperçu le dit | Le plugin et le studio doivent donner le même avis sur un même profil |
 | D52 | Identifiant du profil | Suit le nom jusqu'à la première sortie du profil, puis ne change que par son propre champ. Écarté : le recalculer à chaque renommage, ou le figer dès la première coche | Un nouveau nom créait une seconde carte sans le dire ; figé trop tôt, deux projets visaient le même dossier |
 | D53 | Secrets dans une adresse | Le plugin est plus strict que `profile-kit` : `pass`, `mdp`, `api-cle`… refusés, où que soit l'adresse dans un texte ; nom de compte, clé d'accès ou longue suite hexadécimale signalés sans bloquer. Écarté : attendre la même règle dans GeoLeaf-JS | Une adresse publiée est lue par tous ; le verdict commun aux deux outils reste inchangé |
 | D54 | Clé d'un autre type sur un serveur connu | Laissée à OpenSSH, qui la refuse déjà. Écarté : un contrôle en plus dans le plugin, retiré après essai | Il n'apportait rien et refusait à tort des serveurs neufs |
