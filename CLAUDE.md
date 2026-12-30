@@ -4,7 +4,7 @@ Plugin QGIS (PyQGIS, QGIS 4, Python 3.12) qui écrit un profil GeoLeaf-JS depuis
 Spécification et décisions : `docs/reference/fiche-plugin.md`. Roadmap de réalisation close ; le backlog est dans le
 dépôt voisin `geoleaf-js`, `_docs_projet/registres/backlog_technique.md`. Aucun statut de sprint ici.
 
-Dépôt GitHub : `geoleaf/qgis`, privé jusqu'à la publication du plugin, puis public avec son historique.
+Dépôt GitHub : `geoleaf/qgis`, public depuis le 30/12/2026. Les commits sont signés `contact@mp-i.pro`, jamais d'une adresse personnelle.
 
 ## Où lire
 

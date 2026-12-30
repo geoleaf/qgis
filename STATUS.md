@@ -5,9 +5,9 @@ pitch: "Un profil GeoLeaf complet écrit depuis les couches et les styles d'un p
 group: GeoLeaf
 status: active
 summary: "Plugin 0.9.8 prêt, accordé à GeoLeaf 4.0.1 : un profil complet sort de QGIS. Roadmap close ; publication officielle accordée."
-next_action: "Créer le compte OSGeo et rendre le dépôt public, pour publier la version 0.9.8"
+next_action: "Créer le compte OSGeo et envoyer l'archive 0.9.8 sur plugins.qgis.org"
 waiting_on: me
-gate: "Publication : compte OSGeo et dépôt public, à réunir par Mattieu"
+gate: "Publication : compte OSGeo et envoi par Mattieu, puis validation par QGIS"
 roadmap: null
 links:
   cdc: docs/reference/fiche-plugin.md
@@ -42,5 +42,5 @@ links:
 
 ## Ensuite
 
-1. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.8 prête ; restent un compte OSGeo et le dépôt public.
+1. Publication au dépôt officiel de QGIS, (B-657) : version 0.9.8 prête, dépôt public ; restent le compte OSGeo et l'envoi.
 2. Au backlog de GeoLeaf-JS : icône des thèmes au téléphone (B-655).
