@@ -39,6 +39,7 @@ from ..profile.spec import (
     StyleSpec,
 )
 from .computed import Computed
+from .dates import dates_of
 from .form import attributes_of, credits_of
 from .services import RefusedError, features_of, image_config, is_served_image
 from .style import Reading, read_style
@@ -217,6 +218,9 @@ def describe(layer: QgsMapLayer, layer_id: str, link: LayerLink, place: Place) -
     config = _data(layer, layer_id, link)
     if attributes:
         config["attributes"] = attributes
+    dates, undated = dates_of(layer)
+    if dates:
+        config["time"] = dates
     icons = read[0][1].icons
     if icons:
         config["showIconsOnMap"] = True
@@ -229,7 +233,7 @@ def describe(layer: QgsMapLayer, layer_id: str, link: LayerLink, place: Place) -
         place.rank,
         icons,
         place.section,
-        (*styles_gone(layer, link.styles), *lost),
+        (*styles_gone(layer, link.styles), *lost, *undated),
     )
     return Described(spec, link, computed)
 

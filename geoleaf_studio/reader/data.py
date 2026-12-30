@@ -36,19 +36,19 @@ from qgis.core import (
     QgsVectorLayerFeatureSource,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QMetaType
+from qgis.PyQt.QtCore import QDate, QMetaType, Qt
 
 from ..profile.advice import PRIVATE, is_private
 from ..profile.draft import DataAsset
 from ..profile.json_text import Json
 from ..profile.spec import FLATGEOBUF, LayerLink
 from .computed import Computed
+from .dates import REMOTE
 from .evaluation import Evaluation
 from .layers import WGS84, data_file, to_wgs84
 
 SAMPLE = 200
 _REPORT_EVERY = 500
-_REMOTE = frozenset({"WFS", "OAPIF", "arcgisfeatureserver"})
 _BINARY = QMetaType.Type.QByteArray
 _WHOLE, _TEXT = QMetaType.Type.Int, QMetaType.Type.QString
 _WORKED_OUT = 40
@@ -185,6 +185,11 @@ def _plain(value: Any) -> Any:
     return json.dumps(value, ensure_ascii=False, default=str) if isinstance(value, dict) else value
 
 
+def _day(value: Any) -> Any:
+    """A day as its text: FlatGeobuf would add midnight to it, and the map count in seconds."""
+    return value.toString(Qt.DateFormat.ISODate) if isinstance(value, QDate) else value
+
+
 def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFeature]:
     multi = job.link.format == FLATGEOBUF
     request = QgsFeatureRequest()
@@ -205,6 +210,7 @@ def _features(job: DataJob, fields: QgsFields, tally: _Tally) -> Iterator[QgsFea
                 tally.dropped += 1
                 continue
         kept = [_plain(feature.attribute(i)) for i in job.kept]
+        kept = [_day(value) for value in kept] if multi else kept
         for name, value in zip(
             [*names, *(c.name for c in job.computed)], [*kept, *worked_out], strict=True
         ):
@@ -247,7 +253,8 @@ def _write(job: DataJob, target: Path, report: Callable[[int], bool]) -> Json:
     fields = QgsFields()
     for i in job.kept:
         field_out = QgsField(job.fields.at(i))
-        if field_out.type() == QMetaType.Type.QVariantMap:
+        day = job.link.format == FLATGEOBUF and field_out.type() == QMetaType.Type.QDate
+        if day or field_out.type() == QMetaType.Type.QVariantMap:
             field_out = QgsField(field_out.name(), _TEXT)
         fields.append(field_out)
     for computed in job.computed:
@@ -283,7 +290,7 @@ def estimate(
     """The likely size of the GeoJSON, from a sample; `None` where it would cost a request.
     `worked_out` is the number of attributes QGIS adds for the styles."""
     count = layer.featureCount()
-    if layer.providerType() in _REMOTE or count < 0:
+    if layer.providerType() in REMOTE or count < 0:
         return None
     exporter = QgsJsonExporter(None, link.precision)
     exporter.setSourceCrs(QgsCoordinateReferenceSystem(WGS84))

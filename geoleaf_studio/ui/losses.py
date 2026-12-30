@@ -84,6 +84,26 @@ class LossText(QObject):  # type: ignore[misc]
             "theme-style": self.tr("Map theme “{0}”: a style it uses is not ticked"),
         }
 
+    def _dates(self) -> dict[str, str]:
+        return {
+            "dates-mode": self.tr(
+                "Dates by duration, by expression or by redrawing: the layer shows at every date"
+            ),
+            "dates-field": self.tr(
+                "Dates: “{0}” is not a date attribute, the layer shows at every date"
+            ),
+            "dates-duration": self.tr("Duration of the events: each one shows on its date only"),
+            "dates-missing": self.tr(
+                "Features without a date in “{0}”: QGIS always shows them, GeoLeaf never does"
+            ),
+            "dates-last-day": self.tr("Day of the end in “{0}”: it is shown too"),
+            "dates-period": self.tr(
+                "Period without a start, or empty: the layer shows at every date"
+            ),
+            "dates-image": self.tr("Dates of the image: it shows at every date, as served"),
+            "basemap-dates": self.tr("“{0}”: a basemap shows at every date; send it as an image"),
+        }
+
     def _icons(self) -> dict[str, str]:
         return {
             "icons-one-style": self.tr(
@@ -159,6 +179,7 @@ class LossText(QObject):  # type: ignore[misc]
             **self._layers(),
             **self._classes(),
             **self._symbols(),
+            **self._dates(),
             **self._icons(),
             **self._labels(),
         }
