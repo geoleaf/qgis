@@ -17,10 +17,12 @@ from .json_text import UNSAFE_KEYS, Json, as_list, as_object, ordered
 from .paths import (
     LAYERS_DIR,
     LAYERS_FILE,
+    MENU_FILE,
     PROFILE_FILE,
     is_identifier,
     layer_config_path,
     layer_data_dir,
+    layer_data_path,
     module_path,
 )
 from .pointer import get_at
@@ -106,6 +108,44 @@ def check_layers(files: Files) -> list[Issue]:
     return out
 
 
+def _repeats(items: Any, keys: Keys, seen: set[str]) -> list[Issue]:
+    """The functions a menu list gives a second place to. `seen` holds those already placed."""
+    out: list[Issue] = []
+    for i, item in enumerate(as_list(items)):
+        name = as_object(item).get("function")
+        if not isinstance(name, str):
+            continue
+        if name in seen:
+            out.append(warning("menu-duplicate", MENU_FILE, (*keys, i, "function"), name))
+        seen.add(name)
+    return out
+
+
+def check_menu(files: Files) -> list[Issue]:
+    """What the schema of the menu cannot tell. The map drops the second place and goes on."""
+    menu = files.get(MENU_FILE)
+    if not menu:
+        return []
+    out: list[Issue] = []
+    tabs: set[str] = set()
+    placed: set[str] = set()
+    for i, tab in enumerate(map(as_object, as_list(menu.get("tabs")))):
+        name = tab.get("id")
+        if isinstance(name, str):
+            if name in tabs:
+                out.append(warning("duplicate-id", MENU_FILE, ("tabs", i, "id"), name))
+                continue
+            tabs.add(name)
+        out += _repeats(tab.get("items"), ("tabs", i, "items"), placed)
+    out += _repeats(menu.get("main"), ("main",), placed)
+    start = menu.get("defaultTab")
+    if isinstance(start, str) and start not in tabs:
+        out.append(warning("menu-default", MENU_FILE, ("defaultTab",), start))
+    for area in ("bottom", "settings"):
+        out += _repeats(menu.get(area), (area,), set())
+    return out
+
+
 def _file_of(layer: str, folder: Any, name: str) -> str | None:
     if is_address(name):
         return None
@@ -116,7 +156,9 @@ def _file_of(layer: str, folder: Any, name: str) -> str | None:
 def _data_path(layer: str, config: Json) -> str | None:
     data = as_object(config.get("data"))
     name = data.get("file")
-    return _file_of(layer, data.get("directory", "data"), name) if isinstance(name, str) else None
+    if not isinstance(name, str) or not name or is_address(name):
+        return None
+    return layer_data_path(layer, data.get("directory", "data"), name)
 
 
 def check_layer(layer: str, files: Files, assets: Assets) -> list[Issue]:

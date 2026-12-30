@@ -116,6 +116,7 @@ class Site:
         self._written = {
             "": page().encode(),
             "init.js": start().encode(),
+            **{f"dist/chunks/{f.name}": f.read_bytes() for f in (_APP / "lang").glob("*.js")},
             "boot-guard.js": _text("boot-guard.js").encode(),
             "preview.js": (_HERE / "preview.js").read_bytes(),
             "icons/fav.png": (_APP / "fav.png").read_bytes(),

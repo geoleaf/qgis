@@ -80,6 +80,11 @@
                     "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
                     "description": "Path to the UI config file (layout v2: config/core/ui.json)."
                 },
+                "menuFile": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",
+                    "description": "Path to the menu file (layout v2: config/core/menu.json): the tabs of the interface and the functions each one holds."
+                },
                 "featuresFile": {
                     "type": "string",
                     "pattern": "^(?!/)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?(?:\\.|%2[eE]){2}(?:/|$)).+$",

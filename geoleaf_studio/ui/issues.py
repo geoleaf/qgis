@@ -28,6 +28,8 @@ class IssueText(QObject):  # type: ignore[misc]
             "invalid-id": self.tr("Invalid identifier: {0}"),
             "unsafe-id": self.tr("Reserved name: {0}"),
             "duplicate-id": self.tr("Duplicate identifier: {0}"),
+            "menu-duplicate": self.tr("This function has two places in the menu: {0}"),
+            "menu-default": self.tr("The tab to open first is not in the menu: {0}"),
             "field": self.tr("Attribute not in the data: {0}"),
             "scheme": self.tr("Address of a kind that is refused"),
             "credentials": self.tr("Address that holds a user name or a password: {0}"),

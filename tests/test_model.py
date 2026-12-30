@@ -4,7 +4,12 @@
 import pytest
 
 from geoleaf_studio.profile import commands as cmd
-from geoleaf_studio.profile.checks import check_addresses, check_names
+from geoleaf_studio.profile.checks import (
+    check_addresses,
+    check_layer,
+    check_menu,
+    check_names,
+)
 from geoleaf_studio.profile.compile import ProfileInvalidError, compile_profile, write_out
 from geoleaf_studio.profile.descriptor import load_descriptor, read_descriptor
 from geoleaf_studio.profile.draft import (
@@ -311,3 +316,30 @@ def test_the_history_does_not_follow_the_object_of_the_caller() -> None:
 def test_a_summary_tells_true_from_one_and_stays_quick() -> None:
     rows = [{"properties": {"a": v}} for v in (1, True, 1.0, "1", None, 1)]
     assert summarize({"features": rows})["fields"] == [{"name": "a", "values": [1, True, "1"]}]
+
+
+def test_a_menu_places_a_function_once_and_opens_a_tab_it_has() -> None:
+    twice = [{"function": "core.layers"}, {"separator": True}, {"function": "core.layers"}]
+    menu = {
+        "defaultTab": "gone",
+        "tabs": [{"id": "a", "items": twice}, {"id": "a", "items": twice}],
+        "main": [{"function": "core.layers"}],
+        "settings": [{"function": "core.layers"}],
+    }
+    found = check_menu({"config/core/menu.json": menu})
+    assert [(i.key, i.pointer) for i in found] == [
+        ("menu-duplicate", "/tabs/0/items/2/function"),
+        ("duplicate-id", "/tabs/1/id"),
+        ("menu-duplicate", "/main/0/function"),
+        ("menu-default", "/defaultTab"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("folder", "expected"),
+    [("data", "layers/b/data/x.geojson"), ("../layers/a/data", "layers/a/data/x.geojson")],
+)
+def test_a_layer_may_read_the_file_of_another(folder: str, expected: str) -> None:
+    files = {"layers/b/b_config.json": {"data": {"directory": folder, "file": "x.geojson"}}}
+    missing = [i for i in check_layer("b", files, {}) if i.key == "missing"]
+    assert [i.detail for i in missing] == [expected]

@@ -18,7 +18,7 @@ from .json_text import Json, as_object, ordered, stringify
 from .paths import CORE_DIR, PROFILE_FILE, module_path
 from .validate import Validation, validate
 
-_CORE = ("themes", "layers", "basemaps", "ui", "features", "mapping")
+_CORE = ("themes", "layers", "basemaps", "ui", "menu", "features", "mapping")
 _HASH_LENGTH = 16
 
 

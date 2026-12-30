@@ -14,7 +14,7 @@ from typing import Any
 from .json_text import UNSAFE_KEYS, Json, as_list, as_object, ordered
 
 VERSION = "1.0"
-_SECTIONS = ("themes", "basemaps", "ui", "features", "mapping")
+_SECTIONS = ("themes", "basemaps", "ui", "menu", "features", "mapping")
 _MODULAR_SINCE = (1, 2)
 
 

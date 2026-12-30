@@ -2,8 +2,10 @@
 """Copies the contract of GeoLeaf-JS into the plugin: schemas, descriptor, page, reference styles.
 
 Reads a COMMIT, never the working tree: a contract taken from unfinished work could not be
-rebuilt. The files are copied byte for byte and never edited here; `contract.json` says which
-commit and which core version they come from. `--check` compares the copies with that commit.
+rebuilt. The files are copied byte for byte and never edited here, but for `init.js`: GeoLeaf-JS
+writes the names of its buttons in it when it is built, and its own script does so here too.
+`contract.json` says which commit and which core version they come from. `--check` compares the
+copies with that commit.
 """
 
 from __future__ import annotations
@@ -13,6 +15,9 @@ import json
 import os
 import shutil
 import subprocess
+import tarfile
+import tempfile
+from io import BytesIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +30,13 @@ APP_ONLY = "geoleaf-config.schema.json"
 PAGE = "apps/geoleaf-app"
 PAGE_FILES = ("index.html", "init.js", "boot-guard.js", "src/assets/icons/fav.png")
 """The page that starts GeoLeaf: no npm package holds it, and the preview serves it."""
+NAMES = ("package.json", "scripts/lib", ":(glob)**/package.json", ":(glob)**/src/lang/*.ts")
+"""What GeoLeaf-JS needs to name the buttons of `init.js`, besides the file itself."""
+STAMP = """
+const { buildAppLangs, stampAppLangs } = require("./scripts/lib/app-langs.cjs");
+const js = require("node:fs").readFileSync("apps/geoleaf-app/init.js", "utf8");
+process.stdout.write(JSON.stringify(stampAppLangs(js, buildAppLangs(js))));
+"""
 
 Files = dict[Path, bytes]
 
@@ -46,6 +58,21 @@ def tree(source: Path, prefix: str, suffixes: tuple[str, ...]) -> dict[str, byte
     return {n.removeprefix(f"{folder}/"): git(source, "show", f"{commit}:{n}") for n in kept}
 
 
+def named(source: Path, commit: str) -> dict[str, bytes]:
+    """`init.js` with the names of its buttons, and the file of each language, by place in `app`."""
+    packed = git(source, "archive", commit, "--", *NAMES, f"{PAGE}/init.js")
+    env = {**os.environ, "NODE_PATH": str(source / "node_modules")}
+    with tempfile.TemporaryDirectory() as folder:
+        with tarfile.open(fileobj=BytesIO(packed)) as tar:
+            tar.extractall(folder, filter="data")
+        done = subprocess.run(
+            ["node", "-e", STAMP], cwd=folder, env=env, check=True, capture_output=True
+        )
+    out = json.loads(done.stdout)
+    langs = {f"lang/{Path(f['rel']).name}": f["code"].encode() for f in out["files"]}
+    return {"init.js": out["js"].encode(), **langs}
+
+
 def contract(source: Path, commit: str) -> Files:
     """Every file of the contract at a commit, by its place in this repository."""
     core = json.loads(git(source, "show", f"{commit}:packages/core/package.json"))
@@ -53,6 +80,7 @@ def contract(source: Path, commit: str) -> Files:
     schemas = tree(source, f"{commit}:{SCHEMAS}", (".schema.json",))
     pairs = tree(source, f"{commit}:{QML}", (".qml", ".json"))
     page = {Path(n).name: git(source, "show", f"{commit}:{PAGE}/{n}") for n in PAGE_FILES}
+    page |= named(source, commit)
     return {
         **{CONTRACT / "app" / name: content for name, content in page.items()},
         **{CONTRACT / "schemas" / name: content for name, content in schemas.items()},

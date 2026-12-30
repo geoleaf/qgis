@@ -72,6 +72,7 @@ class CoreTab(QWidget):  # type: ignore[misc]
     def _names(self) -> dict[str, str]:
         return {
             "ui": self.tr("Interface and layer list"),
+            "menu": self.tr("Menu"),
             "basemaps": self.tr("Basemaps"),
             "themes": self.tr("Themes"),
             "layers": self.tr("Order of the layers"),

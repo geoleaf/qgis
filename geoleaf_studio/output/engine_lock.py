@@ -6,9 +6,9 @@ from .engine import Package
 PACKAGES = (
     Package(
         "@geoleaf/core",
-        "3.33.1",
-        2619979,
-        "ZQ34Z628pLU2h9+M0WKT4quXAmeXyzlGvK9XTSq4OGU2twrCqDBXn9l7w3TwnWkhDCIqO1dzARMkl6/95bNhig==",  # pragma: allowlist secret
+        "4.0.1",
+        2587585,
+        "tf4kwFkI+EXLB6kG/xvoE0595mnADVAZQvX5LqoCJOSZBmKUEoeQU5OECQwOkEGcVpG1AhZmJyx+8JtQf6umsQ==",  # pragma: allowlist secret
     ),
     Package(
         "maplibre-gl",
@@ -18,113 +18,119 @@ PACKAGES = (
     ),
     Package(
         "@geoleaf-plugins/cog",
-        "2.1.1",
-        201603,
-        "Mj8Vf8WqKEG7e7sYpJYC8I7E67qONmQm64BCn1B4EsYEQxoFEIfSlX+aazOntqEV5q3zZQoAJGRT7KGuw9GNsA==",  # pragma: allowlist secret
+        "2.1.2",
+        164705,
+        "kOufFbApK3gudvC+KOc04YDcNPvr08AzWXnvmBtmWIG44t68U6mq4GCpbKnNZwFIOuRbgtXCIEQIlgJtXYP1xQ==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/connector",
-        "1.8.1",
-        177216,
-        "r5ZWYGSKwR6gT+Vq65XvqFH2LqXO+drST9VonyE0tM+buKAsUQTMhdWmzG0uagIut/dUtJbRJYd+tfR3ahOAPA==",  # pragma: allowlist secret
+        "2.0.0",
+        175293,
+        "thxJ8gUvJeW9Xx/kipPAdBsv/VPL/USQS3NtQTh8TE23bxf23zIplM3CIup1LgeYwx+EH0q1UFcDOaAV6IHtcw==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/editor",
-        "1.7.7",
-        428648,
-        "2tDJN2cTDvPe9SBj6KZ1n6f+GN7vipnDGQOXsMAw5eDVHvWlW6BN3czwTCH9ZrXD6Rk38qDIaVumXXjuHZ2r3w==",  # pragma: allowlist secret
+        "2.0.0",
+        408129,
+        "XWCdw8WB27VufztsC8fBmdUG7UYISttZfEnHcflINqVEhnBOQvPQoNFW4AqMWHXUM/0gWfaXaECxyYk4Xu3wCg==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/elevation-profile",
-        "1.0.3",
-        105529,
-        "h57aig1YHyGa/dDNWChKHsVFxaTwjBCOXX08IqMekaZv4il1CgW6qIR+68UnOKoa11WyZsofuJ8wYfdimAA2ig==",  # pragma: allowlist secret
+        "2.0.0",
+        101112,
+        "LsaLaX3RdfO56hjyJTSqRP2nOXDZoU+NEb3lEZXY57LmsIURQ8zX7qUfAKUmSZZA5OlRF702v/iOe6QJ6eV+YQ==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/file-import",
-        "1.1.4",
-        78443,
-        "Nsd54YgTJgNM6EfBIIpOE7Gl6r8U4KCTsriSQdIZ3yEo00yye8QB0BxkHIhKD6sLccVXk1EOhX+ISdLBWguaww==",  # pragma: allowlist secret
+        "1.1.5",
+        78454,
+        "WrTrjFkFd3UHcNnBeGUoDb0SeWY2UpbI77GKfz0T0bkNncawlYzkG8aG9NUfLN5Tr42jYUtQWgNS8ZgUjAJaDw==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/flatgeobuf",
-        "1.1.1",
-        61712,
-        "Crli0PC7mOwZYeWRT7ZubhY1l/pSsO4ULuZdbUVsQ4tqt4+SHDTLaWna//189Sbpky3lUlP2uams723BX7e//Q==",  # pragma: allowlist secret
+        "1.1.2",
+        61723,
+        "SZHoAXYyXxzAt5DZVQmRbcc9rXdSolOUEYcdDuip7p8WkHt8AlkHSrvO+0PF7Dyux/V5FCPFSyuBPOhi82NJTw==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/geocoding",
-        "1.3.5",
-        51137,
-        "o/ESDdMCOiBJ/tjWhBmQoAdC1JDFYA1c12gcWXO9oYKUv3l/2SOxFRb06OeO/10FOa3o4miV9/W1hxBwwtjuug==",  # pragma: allowlist secret
+        "2.0.0",
+        43821,
+        "kAFPhRY5X4FP5EoeZopmoD+ltRPK7IwN8fZ6aZpevPelCm+vZvW/aEoosJtxzV+rZT8dXM0YOiOYapSM6q0Tnw==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/isochrone",
-        "1.0.8",
-        98776,
-        "jri2FFgbgchhdgScpm13Zjyo5zeFI50oL4xVZgGXn92yCjp+w+oEZGfQOtVWQDTr5HcJk5mQtqTCTY8z1b+GTA==",  # pragma: allowlist secret
+        "2.0.0",
+        91930,
+        "FgysmUidRThB1/LUfCiCGVdlz25lc5ubZ0CZSuLHX32f6tEl6ughcDzYEoDYwgngBO9yfkb2BqSSh2IwZ5ua8A==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/measure",
-        "1.0.20",
-        131510,
-        "RExiQaaW4t9TNi3NR6OgqXckpQgU3OqEUKzW6uiH8txOl5hMsm6sgQN3X29HCpfK5DDb+wse4L6z9fKo+9jM1A==",  # pragma: allowlist secret
+        "2.0.0",
+        116568,
+        "xCYImWtion/57mdF4g8DjI3ECu3ctsvD8EMkZDDyXAaoyeTCerpJXA1ZIUuNhQjRZGjiFg+nD/PUcAFp2/uepA==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/navigation",
-        "1.2.2",
-        132216,
-        "M/G6cnH5Cg4oK+CBlJ9hglQQWsLE1FPXjAIhqnHxeFgrGhWL/joyKyE8qR53NRQxy0pZhzLPqPOVWg3vPNDCWQ==",  # pragma: allowlist secret
+        "2.0.0",
+        136692,
+        "GprC9aEnpIQQNtqR1fHEGvjSZgx6neMs+XvXhbpazkSts4YrgbJq2pngn3os+1q8cO34m07LLCgp1KiuSvEZeA==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/offline-ui",
-        "1.8.10",
-        245763,
-        "8xgswQ+cnPeefCGyDrjuzMK+AnqTtFHYb76m4kPvk30Fk2zUtiiBn3+epvDOAsbrvvR82ryp3quaupO5W0Yc/g==",  # pragma: allowlist secret
+        "2.0.0",
+        237441,
+        "0FH1JwnijPEZuDfv0NKAKfoJiCYvJ+mFOJgtKeiL0EIGGjXhrl/Nbnk48VAVBPQWyK19kTRoFROVkc56kEnc5g==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/position-share",
-        "1.3.1",
-        60390,
-        "jrDYyddZVoYs5NROguo4gCghw7LEwmWKmBJQU0aLf9pDmd6zHuB+ASeecZ6Bodcjaj4zFjRJtD6pmrK5cYSZaw==",  # pragma: allowlist secret
+        "2.0.0",
+        64581,
+        "hzcKIuT6MzIBU6vbvuh5BzV/XryOFbCEuj+m3AkQyg5Fw6oVOpqC5rvWAV4OMPYjMps8vEETowuKMs4P+eGNyw==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/print",
-        "1.4.7",
-        652390,
-        "c7WYupmJVWLf6zLr8E8wMV14dFx7TmrhhyAbAE5u4/KM8K1IZDHTFVxFGPLq2bh7PDJLqSBsYqk93XsOoEWWHQ==",  # pragma: allowlist secret
+        "2.0.0",
+        657585,
+        "D6T8Hw2sv0OJxOkpEFNGaITA2CaAwTqtWP2KeYhyRpGQ7pk9WWTXVKa/pZZB8UzsUEY3w/ktWXM+8gLebev9Wg==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/realtime-layer",
-        "1.1.0",
-        133745,
-        "ymDqCUXaSyC50ho6+nTmclqkKiQS6oiS6aHLDJTWAPfwy2JkKOjiWuE2CxfgBkbwCQ0e2c6g5G/KH19TdmozoQ==",  # pragma: allowlist secret
+        "2.0.0",
+        134757,
+        "Dt8rx0Msv5Enzr/CIUzfGj+gq8ESUChcrUqfD9vpVb4mFiyqnMYh9ffqFZ7p1VsIPBITt3qmY2buTVFtrjjK0g==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/routing",
-        "1.2.2",
-        173023,
-        "mZaU66p92BZz9TTtb9Nnb7G9qiRR1rdAVAWA616ivhrwRm+vod1R9iyVrZJBUgbWPXljJOQUxWm5MU9LUI1mFw==",  # pragma: allowlist secret
+        "2.0.0",
+        171923,
+        "xfBEV0gXn907AWTG3JjLSVUPQ5wzQo/WqeutfyPMOgvp32axdq29aBmJI/Rpp2lxfCZ+FkQll5TeT0LWEc1XJg==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/spatial-join",
-        "1.0.3",
-        34539,
-        "hdmmXANdYo1irXLZxIlQQ9cwP3btOrvo/Eqc06xpUJDsAKQ54gNCHLnku4PIO3qmrYeG9YQD43nOvzcO8OeZiw==",  # pragma: allowlist secret
+        "1.0.4",
+        34541,
+        "WI2F+CfhTyLCaaJiJK4lzttxv2C4fsg+RRytOIAineGfQ8f7DPrycTzRpXe7p2PrkKIQ/HL2iRerO49FVZJI5Q==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/table",
-        "1.2.11",
-        123169,
-        "10alKCye0p0SGyTG8jx5G3lNcCvHqmzVYuEEJzbFdv0tSj3CU/ttRhtvLl6f4OPYtNBY1QNyv+mv8SJHrVK/Gg==",  # pragma: allowlist secret
+        "2.0.0",
+        118505,
+        "DAoJcOU2pRaJ2NG57X6Wrsx06r/dbZ6Qz/pFZV3wesVctbdjeNVTxxeRigtWS7hpZmNaprMnl5u815To5FZtXg==",  # pragma: allowlist secret
+    ),
+    Package(
+        "@geoleaf-plugins/timeline",
+        "1.0.1",
+        112281,
+        "w1HtZctVA6uoqUTdW/XQK0F2sL0sUIGkLefVol5ce7qb9vcVsr2CbgYcv34VU0pAyQlNlpB2gS4qJI3p6SKbBw==",  # pragma: allowlist secret
     ),
     Package(
         "@geoleaf-plugins/websocket",
-        "1.0.5",
-        34213,
-        "+UZh9EU5x/tVJFljHGOq8iuSbN1BCBWP7+d437OLEjYoB2HJWDLf8WtGILIZoolBLBiPgpyvsplb5TG2corsmQ==",  # pragma: allowlist secret
+        "1.0.6",
+        34215,
+        "8XCYXf45R6YC5tthYo00E18LENnC/vVMHlCTi9oXJda1aBv3di5UlB03hF/J7QZ3NCzwKxbdqd2zl8l9G9dmRA==",  # pragma: allowlist secret
     ),
 )
 
-ABSENT: tuple[str, ...] = ("timeline",)
+ABSENT: tuple[str, ...] = ()
 """The plugins npm does not have yet."""

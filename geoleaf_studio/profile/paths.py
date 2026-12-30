@@ -25,6 +25,7 @@ STYLES_DIR = "styles"
 LAYERS_FILE = f"{CORE_DIR}/layers.json"
 THEMES_FILE = f"{CORE_DIR}/themes.json"
 UI_FILE = f"{CORE_DIR}/ui.json"
+MENU_FILE = f"{CORE_DIR}/menu.json"
 BASEMAPS_FILE = f"{CORE_DIR}/basemaps.json"
 
 _ID_LENGTH = 64
@@ -87,6 +88,14 @@ def is_safe_path(path: str) -> bool:
 
 def layer_config_path(layer: str) -> str:
     return f"{LAYERS_DIR}/{layer}/{layer}_config.json"
+
+
+def layer_data_path(layer: str, folder: object, name: str) -> str:
+    """Where a layer's data file sits, by the rule of the map: under the folder of the layer, unless
+    `folder` begins with `../`, read once from the PROFILE folder. Several layers share a file so.
+    """
+    path = f"{folder}/{name}" if isinstance(folder, str) and folder else name
+    return path[3:] if path.startswith("../") else f"{LAYERS_DIR}/{layer}/{path}"
 
 
 def layer_style_path(layer: str, style: str) -> str:
