@@ -1,6 +1,6 @@
 # Plan de recette — GeoLeaf Studio pour QGIS
 
-Les scripts cités sont partis avec la recette validée : `git show 2db452c:docs/recette/finale/scripts/<nom>` les rend.
+Les scripts cités sont partis avec la recette validée : `git show 291888e:docs/recette/finale/scripts/<nom>` les rend.
 Les références QG et M sont dans [`fiche-plugin.md`](../reference/fiche-plugin.md).
 
 ## Environnement
